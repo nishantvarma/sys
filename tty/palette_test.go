@@ -40,4 +40,9 @@ func TestPaint(t *testing.T) {
 	if w := Width(got); w != 1 {
 		t.Errorf("Paint's escapes take %d columns, want none", w-1)
 	}
+	got = Underline("x", Accent, Bar, false)
+	want = "\x1b[0;4;38;2;106;162;242;48;2;28;42;61mx\x1b[0m"
+	if got != want {
+		t.Errorf("Underline: %q, want %q", got, want)
+	}
 }

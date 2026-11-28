@@ -33,10 +33,10 @@ func Go(r io.Reader, id string) ([]*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	fs, chunk := token.NewFileSet(), 0
+	fs, off := token.NewFileSet(), 0 // the lines put before the source
 	if _, err := parser.ParseFile(token.NewFileSet(), id, src,
 		parser.PackageClauseOnly); err != nil {
-		chunk, src = 1, append([]byte("package chunk\n"), src...)
+		off, src = 1, append([]byte("package chunk\n"), src...)
 	}
 	f, err := parser.ParseFile(fs, id, src, parser.ParseComments)
 	if f == nil {
@@ -44,11 +44,11 @@ func Go(r io.Reader, id string) ([]*Node, error) {
 	}
 	if list, ok := err.(scanner.ErrorList); ok && len(list) > 0 {
 		e := list[0]
-		err = fmt.Errorf("%s:%d: %s", id, e.Pos.Line-chunk, e.Msg)
+		err = fmt.Errorf("%s: %s", At(id, e.Pos.Line-off), e.Msg)
 	}
-	g := &golang{fs: fs, src: src, id: id, off: chunk}
+	g := &golang{fs: fs, src: src, id: id, off: off}
 	var out []*Node
-	if chunk == 0 {
+	if off == 0 {
 		title := "package " + f.Name.Name
 		out = append(out, g.part("title", title, f.Package, f.Doc))
 	}
@@ -200,13 +200,10 @@ func (g *golang) part(kind, text string, pos token.Pos,
 	for _, c := range doc.List {
 		at := g.fs.Position(c.Pos()).Line - g.off
 		for i, t := range strings.Split(comment(c.Text), "\n") {
-			t = untab(strings.TrimRight(t, " "))
-			body := strings.TrimLeft(t, " ")
-			ls = append(ls, line{at + i, len(t) - len(body), body})
+			ls = append(ls, lineOf(at+i, t))
 		}
 	}
-	n.Kids = parts(ls, g.id)
-	spans(n.Kids)
+	n.Kids = read(ls, g.id)
 	return n
 }
 

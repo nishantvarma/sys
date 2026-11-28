@@ -21,6 +21,25 @@ func picture(t *testing.T, src string) *Picture {
 	return f
 }
 
+// A note is a picture when an item past its head, or one under it, is a
+// message; one under the head, which is said of the title, makes none.
+func TestPictured(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want bool
+	}{
+		{pair, true},
+		{"t\n  → x\na\n  b\n", false},
+		{"t\na\n  b\n", false},
+	} {
+		items := outline.Text(strings.NewReader(c.src), "note")
+		if got := Pictured(items); got != c.want {
+			t.Errorf("%q: Pictured %v, want %v", c.src, got,
+				c.want)
+		}
+	}
+}
+
 // A message that names no box, two boxes, none above it, or a box it
 // holds, is an error at its own line, which a click opens.
 func TestBroken(t *testing.T) {

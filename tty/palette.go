@@ -44,8 +44,7 @@ func Underline(s, fg, bg string, bold bool) string {
 	return paint(s, fg, bg, bold, true)
 }
 
-// paint is s in its look: SGR's reset, then bold and underline when asked,
-// then its colours.
+// paint is s in its look, as Paint and Underline draw it.
 func paint(s, fg, bg string, bold, under bool) string {
 	var b strings.Builder
 	b.WriteString("\x1b[0")

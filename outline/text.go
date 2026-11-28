@@ -15,7 +15,7 @@ import (
 // of 8. Each node's id is id:n, n the line it starts on, so it is an
 // address too, and its kind is line. Nothing is guessed past the indent:
 // text with no structure is a list of lines, and is made structured by
-// indenting it. It is the floor, what reads a text no reader knows the
+// indenting it. It is the fallback, what reads a text no reader knows the
 // kind of (Parts, Go), and what a picture is read by (sys/picture).
 func Text(r io.Reader, id string) []*Node {
 	type level struct {
@@ -65,12 +65,12 @@ func Text(r io.Reader, id string) []*Node {
 // mark is how long the mark that leads a line's text is, 0 with none: a
 // bullet, with a box after it or not ("- [ ] "), as Parts reads an item
 // (marked); or a row's name and the run of spaces after it, as Parts
-// reads a row (cut): "1  ", "view     ".
+// reads a row (Cut): "1  ", "view     ".
 func mark(s string) int {
 	if m := marked.FindStringSubmatch(s); m != nil {
 		return len(m[1])
 	}
-	if _, said := cut(s); said != "" {
+	if _, said := Cut(s); said != "" {
 		return len(s) - len(said)
 	}
 	return 0

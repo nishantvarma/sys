@@ -31,8 +31,9 @@ func heard(t *testing.T, w *Watcher, write func() error) bool {
 	}
 }
 
-// A file renamed into a watched folder, as fm writes cur, is heard; so is
-// one written in a followed folder; a write elsewhere is not.
+// A file renamed into a watched folder, as fm writes cur, is heard, and
+// one renamed out of it; so is one written in a followed folder; a write
+// elsewhere is not.
 func TestHeard(t *testing.T) {
 	fixed, followed, other := t.TempDir(), t.TempDir(), t.TempDir()
 	w, err := New(fixed)
@@ -49,6 +50,13 @@ func TestHeard(t *testing.T) {
 	}
 	if !heard(t, w, rename) {
 		t.Error("a rename into the fixed folder was not heard")
+	}
+	out := func() error {
+		return os.Rename(filepath.Join(fixed, "cur"),
+			filepath.Join(other, "cur"))
+	}
+	if !heard(t, w, out) {
+		t.Error("a rename out of the fixed folder was not heard")
 	}
 	save := func() error {
 		return os.WriteFile(filepath.Join(followed, "n"), nil, 0o644)

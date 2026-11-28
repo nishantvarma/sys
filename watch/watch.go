@@ -12,7 +12,7 @@ import (
 )
 
 // mask is what a watcher hears of: a file written and closed, renamed in,
-// as fm writes cur, or out, made, or removed.
+// as fm writes cur, or renamed out, made, or removed.
 const mask = unix.IN_CLOSE_WRITE | unix.IN_MOVED_TO | unix.IN_MOVED_FROM |
 	unix.IN_CREATE | unix.IN_DELETE
 

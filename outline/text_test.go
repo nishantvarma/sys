@@ -40,6 +40,10 @@ func f() {
 }
 a paragraph runs
 on, a line a node
+* a bullet that
+  wraps
+a  b  c
+   d
 `
 	want := `The plan   :1
   1  a text file opens in place, every text file the same way   :2
@@ -55,6 +59,8 @@ func f() {   :13
 }   :17
 a paragraph runs   :18
 on, a line a node   :19
+* a bullet that wraps   :20
+a  b  c d   :22
 `
 	var b strings.Builder
 	show(&b, Text(strings.NewReader(in), "note"), 0)

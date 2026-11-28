@@ -29,21 +29,19 @@ import (
 // a paragraph's later line runs on, and a blank line before an indented
 // block parts the block from the line above it; either way the block is
 // parts of its own, at that line's level, so a table under a paragraph is
-// the paragraph's, not its last line's. The note's first part is its
-// title, what is indented under it what is said of it. Tabs count to the
-// next multiple of 8. Each part's id is id:n, n the line it starts on, so
-// it is an address.
+// the paragraph's, not its last line's. The note's first part, when it is
+// a paragraph or a line with lines under it, is its title, what is
+// indented under it what is said of it. Tabs count to the next multiple
+// of 8. Each part's id is id:n, n the line it starts on, so it is an
+// address.
 func Parts(r io.Reader, id string) ([]*Node, error) {
 	var ls []line
 	s := bufio.NewScanner(r)
 	s.Buffer(nil, 1<<20)
 	for n := 1; s.Scan(); n++ {
-		t := untab(strings.TrimRight(s.Text(), " \r"))
-		body := strings.TrimLeft(t, " ")
-		ls = append(ls, line{n, len(t) - len(body), body})
+		ls = append(ls, lineOf(n, s.Text()))
 	}
-	ps := parts(ls, id)
-	spans(ps)
+	ps := read(ls, id)
 	if len(ps) > 0 && (ps[0].Kind == "para" || ps[0].Kind == "section" &&
 		!strings.HasPrefix(ps[0].Text, "#") && head(first(ls)) == 0) {
 		ps[0].Kind = "title"
@@ -58,6 +56,22 @@ type line struct {
 	text  string
 }
 
+// lineOf is a note's line n, its text as written, its tabs spaced out
+// and its blanks at the right let go.
+func lineOf(n int, text string) line {
+	t := untab(strings.TrimRight(text, " \r"))
+	body := strings.TrimLeft(t, " ")
+	return line{n, len(t) - len(body), body}
+}
+
+// read is a note's lines as its parts, each paragraph's runs set (spans):
+// a whole note's, or a Go doc comment's.
+func read(ls []line, id string) []*Node {
+	ps := parts(ls, id)
+	spans(ps)
+	return ps
+}
+
 // marked is what marks an item, its first match: a bullet as markdown has
 // one, - * or +, and one space, the item's text right after it; and a
 // step, its second, a box between, [ ] or [x], and its spaces. A bullet
@@ -65,10 +79,10 @@ type line struct {
 // key table's * is.
 var marked = regexp.MustCompile(`^([-*+] (\[[ x]\] +)?)[^ ]`)
 
-// cut parts a row's text at its first run of two spaces or more: its name
+// Cut parts a row's text at its first run of two spaces or more: its name
 // before, and what is said of it after; said is "" when it is no row. Text
 // and Parts both read a row so, and sys/picture a box.
-func cut(text string) (name, said string) {
+func Cut(text string) (name, said string) {
 	i := strings.Index(text, "  ")
 	if i <= 0 {
 		return "", ""
@@ -172,10 +186,10 @@ func part(l line, under []line, id string) *Node {
 	return &Node{ID: at, Kind: "para", Text: l.text}
 }
 
-// row is a line's name and what is said of it (cut), and the column what
+// row is a line's name and what is said of it (Cut), and the column what
 // is said starts at.
 func row(l line) (name, said string, col int) {
-	name, said = cut(l.text)
+	name, said = Cut(l.text)
 	return name, said, l.in +
 		utf8.RuneCountInString(l.text[:len(l.text)-len(said)])
 }

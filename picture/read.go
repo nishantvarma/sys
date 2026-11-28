@@ -9,13 +9,22 @@ import (
 	"sys/outline"
 )
 
-// split parts an item's text at its first run of two spaces or more: the
-// label before, the note after with its spaces closed up. An item with no
-// such run is a label alone.
+// split parts an item's text as a row is cut (outline.Cut): the label
+// before its first run of two spaces or more, the note after with its
+// spaces closed up. An item with no such run is a label alone.
 func split(text string) (label, note string) {
-	label, note, _ = strings.Cut(text, "  ")
-	note = strings.Join(strings.Fields(note), " ")
-	return strings.TrimSpace(label), note
+	name, said := outline.Cut(text)
+	if said == "" {
+		return strings.TrimSpace(text), ""
+	}
+	return strings.TrimSpace(name), strings.Join(strings.Fields(said), " ")
+}
+
+// target is the label of the box a message goes to, from an item's label
+// that starts with →; false for a box's label.
+func target(label string) (string, bool) {
+	to, ok := strings.CutPrefix(label, "→")
+	return strings.TrimSpace(to), ok
 }
 
 // wrap breaks s at its spaces into lines of at most w runes; a word longer
@@ -52,16 +61,20 @@ func widest(lines ...string) int {
 }
 
 // Pictured is whether a note's items are written as a picture, its parts
-// and the messages between them: an item of it is a message, its label
-// starting with →, as read takes one.
+// and the messages between them: an item past its head, which read takes
+// as a box, or one under it, is a message (target).
 func Pictured(items []*outline.Node) bool {
-	for _, n := range items {
-		label, _ := split(n.Text)
-		if strings.HasPrefix(label, "→") || Pictured(n.Kids) {
-			return true
+	var any func(ns []*outline.Node) bool
+	any = func(ns []*outline.Node) bool {
+		for _, n := range ns {
+			label, _ := split(n.Text)
+			if _, ok := target(label); ok || any(n.Kids) {
+				return true
+			}
 		}
+		return false
 	}
-	return false
+	return len(items) > 1 && any(items[1:])
 }
 
 // read is the picture a note's items make. Its head, the first item and
@@ -87,8 +100,8 @@ func read(items []*outline.Node) (*Picture, error) {
 	var walk func(n *outline.Node, up *box) *box
 	walk = func(n *outline.Node, up *box) *box {
 		label, note := split(n.Text)
-		if to, ok := strings.CutPrefix(label, "→"); ok {
-			m := message{up, strings.TrimSpace(to), note, n.ID}
+		if to, ok := target(label); ok {
+			m := message{up, to, note, n.ID}
 			messages = append(messages, m)
 			return nil
 		}

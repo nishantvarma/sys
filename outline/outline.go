@@ -21,7 +21,7 @@ type Node struct {
 	ID   string   `json:"id,omitempty"`
 	Kind string   `json:"kind,omitempty"` // what a view picks its look by
 	Text string   `json:"text,omitempty"`
-	Runs []*Node  `json:"runs,omitempty"` // its text, in pieces
+	Runs []*Node  `json:"runs,omitempty"`
 	Tags []string `json:"tags,omitempty"` // short words beside it: [2]
 	Cur  bool     `json:"cur,omitempty"`  // the cursor is on it
 	Sel  bool     `json:"sel,omitempty"`  // it is selected
