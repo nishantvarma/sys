@@ -80,9 +80,10 @@ Kinds, never looks
 	a program's  type func value (outline.Go)
 	a run's      addr, an address; name, what a declaration names; and
 	             the text around them: its part's runs, not its parts
-	the floor's  line, a line by its indent (outline.Text)
+	the rest's   line, a line by its indent (outline.Text)
 	a folder's   dir file link exec bad, fm's things
-	a diff's     add del same hunk meta, and waits, a lens's why
+	a diff's     add del same hunk meta
+	a lens's     waits, why it shows nothing
 	a tree's     outline doc picture: rows that fold, a page set for
 	             the eye, parts and messages laid out
   What is heavy goes by its name, an image by its path, for the view to
@@ -92,12 +93,12 @@ Kinds, never looks
   go as the note's lines, which sys/picture, asked by kind, reads. The
   terminal's best is nroff's: a doc's prose to a measure, a name bold, an
   address underlined, a top head ruled off, and a declaration, which is
-  code, on the panel, its doc, which is prose, hung under it; and an
-  outline's rows its parts' names, a quiet guide under each part unfolded,
-  what is said of a part on the cursor's row alone. Both set parts apart
-  as one rule says: a blank line between parts of two kinds and around a
-  part that holds parts, while leaves of a kind stand together, as a table
-  does.
+  code, on the panel's ground (tty.Panel), its doc, which is prose, hung
+  under it; and an outline's rows its parts' names, a quiet guide under
+  each part unfolded, what is said of a part on the cursor's row alone.
+  Both set parts apart as one rule says: a blank line between parts of
+  two kinds and around a part that holds parts, while leaves of a kind
+  stand together, as a table does.
 
 The structure is the tree, not a language
   Folders and files carry it down to the idea, and inside a file the

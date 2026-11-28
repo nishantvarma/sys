@@ -42,7 +42,7 @@ func (l *lensing) run(ui outline.View, t *tty.Term,
 		if fi, err := os.Stat(th.path); err == nil {
 			wt.Follow(folder(th.path, fi))
 		}
-		tr, word := l.tree(th, ln, moved)
+		tr, word := l.tree(th, moved)
 		switch {
 		case th.held && ln.typed:
 			word += ", as ed holds it unsaved"
@@ -56,8 +56,8 @@ func (l *lensing) run(ui outline.View, t *tty.Term,
 		if n := tallyOf(tr); n != "" {
 			shows = append(shows, n)
 		}
-		// drawn once: the same tree, place, row, word, state and size
-		// again, its own write to cur waking it, is no draw
+		// drawn once: its own write to cur wakes it, and a draw the
+		// same as the last is none
 		w, h := ui.Size()
 		d := fmt.Sprintf("%p %s %s %q %q %d %d", tr, th.at, l.row,
 			word, shows, w, h)

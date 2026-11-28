@@ -1,6 +1,6 @@
-// rendered is the thing as it is made for the eye: a note written as its
-// parts and the messages between them its picture, which the view lays
-// out as sys/picture does; else its parts as its reader reads them,
+// rendered is the thing as it is made for the eye: for a note written as
+// its parts and the messages between them, its picture, which the view
+// lays out as sys/picture does; else its parts as its reader reads them,
 // typeset, a doc, as far as the reader can read them, the word saying
 // where it stopped. A text whose kind no reader knows is its own render,
 // and its source shows it.

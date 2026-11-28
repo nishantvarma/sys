@@ -14,5 +14,6 @@ func python(r io.Reader, id string) ([]*outline.Node, error) {
 		return nil, err
 	}
 	var parts []*outline.Node
-	return parts, json.Unmarshal(out, &parts)
+	err = json.Unmarshal(out, &parts)
+	return parts, err
 }

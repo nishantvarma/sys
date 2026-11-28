@@ -1,6 +1,6 @@
 // same is whether two trees say the same: each node's id, kind, text,
-// tags and runs, and its parts in turn, whatever the cursor, which a lens
-// marks again.
+// selection, tags and runs, and its parts in turn, whatever the cursor,
+// which a lens marks again.
 func same(a, b *outline.Node) bool {
 	if a.ID != b.ID || a.Kind != b.Kind || a.Text != b.Text ||
 		a.Sel != b.Sel || !slices.Equal(a.Tags, b.Tags) ||

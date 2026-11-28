@@ -7,14 +7,13 @@
 // staying while what it makes is the same (same), so that a draw of it
 // sends nothing new. A lens with nothing to show says why, dim, in a
 // thing of no kind.
-func (l *lensing) tree(th thing, ln lens, moved bool) (*outline.Node,
-	string) {
-	m := l.made
+func (l *lensing) tree(th thing, moved bool) (*outline.Node, string) {
+	m, ln := l.made, lenses[l.lens]
 	kept := m.tree != nil && m.lens == l.lens && m.path == th.path &&
 		m.note == th.note
 	if !kept || !moved && (!ln.typed || th.note == "" ||
 		!bytes.Equal(m.text, th.text)) {
-		root, word, err := ln.nodes(th)
+		root, word, err := ln.makes(th)
 		if err != nil {
 			why := &outline.Node{ID: ln.name + "#1", Kind: "waits",
 				Text: err.Error()}

@@ -22,7 +22,7 @@ The reader, by kind
 	Go         its declarations, by go/parser (outline.Go)
 	Python     its classes and defs, by page/py -t, a program, as pic
 	           is troff's
-	the rest   its lines, by their indent, the floor (outline.Text)
+	the rest   its lines, by their indent, the fallback (outline.Text)
   The outline draws the tree's parts as rows that fold, each unfolded
   down to the leaves till h folds it, and the render sets all of it as
   nroff sets a page.
@@ -155,8 +155,8 @@ What it costs
     what ed holds unsaved, put whole at each pause in typing
   - a reader's run each time the text changes, and only then; Python's
     is a program, a third of a second for a file of a thousand lines
-  - git's diff at each change but a move, which only marks the cursor
-    again: 8 ms a key on an 800-row diff, where a move now takes 1
+  - git's diff, 8 ms for 800 rows, at each change but a move, which only
+    marks the cursor again, in 1 ms
   - a line over the frame for the tab lines, once a slot has one
   - outside a frame ed keeps no text file, and has no tabs: Tab there says
     so

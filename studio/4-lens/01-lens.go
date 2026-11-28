@@ -5,6 +5,6 @@
 // ed holds it unsaved, or the file as saved, as git does.
 type lens struct {
 	name  string
-	nodes func(t thing) (*outline.Node, string, error)
+	makes func(t thing) (*outline.Node, string, error)
 	typed bool
 }
