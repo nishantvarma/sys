@@ -4,7 +4,7 @@
 // With no argument it is `window`, the view at the other end of a
 // program's pipe, as fm -w starts it. -studio dir lays studio/frame out, as
 // `studio slots` says it, each slot's program at the end of a pipe. Only
-// this file knows gio.
+// this file knows gio, but for the window's X11 side (x11.go).
 package main
 
 import (
@@ -65,11 +65,11 @@ type window struct {
 	tag             int // what events are addressed to
 
 	focused bool
-	full    bool
-	hits    []hit           // where each pane was drawn last, for a click
-	bars    []barHit        // where each slot's bar was, for a click
-	held    *pane           // where the left button went down, for a drag
-	buttons pointer.Buttons // held, as the last pointer event had them
+	view    gioapp.ViewEvent // the window as its window system has it
+	hits    []hit            // where each pane was drawn last, for a click
+	bars    []barHit         // where each slot's bar was, for a click
+	held    *pane            // where the left button went down, for a drag
+	buttons pointer.Buttons  // held, as the last pointer event had them
 }
 
 type hit struct {
@@ -385,13 +385,12 @@ var named = map[key.Name]string{
 	key.NamePageUp: tty.KPgUp, key.NamePageDown: tty.KPgDn,
 }
 
-// input does what came in since the last frame; toggle is whether f11
-// asked for the other mode, full screen or not. A key goes as tty names
-// it, ctrl and a letter as C- and the letter, ctrl-c as tty's INT; ctrl-v
-// pastes, and the mouse is as in any pane (pointed). To a terminal a key
-// goes as vt names it (typed), but the window's own, and ctrl-shift-v
-// pastes, as in st
-func (v *window) input(gtx layout.Context) (toggle bool) {
+// input does what came in since the last frame: f11 turns full screen
+// (fullscreen), a key goes as tty names it, ctrl and a letter as C- and
+// the letter, ctrl-c as tty's INT; ctrl-v pastes, and the mouse is as in
+// any pane (pointed). To a terminal a key goes as vt names it (typed),
+// but the window's own, and ctrl-shift-v pastes, as in st
+func (v *window) input(gtx layout.Context) {
 	all := key.ModCtrl | key.ModShift | key.ModAlt
 	filters := []event.Filter{
 		key.FocusFilter{Target: &v.tag},
@@ -410,7 +409,7 @@ func (v *window) input(gtx layout.Context) (toggle bool) {
 	for {
 		e, ok := gtx.Event(filters...)
 		if !ok {
-			return toggle
+			return
 		}
 		p := v.s.order[v.s.eye]
 		switch e := e.(type) {
@@ -428,7 +427,7 @@ func (v *window) input(gtx layout.Context) (toggle bool) {
 			switch {
 			case e.State != key.Press:
 			case e.Name == key.NameF11:
-				toggle = true
+				v.fullscreen()
 			case ctrl && e.Name == "W" && v.frame:
 				v.s.focus(v.s.eye + 1)
 			case e.Modifiers.Contain(key.ModAlt) &&
@@ -484,7 +483,7 @@ func paste(p *pane, e transfer.DataEvent) {
 // draw is a frame: the news since the last one, as much as had come when
 // it began, for a shell that writes without end must not starve the
 // frames, and each piece wakes another; then the input, then the picture
-func (v *window) draw(gtx layout.Context) (toggle, done bool) {
+func (v *window) draw(gtx layout.Context) (done bool) {
 	for range len(v.news) {
 		copied, over := v.s.handle(<-v.news)
 		if copied != "" {
@@ -495,7 +494,7 @@ func (v *window) draw(gtx layout.Context) (toggle, done bool) {
 		}
 		done = done || over
 	}
-	toggle = v.input(gtx)
+	v.input(gtx)
 
 	all := image.Rectangle{Max: gtx.Constraints.Max}
 	fill(gtx, all, hex(groundHex))
@@ -539,19 +538,12 @@ func (v *window) run(w *gioapp.Window) error {
 		switch e := w.Event().(type) {
 		case gioapp.DestroyEvent:
 			return e.Err
-		case gioapp.ConfigEvent:
-			v.full = e.Config.Mode == gioapp.Fullscreen
+		case gioapp.ViewEvent:
+			v.view = e
 		case gioapp.FrameEvent:
 			gtx := gioapp.NewContext(&ops, e)
-			toggle, done := v.draw(gtx)
+			done := v.draw(gtx)
 			e.Frame(gtx.Ops)
-			if toggle {
-				mode := gioapp.Fullscreen
-				if v.full {
-					mode = gioapp.Windowed
-				}
-				w.Option(mode.Option())
-			}
 			if done {
 				w.Perform(system.ActionClose)
 			}

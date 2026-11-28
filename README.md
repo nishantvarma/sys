@@ -216,7 +216,7 @@ in POSIX and fm won't notice; it only ever execs these by name.
     python3       medium/page/diff, a page from a diff.md and two trees
     tree, git     outline browsing, v's commit flow
     gitk          fm's git-gui binding, and one of v's own shortcuts
-    tmux, wmctrl  panes and windows for spawn
+    tmux, wmctrl  panes and windows for spawn, and gio's full screen
     xdotool       the pointer warp moves
     zathura, mpv, mocp, foliate, xchm, microsoft-edge
                   o's openers, by extension, and edge p's for a url

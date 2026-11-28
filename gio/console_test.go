@@ -173,7 +173,7 @@ func framed(t *testing.T, dir string) (s *studio, router *input.Router,
 	done := false
 	frame := func() {
 		ops.Reset()
-		_, end := v.draw(layout.Context{Ops: &ops,
+		end := v.draw(layout.Context{Ops: &ops,
 			Source:      router.Source(),
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 			Constraints: layout.Exact(image.Pt(1500, 800))})

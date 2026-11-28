@@ -62,7 +62,7 @@ func TestStudio(t *testing.T) {
 		gtx := layout.Context{Ops: &ops, Source: router.Source(),
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 			Constraints: layout.Exact(image.Pt(wide, high))}
-		_, over := v.draw(gtx)
+		over := v.draw(gtx)
 		done = done || over
 		router.Frame(&ops)
 	}
