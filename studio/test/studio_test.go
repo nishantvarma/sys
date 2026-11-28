@@ -35,6 +35,30 @@ func built(t *testing.T) string {
 	return filepath.Join(dir, "studio")
 }
 
+// scripts are sys's scripts named, from sh/, put in bin, as ./build puts
+// them in sys's, for a test that runs them.
+func scripts(t *testing.T, bin string, names ...string) {
+	t.Helper()
+	for _, f := range names {
+		b, err := os.ReadFile(filepath.Join("..", "..", "sh", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(bin, f), b, 0o755)
+	}
+}
+
+// logOf is the log under home, where c keeps a line a place
+// (`sh/c:/one line per place/`); logged is what it holds.
+func logOf(home string) string {
+	return filepath.Join(home, ".config", "sys", "log")
+}
+
+func logged(home string) string {
+	b, _ := os.ReadFile(logOf(home))
+	return string(b)
+}
+
 // frame is fm, the face, another program, and two shells.
 const frame = `a frame: two programs and two shells
 a    fm
@@ -207,13 +231,7 @@ func TestMouse(t *testing.T) {
 	}
 	studio := built(t)
 	home, bin, work := t.TempDir(), t.TempDir(), t.TempDir()
-	for _, f := range []string{"c", "e", "m", "o", "p", "run", "spawn"} {
-		b, err := os.ReadFile(filepath.Join("..", "..", "sh", f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		os.WriteFile(filepath.Join(bin, f), b, 0o755)
-	}
+	scripts(t, bin, "c", "e", "m", "o", "p", "run", "spawn")
 	os.Symlink(studio, filepath.Join(bin, "studio"))
 	stand := []byte("#!/bin/sh\necho in $STUDIO\nexec cat\n")
 	for _, f := range []string{"fm", "ed"} {
@@ -322,18 +340,13 @@ func TestMouse(t *testing.T) {
 	if shows(slot["shell"], path) {
 		t.Error("a middle click typed into the shell's program")
 	}
-	log := filepath.Join(home, ".config", "sys", "log")
-	logged := func() string {
-		b, _ := os.ReadFile(log)
-		return string(b)
-	}
 	script := filepath.Join(work, "run.sh")
 	click(slot["ed"], "./run.sh", "-a")
-	if !strings.Contains(logged(), "run "+script+"\n") {
-		t.Errorf("a middle click on a script logged %q", logged())
+	if !strings.Contains(logged(home), "run "+script+"\n") {
+		t.Errorf("a middle click on a script logged %q", logged(home))
 	}
 	click(slot["ed"], "./run.sh", "-c")
-	if l := logged(); !strings.HasSuffix(l, "run "+script+"\n") {
+	if l := logged(home); !strings.HasSuffix(l, "run "+script+"\n") {
 		t.Errorf("a left click after it logged %q", l)
 	}
 

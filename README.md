@@ -221,10 +221,9 @@ in POSIX and fm won't notice; it only ever execs these by name.
     zathura, mpv, mocp, foliate, xchm, microsoft-edge
                   o's openers, by extension, and edge p's for a url
 
-`sh/` is the scripts these bindings actually run — c, check, e, l, lint,
-m, o, p, run, spawn, todo, v, warp, the finders f and s, and v's small
-prompt helpers. `./build` copies them into bin/ next to the compiled programs;
-edit or replace them like anything else here.
+`sh/` is the scripts these bindings actually run, `ls sh` their list.
+`./build` copies them into bin/ next to the compiled programs; edit or
+replace them like anything else here.
 
 `tmux/` is the same idea one layer out: the bindings that run those
 scripts — a left click to say a word, a right click to open what it

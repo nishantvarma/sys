@@ -86,22 +86,18 @@ mv $cur^.^$pid $cur
 # line again, and a place said twice would be two lines to walk past and
 # pick between.
 if (test -f $dir/log) {
-	if (~ $verb c) {
-		was=`{awk -v addr=$"addr '{
-			l = $0
-			sub(/^[^ ]* /, "", l)
-			if (l == addr) v = $1
-		}
-		END { if (v != "") print v }' $dir/log}
-		if (! ~ $#was 0) verb=$was
-	}
-	awk -v addr=$"addr '{
+	awk -v addr=$"addr -v verb=$verb '{
 		l = $0
 		sub(/^[^ ]* /, "", l)
 		if (l != addr) print
+		else was = $1
+	}
+	END {
+		if (verb == "c" && was != "") verb = was
+		print verb, addr
 	}' $dir/log > $dir/log^.^$pid
 	mv $dir/log^.^$pid $dir/log
 }
-echo $verb $addr >> $dir/log
+if not echo $verb $addr >> $dir/log
 if (! ~ $#TMUX_PANE 0) tmux set -w -t $TMUX_PANE @cur $"addr >[2]/dev/null
 echo $"file
