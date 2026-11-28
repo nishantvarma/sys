@@ -490,3 +490,25 @@ func TestBehind(t *testing.T) {
 		}
 	}
 }
+
+// TestPlace: on a row that names no place, a diff's removed line, the head
+// names the thing the tree is of, the file; on a line kept, that line.
+func TestPlace(t *testing.T) {
+	n := &outline.Node{ID: "/a/f", Text: "/a/f", Kids: []*outline.Node{
+		{ID: "/a/f:1", Kind: "same", Text: " a"},
+		{ID: "diff#2", Kind: "del", Text: "-b", Cur: true}}}
+	v := New(nil, "")
+	v.In(0, 0, 40, 12)
+	v.Draw(n, "", nil)
+	head := func() string { // the head's place, its chip let go
+		h := strings.TrimSuffix(shown(v)[0], "t  layout")
+		return strings.TrimSpace(h)
+	}
+	if h := head(); h != "/a / f" {
+		t.Errorf("on a removed line the head is %q, not the file", h)
+	}
+	v.Handle(tty.Key{Name: tty.KUp})
+	if h := head(); h != "/a / f :  a" {
+		t.Errorf("on a kept line the head is %q, not its line", h)
+	}
+}

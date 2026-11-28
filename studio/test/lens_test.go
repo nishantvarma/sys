@@ -379,3 +379,109 @@ func TestLensDrawsOnce(t *testing.T) {
 		t.Errorf("a key on a row drew %d times, not once", n)
 	}
 }
+
+// TestLensDiff: every row of the diff holds the cursor, the file's header,
+// a hunk's head and a removed line too, which name no line of the file as
+// it is now: a key on one draws the cursor there and says nothing to cur,
+// while a key on a line kept or added says its address. A move makes
+// nothing, so git runs no more, and a key draws once, its own word to cur
+// waking the lens to nothing new.
+func TestLensDiff(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	git := func(args ...string) {
+		t.Helper()
+		c := exec.Command(real, append([]string{"-C", dir,
+			"-c", "user.name=t", "-c", "user.email=t@t"},
+			args...)...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	file := filepath.Join(dir, "f")
+	os.WriteFile(file, []byte("a\nb\nc\n"), 0o644)
+	git("init", "-q")
+	git("add", "f")
+	git("commit", "-qm", "f")
+	os.WriteFile(file, []byte("a\nc\nd\n"), 0o644) // b removed, d added
+	cur := filepath.Join(home, ".config", "sys", "cur", "none")
+	os.MkdirAll(filepath.Dir(cur), 0o755)
+	os.WriteFile(cur, []byte(file+"\n"), 0o644)
+	read := func() string {
+		b, _ := os.ReadFile(cur)
+		return strings.TrimSpace(string(b))
+	}
+	// a git that counts its runs
+	bin, runs := t.TempDir(), filepath.Join(t.TempDir(), "runs")
+	os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+
+		"echo >>"+runs+"\nexec "+real+" \"$@\"\n"), 0o755)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	ran := func() int {
+		b, _ := os.ReadFile(runs)
+		return strings.Count(string(b), "\n")
+	}
+	press, draws, _ := lensDraws(t, home, dir, "diff", "-s")
+	next := func(why string) drawn {
+		t.Helper()
+		select {
+		case d := <-draws:
+			return d
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: no draw", why)
+		}
+		return drawn{}
+	}
+	// quiet is how many draws come until none has for a while
+	quiet := func() int {
+		for n := 0; ; n++ {
+			select {
+			case <-draws:
+			case <-time.After(500 * time.Millisecond):
+				return n
+			}
+		}
+	}
+	d := next("no diff")
+	row := func(kind string) *outline.Node {
+		return d.find(func(k *outline.Node) bool {
+			return k.Kind == kind
+		})
+	}
+	head, del, kept, add := row("hunk"), row("del"), row("same"),
+		row("add")
+	if head == nil || del == nil || kept == nil || add == nil {
+		t.Fatalf("the diff: %q", d.rows())
+	}
+	marked := func(k *outline.Node) bool { return k.Cur }
+	was := ran()
+	for _, r := range []*outline.Node{head, del, add} {
+		press(outline.Key{Node: r.ID})
+		if c := next("a key on " + r.Text).find(marked); c == nil ||
+			c.ID != r.ID {
+			t.Errorf("a key on %q: the cursor is on %v", r.Text, c)
+		}
+	}
+	if n := ran() - was; n != 0 {
+		t.Errorf("three moves ran git %d times", n)
+	}
+	if got := read(); got != file {
+		t.Errorf("moves without the eye said %q to cur", got)
+	}
+	press(outline.Key{Name: "FOCUS"})
+	quiet()
+	press(outline.Key{Node: kept.ID})
+	if n := quiet(); n != 1 {
+		t.Errorf("a key on a kept line drew %d times, not once", n)
+	}
+	if got := read(); got != kept.ID {
+		t.Errorf("a key on a kept line said %q, not %q", got, kept.ID)
+	}
+	press(outline.Key{Node: del.ID})
+	if n := quiet(); n != 1 || read() != kept.ID {
+		t.Errorf("a key on a removed line drew %d times, cur %q", n,
+			read())
+	}
+}

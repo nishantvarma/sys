@@ -1,9 +1,11 @@
 // diffed is git's diff of the thing as saved, against the last commit, a
 // node a line, its kind what the line does: add, del or same in a hunk, a
 // hunk's head, or meta, a file's header or a note such as \ No newline.
-// In a file's diff, a line of the file as it is now is named by its
-// address, so a key on one goes there; a removed line, and a folder's
-// diff, name no place. git's own word says why there is no diff (git).
+// A line is named by its place among the diff's, diff#N, but in a file's
+// diff a line of the file as it is now by its address, so a key on one
+// goes there; a removed line, a head, and a folder's diff name no place,
+// and hold the cursor all the same (reach). git's own word says why there
+// is no diff (git).
 func diffed(th thing) (*outline.Node, string, error) {
 	const word = "git diff, against the last commit"
 	path := th.path

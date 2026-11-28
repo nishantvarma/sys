@@ -120,9 +120,12 @@ Read, never typed
   text out of sight. A move says where it is to cur; enter, or a right
   click, opens what the row names, and in the render a right click opens
   the word it falls on, as in ed
-  (`studio/4-lens/08-run.go:/func (l *lensing) run/`). Run alone, outside a
-  frame, studio show has every lens, Tab turning them, its state saying
-  the one shown.
+  (`studio/4-lens/08-run.go:/func (l *lensing) run/`). Every row holds
+  the cursor, and one that names no place, a diff's removed line or a
+  hunk's head, says nothing, the head naming the file
+  (`studio/4-lens/11-reach.go:/func (l *lensing) reach/`). Run alone,
+  outside a frame, studio show has every lens, Tab turning them, its
+  state saying the one shown.
 
 What is where
 	ed                    the source: the text, and what it holds
@@ -152,6 +155,8 @@ What it costs
     what ed holds unsaved, put whole at each pause in typing
   - a reader's run each time the text changes, and only then; Python's
     is a program, a third of a second for a file of a thousand lines
+  - git's diff at each change but a move, which only marks the cursor
+    again: 8 ms a key on an 800-row diff, where a move now takes 1
   - a line over the frame for the tab lines, once a slot has one
   - outside a frame ed keeps no text file, and has no tabs: Tab there says
     so

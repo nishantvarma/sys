@@ -180,7 +180,8 @@ func (v *Term) isPicture() bool {
 
 // where is the node the head names: the cursor's, else the folder shown;
 // as thumbs, the folder its cards are; a picture's, the note; a doc's,
-// the part at its cursor, else the note.
+// the part at its cursor, else the note; and on a row that names no place
+// (isPlace), a diff's removed line, the thing the tree is of.
 func (v *Term) where() *outline.Node {
 	if c := v.cursor(); v.isDoc() && c != nil {
 		return c
@@ -189,7 +190,18 @@ func (v *Term) where() *outline.Node {
 	if v.scrolls() || len(rows) == 0 || v.layout() == "thumbs" {
 		return v.last
 	}
-	return rows[v.curRow(rows)]
+	if r := rows[v.curRow(rows)]; isPlace(r.ID) {
+		return r
+	}
+	return v.last
+}
+
+// isPlace is whether a node's id is a place: an address, a file or a line
+// of one; a diff's removed line, its head and a lens's why, named by their
+// place among the rows, are none.
+func isPlace(id string) bool {
+	p, line := outline.Address(id)
+	return line > 0 || filepath.IsAbs(p)
 }
 
 // head is the top line: where the cursor is (where), its label at most
