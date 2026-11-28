@@ -48,39 +48,74 @@ func (d drawn) find(ok func(*outline.Node) bool) *outline.Node {
 
 // lensOn is studio show, args after it, at the end of a pipe in dir, as a
 // host runs it, with home its home and no tmux to reach: a way to press a
-// key, and until, the first draw ok takes within a few seconds, which
-// fails the test, saying why, when none does; ended is closed as the
+// key, and until, the first draw ok takes (waits); ended is closed as the
 // lens ends.
 func lensOn(t *testing.T, home, dir string, args ...string) (
 	press func(outline.Key), until func(string, func(drawn) bool) drawn,
 	ended <-chan struct{}) {
-	press, draws, done := lensDraws(t, home, dir, args...)
-	var last drawn
+	press, draws, ended := lensDraws(t, home, dir, args...)
 	until = func(why string, ok func(d drawn) bool) drawn {
 		t.Helper()
-		end := time.After(5 * time.Second)
-		for {
-			select {
-			case d := <-draws:
-				if last = d; ok(d) {
-					return d
-				}
-			case <-done:
-				t.Fatalf("%s: the lens ended", why)
-			case <-end:
-				t.Fatalf("%s: last drew %q %v %q", why,
-					last.Tree.Kind, last.State,
-					last.rows())
+		return waits(t, draws, ended, why, ok)
+	}
+	return press, until, ended
+}
+
+// waits is the first of draws that ok takes within a few seconds, which
+// fails the test, saying why, when none does or the lens ends first.
+func waits(t *testing.T, draws <-chan drawn, ended <-chan struct{},
+	why string, ok func(drawn) bool) drawn {
+	t.Helper()
+	var last drawn
+	end := time.After(5 * time.Second)
+	for {
+		select {
+		case d := <-draws:
+			if last = d; ok(d) {
+				return d
 			}
+		case <-ended:
+			t.Fatalf("%s: the lens ended", why)
+		case <-end:
+			t.Fatalf("%s: last drew %q %v %q", why, last.Tree.Kind,
+				last.State, last.rows())
 		}
 	}
-	return press, until, done
+}
+
+// quiet is how many of draws come until none has for half a second.
+func quiet(draws <-chan drawn) int {
+	for n := 0; ; n++ {
+		select {
+		case <-draws:
+		case <-time.After(500 * time.Millisecond):
+			return n
+		}
+	}
+}
+
+// marked is whether the cursor is on a part, for find.
+func marked(k *outline.Node) bool { return k.Cur }
+
+// put writes the window none's state of a kind under home, cur, unsaved
+// or text, whole, as a program writes it; said reads it.
+func put(home, kind, s string) {
+	p := filepath.Join(home, ".config", "sys", kind, "none")
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	os.WriteFile(p+".new", []byte(s), 0o644)
+	os.Rename(p+".new", p)
+}
+
+func said(home, kind string) string {
+	p := filepath.Join(home, ".config", "sys", kind, "none")
+	b, _ := os.ReadFile(p)
+	return strings.TrimSpace(string(b))
 }
 
 // lensDraws is studio show, as lensOn runs it: a way to press a key, and
-// each draw as it comes; done is closed as the lens ends.
+// each draw as it comes; ended is closed as the lens ends.
 func lensDraws(t *testing.T, home, dir string, args ...string) (
-	press func(outline.Key), draws <-chan drawn, done <-chan struct{}) {
+	press func(outline.Key), draws <-chan drawn, ended <-chan struct{}) {
 	c := exec.Command(built(t), append([]string{"show"}, args...)...)
 	c.Env = append(os.Environ(), "HOME="+home, "TMUX=", "TMUX_PANE=",
 		"STUDIO=")
@@ -91,9 +126,9 @@ func lensDraws(t *testing.T, home, dir string, args ...string) (
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { in.Close(); c.Process.Kill(); c.Wait() })
-	ds, ended := make(chan drawn, 64), make(chan struct{})
+	ds, end := make(chan drawn, 64), make(chan struct{})
 	go func() {
-		defer close(ended)
+		defer close(end)
 		dec := json.NewDecoder(out)
 		for {
 			var m struct{ Draw *drawn }
@@ -109,7 +144,7 @@ func lensDraws(t *testing.T, home, dir string, args ...string) (
 	press = func(k outline.Key) {
 		enc.Encode(map[string]outline.Key{"key": k})
 	}
-	return press, ds, ended
+	return press, ds, end
 }
 
 // shows is whether a draw shows the lens named, first in its state.
@@ -138,30 +173,18 @@ func TestLens(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
 	file := filepath.Join(dir, "note")
 	os.WriteFile(file, []byte(note), 0o644)
-	state := filepath.Join(home, ".config", "sys")
-	put := func(kind, s string) {
-		p := filepath.Join(state, kind, "none")
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		os.WriteFile(p+".new", []byte(s), 0o644)
-		os.Rename(p+".new", p)
-	}
-	read := func(kind string) string {
-		b, _ := os.ReadFile(filepath.Join(state, kind, "none"))
-		return strings.TrimSpace(string(b))
-	}
-	put("cur", file+":4\n")
+	put(home, "cur", file+":4\n")
 	press, until, ended := lensOn(t, home, dir, "-s")
 
 	d := until("no outline", shows("outline"))
 	if d.Tree.Kind != "outline" || d.rows() != noted {
 		t.Fatalf("the outline: %q %q", d.Tree.Kind, d.rows())
 	}
-	marked := func(k *outline.Node) bool { return k.Cur }
 	if c := d.find(marked); c == nil || c.ID != outline.At(file, 4) {
 		t.Errorf("the cursor is on %v, not on cur's line, 4", c)
 	}
-	put("text", note+"  c\n")
-	put("unsaved", file+"\n")
+	put(home, "text", note+"  c\n")
+	put(home, "unsaved", file+"\n")
 	d = until("no text as ed holds it", func(d drawn) bool {
 		return d.find(func(k *outline.Node) bool {
 			return k.Text == "b c"
@@ -170,7 +193,7 @@ func TestLens(t *testing.T) {
 	if !strings.Contains(d.Status, "unsaved") {
 		t.Errorf("ed's text, and the word is %q", d.Status)
 	}
-	os.Remove(filepath.Join(state, "unsaved", "none"))
+	os.Remove(filepath.Join(home, ".config", "sys", "unsaved", "none"))
 	until("ed let go, and the file is not shown", func(d drawn) bool {
 		return d.rows() == noted
 	})
@@ -184,18 +207,18 @@ func TestLens(t *testing.T) {
 	if len(d.Tree.Kids) != 1 || d.Tree.Kids[0].Kind != "waits" {
 		t.Errorf("a diff outside git says no why: %q", d.rows())
 	}
-	put("unsaved", file+"\n")
+	put(home, "unsaved", file+"\n")
 	saved := func(d drawn) bool {
 		return strings.HasSuffix(d.Status, "of the file as saved")
 	}
 	until("the diff, ed holding the note, says nothing of it", saved)
-	os.Remove(filepath.Join(state, "unsaved", "none"))
+	os.Remove(filepath.Join(home, ".config", "sys", "unsaved", "none"))
 	press(outline.Key{Name: "TAB"})
 	until("Tab from the last lens is not the first", shows("outline"))
 	press(outline.Key{Name: "FOCUS"})
 	press(outline.Key{Node: outline.At(file, 5)})
 	until("a key on a row", func(drawn) bool {
-		return read("cur") == outline.At(file, 5)
+		return said(home, "cur") == outline.At(file, 5)
 	})
 	press(outline.Key{Name: "q"})
 	select {
@@ -212,9 +235,7 @@ func TestLensOne(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
 	file := filepath.Join(dir, "note")
 	os.WriteFile(file, []byte(note), 0o644)
-	cur := filepath.Join(home, ".config", "sys", "cur", "none")
-	os.MkdirAll(filepath.Dir(cur), 0o755)
-	os.WriteFile(cur, []byte(file+"\n"), 0o644)
+	put(home, "cur", file+"\n")
 	press, until, _ := lensOn(t, home, dir, "render", "-s")
 	d := until("no render", shows("render"))
 	if d.Tree.Kind != "picture" {
@@ -240,8 +261,6 @@ func TestLensKinds(t *testing.T) {
 		"note":   "a note\n\nprose, and no message\n",
 		"script": "#!/bin/sh\necho hi\n",
 	}
-	cur := filepath.Join(home, ".config", "sys", "cur", "none")
-	os.MkdirAll(filepath.Dir(cur), 0o755)
 	for name, text := range files {
 		os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
 	}
@@ -257,8 +276,7 @@ func TestLensKinds(t *testing.T) {
 		{"note", "title para", "doc"},
 		{"script", "line line", "waits"},
 	} {
-		at := filepath.Join(dir, c.file) + "\n"
-		os.WriteFile(cur, []byte(at), 0o644)
+		put(home, "cur", filepath.Join(dir, c.file)+"\n")
 		_, until, _ := lensOn(t, home, dir, "outline", "-s")
 		d := until(c.file+": no outline", shows("outline"))
 		if d.Tree.Kind != "outline" || kinds(d) != c.parts {
@@ -333,16 +351,13 @@ func TestLensGo(t *testing.T) {
 		"func F() {}\n\nfunc (T) M() {\n\treturn\n}\n"), 0o644)
 	b := filepath.Join(dir, "b.go")
 	os.WriteFile(b, []byte("package b\n\nfunc F() {\n"), 0o644)
-	cur := filepath.Join(home, ".config", "sys", "cur", "none")
-	os.MkdirAll(filepath.Dir(cur), 0o755)
-	os.WriteFile(cur, []byte(m+":8\n"), 0o644)
+	put(home, "cur", m+":8\n")
 	_, until, _ := lensOn(t, home, dir, "outline", "-s")
 	d := until("no outline of m.go", shows("outline"))
-	marked := func(k *outline.Node) bool { return k.Cur }
 	if c := d.find(marked); c == nil || c.ID != outline.At(m, 7) {
 		t.Errorf("the cursor is on %v, not on M, line 7", c)
 	}
-	os.WriteFile(cur, []byte(b+"\n"), 0o644)
+	put(home, "cur", b+"\n")
 	_, until, _ = lensOn(t, home, dir, "outline", "-s")
 	d = until("no outline of b.go", shows("outline"))
 	if len(d.Tree.Kids) != 2 || !strings.Contains(d.Status, "b.go:3:") {
@@ -358,24 +373,12 @@ func TestLensDrawsOnce(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
 	file := filepath.Join(dir, "note")
 	os.WriteFile(file, []byte(note), 0o644)
-	cur := filepath.Join(home, ".config", "sys", "cur", "none")
-	os.MkdirAll(filepath.Dir(cur), 0o755)
-	os.WriteFile(cur, []byte(file+":1\n"), 0o644)
+	put(home, "cur", file+":1\n")
 	press, draws, _ := lensDraws(t, home, dir, "outline", "-s")
 	<-draws
 	press(outline.Key{Name: "FOCUS"})
 	press(outline.Key{Node: outline.At(file, 5)})
-	n := 0
-	for quiet := time.After(time.Second); ; {
-		select {
-		case <-draws:
-			n++
-			continue
-		case <-quiet:
-		}
-		break
-	}
-	if n != 1 {
+	if n := quiet(draws); n != 1 {
 		t.Errorf("a key on a row drew %d times, not once", n)
 	}
 }
@@ -407,13 +410,7 @@ func TestLensDiff(t *testing.T) {
 	git("add", "f")
 	git("commit", "-qm", "f")
 	os.WriteFile(file, []byte("a\nc\nd\n"), 0o644) // b removed, d added
-	cur := filepath.Join(home, ".config", "sys", "cur", "none")
-	os.MkdirAll(filepath.Dir(cur), 0o755)
-	os.WriteFile(cur, []byte(file+"\n"), 0o644)
-	read := func() string {
-		b, _ := os.ReadFile(cur)
-		return strings.TrimSpace(string(b))
-	}
+	put(home, "cur", file+"\n")
 	// a git that counts its runs
 	bin, runs := t.TempDir(), filepath.Join(t.TempDir(), "runs")
 	os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+
@@ -423,26 +420,11 @@ func TestLensDiff(t *testing.T) {
 		b, _ := os.ReadFile(runs)
 		return strings.Count(string(b), "\n")
 	}
-	press, draws, _ := lensDraws(t, home, dir, "diff", "-s")
+	press, draws, ended := lensDraws(t, home, dir, "diff", "-s")
 	next := func(why string) drawn {
 		t.Helper()
-		select {
-		case d := <-draws:
-			return d
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s: no draw", why)
-		}
-		return drawn{}
-	}
-	// quiet is how many draws come until none has for a while
-	quiet := func() int {
-		for n := 0; ; n++ {
-			select {
-			case <-draws:
-			case <-time.After(500 * time.Millisecond):
-				return n
-			}
-		}
+		return waits(t, draws, ended, why,
+			func(drawn) bool { return true })
 	}
 	d := next("no diff")
 	row := func(kind string) *outline.Node {
@@ -455,7 +437,6 @@ func TestLensDiff(t *testing.T) {
 	if head == nil || del == nil || kept == nil || add == nil {
 		t.Fatalf("the diff: %q", d.rows())
 	}
-	marked := func(k *outline.Node) bool { return k.Cur }
 	was := ran()
 	for _, r := range []*outline.Node{head, del, add} {
 		press(outline.Key{Node: r.ID})
@@ -467,21 +448,21 @@ func TestLensDiff(t *testing.T) {
 	if n := ran() - was; n != 0 {
 		t.Errorf("three moves ran git %d times", n)
 	}
-	if got := read(); got != file {
+	if got := said(home, "cur"); got != file {
 		t.Errorf("moves without the eye said %q to cur", got)
 	}
 	press(outline.Key{Name: "FOCUS"})
-	quiet()
+	quiet(draws)
 	press(outline.Key{Node: kept.ID})
-	if n := quiet(); n != 1 {
+	if n := quiet(draws); n != 1 {
 		t.Errorf("a key on a kept line drew %d times, not once", n)
 	}
-	if got := read(); got != kept.ID {
+	if got := said(home, "cur"); got != kept.ID {
 		t.Errorf("a key on a kept line said %q, not %q", got, kept.ID)
 	}
 	press(outline.Key{Node: del.ID})
-	if n := quiet(); n != 1 || read() != kept.ID {
+	if n := quiet(draws); n != 1 || said(home, "cur") != kept.ID {
 		t.Errorf("a key on a removed line drew %d times, cur %q", n,
-			read())
+			said(home, "cur"))
 	}
 }
