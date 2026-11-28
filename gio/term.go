@@ -217,13 +217,8 @@ func row(cells []vt.Cell, rev bool) *strip {
 	k := &strip{}
 	for _, c := range cells {
 		fg, bg := colours(c, rev)
-		bold := c.Attr&vt.Bold != 0
-		if c.Attr&vt.Underline == 0 {
-			k.add(string(glyph(c)), fg, bg, bold)
-			continue
-		}
-		r := run{string(glyph(c)), fg, bg, bold, true}
-		k.runs, k.w = append(k.runs, r), k.w+1
+		k.put(run{string(glyph(c)), fg, bg, c.Attr&vt.Bold != 0,
+			c.Attr&vt.Underline != 0})
 	}
 	return k
 }

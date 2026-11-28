@@ -26,25 +26,31 @@ type strip struct {
 	w    int
 }
 
-// add puts t at the end of the line, in fg on bg, "" for the ground's;
-// neighbours in one look are one run
+// add puts t at the end of the line, in fg on bg, "" for the ground's
+// (put)
 func (k *strip) add(t, fg, bg string, bold bool) *strip {
-	if t == "" {
+	return k.put(run{t, fg, bg, bold, false})
+}
+
+// put puts r at the end of the line, its fg "" for the foreground:
+// neighbours in one look are one run, but an underlined one is a run of
+// its own, as a terminal underlines a cell
+func (k *strip) put(r run) *strip {
+	if r.text == "" {
 		return k
 	}
-	if fg == "" {
-		fg = tty.Fore
+	if r.fg == "" {
+		r.fg = tty.Fore
 	}
-	k.w += len([]rune(t))
-	if n := len(k.runs); n > 0 {
-		if r := &k.runs[n-1]; r.fg == fg && r.bg == bg &&
-			r.bold == bold &&
-			!r.underline {
-			r.text += t
+	k.w += len([]rune(r.text))
+	if n := len(k.runs); n > 0 && !r.underline {
+		if p := &k.runs[n-1]; p.fg == r.fg && p.bg == r.bg &&
+			p.bold == r.bold && !p.underline {
+			p.text += r.text
 			return k
 		}
 	}
-	k.runs = append(k.runs, run{text: t, fg: fg, bg: bg, bold: bold})
+	k.runs = append(k.runs, r)
 	return k
 }
 
@@ -87,16 +93,7 @@ func (p *pane) list() []*strip {
 func stripOf(rs []view.Run) *strip {
 	k := &strip{}
 	for _, r := range rs {
-		if !r.Under {
-			k.add(r.Text, r.Color, r.Ground, r.Bold)
-			continue
-		}
-		fg := r.Color
-		if fg == "" {
-			fg = tty.Fore
-		}
-		u := run{r.Text, fg, r.Ground, r.Bold, true}
-		k.runs, k.w = append(k.runs, u), k.w+len([]rune(r.Text))
+		k.put(run{r.Text, r.Color, r.Ground, r.Bold, r.Under})
 	}
 	return k
 }

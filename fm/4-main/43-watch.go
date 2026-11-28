@@ -1,9 +1,9 @@
-// watched has fm hear its folder change, so that it reads it again then,
+// watch has fm hear its folder change, so that it reads it again then,
 // or after a verb, and not at every key (loop): its watch follows the
 // folder fm stands in (ls), and on the terminal wakes the read as a
 // resize does; down a pipe the next key or wake finds the folder stale.
-// With no watch, fm reads it at every key, as it did.
-func (m *fm) watched() {
+// With no watch, fm reads it at every key.
+func (m *fm) watch() {
 	w, err := watch.New()
 	if err != nil {
 		return

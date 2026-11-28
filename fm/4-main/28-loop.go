@@ -1,10 +1,10 @@
 // loop draws, takes a key and acts on it, until a quit or the view is gone;
 // following, it goes where cur was said first (follow). It reads the
-// folder again only when it may have changed (watched): a move reads
+// folder again only when it may have changed (watch): a move reads
 // nothing. Keys that come together, a wheel's turn or a held j, are said
 // and drawn once they are read, the last of them. ctrl-c is q.
 func (m *fm) loop() {
-	m.watched()
+	m.watch()
 	for !m.done {
 		m.follow()
 		if m.watcher == nil || m.stale.Load() {
@@ -19,14 +19,12 @@ func (m *fm) loop() {
 		if !ok {
 			return
 		}
-		if k != tty.KResize { // a wake is news if it changes the draw
-			m.keyed++
-		}
-		if k == tty.KInt {
-			k = "q"
-		}
 		if k == tty.KResize { // redraw at the top of the loop
 			continue
+		}
+		m.keyed++ // a wake is news only if it changes the draw
+		if k == tty.KInt {
+			k = "q"
 		}
 		if k == tty.KFocus || k == tty.KBlur {
 			m.on = k == tty.KFocus

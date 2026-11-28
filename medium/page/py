@@ -433,8 +433,8 @@ def esc(text: str) -> str:
 
 def tree(name: str, source: str) -> list:
     """the module as the tree the lens reads (outline.Node): a class a part
-    of kind type, a def one of kind func, its text its def line, and under
-    it the runs of that text, its name of kind name, then its docstring, a
+    of kind type, a def one of kind func, its text its def line, its runs
+    that text in pieces, its name of kind name; under it its docstring, a
     para a paragraph, then a class's own; the module's docstring first,
     its first paragraph the title. an id is name:n, n the line a part
     starts on, its first decorator's."""
