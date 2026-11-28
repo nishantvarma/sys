@@ -241,3 +241,20 @@ func TestDocDeclared(t *testing.T) {
 		t.Errorf("the name %+v, the later paragraph %+v", name, later)
 	}
 }
+
+// TestFoldBehind: a fold made while the program is behind the view's own
+// moves stays when the program's late draw comes, on a part the fold
+// hides: the draw is behind, so the cursor and the folds are the view's.
+func TestFoldBehind(t *testing.T) {
+	v := New(nil, "")
+	v.In(0, 0, 60, 18)
+	v.Draw(spoken(t, "outline", 9), "hi", nil) // on program
+	v.Handle(tty.Key{Name: tty.KDown})         // to between
+	v.Handle(tty.Key{Name: tty.KLeft})         // up to its part, folded
+	v.Draw(spoken(t, "outline", 10), "hi", nil)
+	part := outline.At("n", 8)
+	if c := v.cursor(); !v.folded[part] || c == nil || c.ID != part {
+		t.Errorf("a late draw undid the fold: folded %v, cursor %v",
+			v.folded, c)
+	}
+}

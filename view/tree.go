@@ -78,9 +78,15 @@ func column(ns []*outline.Node) int {
 // kinds, a list's items and steps one, and a part that holds rows on
 // both sides, while leaves of a kind stand together, as a table does.
 func apart(prev, n *outline.Node) bool {
+	return !together(prev.Kind, n.Kind) || len(held(prev)) > 0 ||
+		len(held(n)) > 0
+}
+
+// together is whether leaves of kinds a and b stand together, as a
+// table's do: of one kind, or a list's items and steps.
+func together(a, b string) bool {
 	list := func(k string) bool { return k == "item" || k == "step" }
-	same := prev.Kind == n.Kind || list(prev.Kind) && list(n.Kind)
-	return !same || len(held(prev)) > 0 || len(held(n)) > 0
+	return a == b || list(a) && list(b)
 }
 
 // index notes the part each part is under, in the tree drawn last.
@@ -139,8 +145,8 @@ func (v *Term) depth(n *outline.Node) int {
 }
 
 // cursor is the row the cursor is on: the one a move went to, till the
-// program draws again, else the row of the part the program drew it on;
-// nil for none.
+// program draws it there (behind), else the row of the part the program
+// drew it on; nil for none.
 func (v *Term) cursor() *outline.Node {
 	if v.cur != "" {
 		for _, r := range v.rows() {

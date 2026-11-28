@@ -118,7 +118,7 @@ func (v *Term) In(x, y, w, h int) {
 // an outline's parts all unfold, down to its leaves; an outline unfolds
 // the way to the part the program draws the cursor on, should a fold hide
 // it. A draw behind the view's own moves keeps the cursor where they went
-// (behind).
+// (behind), and the folds made since.
 func (v *Term) Draw(n *outline.Node, status string, state []string) {
 	if v.last == nil || n.ID != v.last.ID {
 		v.top, v.folded, v.seen, v.moved = 0, map[string]bool{}, "",
@@ -129,10 +129,10 @@ func (v *Term) Draw(n *outline.Node, status string, state []string) {
 		v.index()
 	}
 	c := v.marked()
-	if v.isOutline() && c != nil {
+	v.behind(c)
+	if v.isOutline() && c != nil && v.cur == "" {
 		v.reveal(c)
 	}
-	v.behind(c)
 	v.show(status)
 }
 

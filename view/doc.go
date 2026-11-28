@@ -14,6 +14,13 @@ import (
 // cursor on is marked, and brought into sight when it moves. A kind it
 // does not know is a head, its text, and its parts under it.
 
+// The doc's measure: its left margin, and the most columns a line of its
+// prose takes from it, as a page is set, however wide the view.
+const (
+	margin  = 2
+	measure = 72
+)
+
 // isDoc is whether the tree drawn last is a doc.
 func (v *Term) isDoc() bool {
 	return v.last != nil && v.last.Kind == "doc"
@@ -104,13 +111,6 @@ func lit(l line) line {
 	return line{k, l.spots}
 }
 
-// The doc's measure: its left margin, and the most columns a line of its
-// prose takes from it, as a page is set, however wide the view.
-const (
-	margin  = 2
-	measure = 72
-)
-
 // setter sets a doc's parts as lines, w wide: the lines so far; the kind
 // of the part set last and whether it held parts, which say the room
 // before the next (gap); and the ground it sets text on, the panel's
@@ -170,9 +170,9 @@ func (t *setter) set(ns []*outline.Node, in int, declared bool) bool {
 			if said == nil {
 				said = &outline.Node{ID: n.ID}
 			}
-			name := []piece{{text: printable(n.Text), fg: tty.Fore,
+			mark := []piece{{text: printable(n.Text), fg: tty.Fore,
 				bold: true}}
-			t.fill(said, in, in+col, name, tty.Fore, false)
+			t.fill(said, in, in+col, mark, tty.Fore, false)
 			parts, under = held(n), in+col
 		case "item", "step":
 			s, c := sign(n)
@@ -202,11 +202,9 @@ func (t *setter) gap(n *outline.Node) {
 	kind := n.Kind
 	block := kind == "title" || kind == "para" || kind == "code" ||
 		kind == "section"
-	list := func(k string) bool { return k == "item" || k == "step" }
-	same := kind == t.last || list(kind) && list(t.last)
 	holds := len(held(n)) > 0 || kind != "row" && lead(n) != nil
 	if len(t.out) > 0 && t.last != "head" &&
-		(block || !same || t.held || holds) {
+		(block || !together(kind, t.last) || t.held || holds) {
 		t.out = append(t.out, line{ink: t.start(t.w)})
 	}
 	t.last, t.held = kind, false
@@ -241,8 +239,8 @@ func (t *setter) fill(n *outline.Node, in, hang int, mark []piece, fg string,
 		}
 		// a space between two words of an address is the address's
 		if !fresh {
-			in := last.under && w[0].under
-			t.put(k, piece{" ", last.fg, false, in})
+			under := last.under && w[0].under
+			t.put(k, piece{" ", last.fg, false, under})
 		}
 		for _, p := range w {
 			t.put(k, p)

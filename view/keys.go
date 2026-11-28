@@ -78,9 +78,10 @@ func (v *Term) Handle(k tty.Key) (outline.Key, bool) {
 	}
 	if to, moved := v.move(name); moved {
 		// the cursor goes with the key, kept here till the program
-		// draws again, for one that draws only after a burst of keys,
-		// or down a pipe after the next, hears the next move from here
-		// and not from where it drew last; what it sent stays its own
+		// draws it there (behind), for one that draws only after a
+		// burst of keys, or down a pipe after the next, hears the next
+		// move from here and not from where it drew last; what it sent
+		// stays its own
 		v.moveTo(to)
 		return outline.Key{Node: to}, true
 	}
