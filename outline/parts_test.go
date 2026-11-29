@@ -1,6 +1,9 @@
 package outline
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -114,19 +117,28 @@ func TestParts(t *testing.T) {
 	}
 }
 
+// bullets is a README's bullets and a key table, which TestBullets and
+// TestPageList read.
+const bullets = "# tl;dr\n" +
+	"* outliner: filesystem\n" +
+	"  * a folder can group ideas\n" +
+	"  + a link, a reference\n" +
+	"* editor: neatvi\n" +
+	"  - a vi clone\n" +
+	"# keys\n" +
+	"*        the selection, found\n" +
+	"+        a new terminal\n" +
+	"-        the folder above\n" +
+	"* the wheel\n" +
+	"  j  down\n" +
+	"  k  up\n"
+
 // TestBullets: markdown's bullets, - * and +, each mark an item, its kids
-// the bullets indented under it, as a README writes them; and a bullet two
-// spaces or more before its text is a row's name, as a key table's * is.
+// the bullets indented under it, as a README writes them; a bullet two
+// spaces or more before its text is a row's name, as a key table's * is;
+// and a row at an item's text's column is a part of the item's, not more
+// of its text.
 func TestBullets(t *testing.T) {
-	in := "# tl;dr\n" +
-		"* outliner: filesystem\n" +
-		"  * a folder can group ideas\n" +
-		"  + a link, a reference\n" +
-		"* editor: neatvi\n" +
-		"  - a vi clone\n" +
-		"# keys\n" +
-		"*        the selection, found\n" +
-		"+        a new terminal\n"
 	want := "section tl;dr   :1\n" +
 		"  item outliner: filesystem   :2\n" +
 		"    item a folder can group ideas   :3\n" +
@@ -137,8 +149,15 @@ func TestBullets(t *testing.T) {
 		"  row *   :8\n" +
 		"    para the selection, found   :8\n" +
 		"  row +   :9\n" +
-		"    para a new terminal   :9\n"
-	ps, err := Parts(strings.NewReader(in), "note")
+		"    para a new terminal   :9\n" +
+		"  row -   :10\n" +
+		"    para the folder above   :10\n" +
+		"  item the wheel   :11\n" +
+		"    row j   :12\n" +
+		"      para down   :12\n" +
+		"    row k   :13\n" +
+		"      para up   :13\n"
+	ps, err := Parts(strings.NewReader(bullets), "note")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,5 +165,42 @@ func TestBullets(t *testing.T) {
 	parted(&b, ps, 0)
 	if b.String() != want {
 		t.Errorf("parts:\n%s\nwant:\n%s", b.String(), want)
+	}
+}
+
+// TestPageList: page/list, which reads a note for the page, reads its
+// bullets and rows as Parts does (`medium/page/list:/def item/`): a
+// bullet two spaces before its text a row's name, - too, and an item's
+// rows its parts, not more of its text. A # line is no head to it, but a
+// paragraph. page/list is Python, and the test skips without it.
+func TestPageList(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("no python3")
+	}
+	note := filepath.Join(t.TempDir(), "note")
+	if err := os.WriteFile(note, []byte(bullets), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("../medium/page/list", note).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `(node "note" "note" :name "note"
+  (para "# tl;dr")
+  (node "outliner-filesystem" "outliner: filesystem"
+    (item "a folder can group ideas")
+    (item "a link, a reference"))
+  (node "editor-neatvi" "editor: neatvi"
+    (item "a vi clone"))
+  (para "# keys")
+  (row "*" "the selection, found")
+  (row "+" "a new terminal")
+  (row "-" "the folder above")
+  (node "the-wheel" "the wheel"
+    (row "j" "down")
+    (row "k" "up")))
+`
+	if string(out) != want {
+		t.Errorf("page/list:\n%s\nwant:\n%s", out, want)
 	}
 }

@@ -39,6 +39,9 @@ KEYS = "title|state|after|tags"
 # what marks an item, its first group, and a step, its second: outline.Parts'
 # mark (`outline/parts.go:/var marked/`)
 MARK = re.compile(r"([-*+] (\[[ x]\] +)?)[^ ]")
+# a row: a name, two spaces or more, and what is said of it, as outline.Cut
+# cuts one (`outline/parts.go:/func Cut/`); a bullet's own, "-  ", too
+ROW = re.compile(r"(\S+)\s{2,}(.*)")
 
 
 def node(title, kids, **meta):
@@ -106,18 +109,20 @@ def outline(lines):
 
 def item(text, under, before, b=0):
     mark = MARK.match(text)
-    if mark:  # its wrapped lines: those under it at its text's column
+    if mark:  # its wrapped lines: those under it at its text's column,
+        # but a bullet's or a row's, a part of its own, as Parts hangs them
         while (
             under
             and indent(under[0]) == b + len(mark[1])
             and not MARK.match(under[0].lstrip())
+            and not ROW.match(under[0].lstrip())
         ):
             text += " " + under.pop(0).strip()
         while under and not under[0].strip():
             under.pop(0)
     said = text[len(mark[1]) :] if mark else text
     box = mark and mark[2]
-    row = re.match(r"([^\s-]\S*)\s{2,}(.*)", text)
+    row = ROW.match(text)
     if box and not under:
         return leaf("step", done=box[1] == "x", text=said)
     if row:

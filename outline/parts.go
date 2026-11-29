@@ -201,11 +201,12 @@ func isRow(l line) bool {
 }
 
 // hung is text run on with the lines hung under it, first in under, at
-// column col and with no mark of their own, as a wrapped item's are; and
-// the lines under it left.
+// column col and with no mark of their own, a bullet or a row's name
+// (mark), as a wrapped item's are, and as Text hangs them; and the lines
+// under it left.
 func hung(text string, under []line, col int) (string, []line) {
 	for len(under) > 0 && under[0].in == col && under[0].text != "" &&
-		!marked.MatchString(under[0].text) {
+		mark(under[0].text) == 0 {
 		text += " " + under[0].text
 		under = under[1:]
 	}
