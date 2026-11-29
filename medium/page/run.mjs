@@ -180,8 +180,8 @@ for (const page of pages) {
   // the trail: the title, then each node down to the one being read
   check(
     await until(`(t => t.startsWith(document.querySelector('h1').textContent)
-      && t.endsWith(${focused}.firstElementChild.firstElementChild.textContent))(
-      document.querySelector('.crumb').textContent)`),
+      && t.endsWith(${focused}.firstElementChild.firstElementChild
+        .textContent))(document.querySelector('.crumb').textContent)`),
     'the bar holds the trail to the node being read',
     await c.evaluate(`document.querySelector('.crumb').textContent`),
   );
@@ -322,7 +322,8 @@ for (const page of pages) {
   const left = await c.evaluate(state);
   await press('t');
   check(
-    await until(`${box}.open && ${rows}.map(li => li.firstElementChild.textContent).join('|')
+    await until(`${box}.open
+      && ${rows}.map(li => li.firstElementChild.textContent).join('|')
       === ${nodes}.map(d => ${heading('d')}.textContent).join('|')`),
     't opens the box: every heading, in order',
   );
@@ -361,8 +362,9 @@ for (const page of pages) {
   await press('/');
   await c.send('Input.insertText', { text: says });
   check(
-    await until(`${selected} === ${rows}[0]
-      && ${rows}.length && ${rows}.every(li => ${matches('li.firstElementChild.textContent')})`),
+    await until(`${selected} === ${rows}[0] && ${rows}.length
+      && ${rows}.every(li =>
+        ${matches('li.firstElementChild.textContent')})`),
     'typed, the box lists the headings that match, the first selected',
     says,
   );
@@ -502,8 +504,8 @@ for (const page of pages) {
   await until(`${focused}?.id === 'more150'`);
   await press('t');
   await until(`${box}.open`);
-  const sight =
-    await c.evaluate(`(([ol, li]) => [${selected}.firstElementChild.textContent,
+  const sight = await c.evaluate(`(([ol, li]) => [
+    ${selected}.firstElementChild.textContent,
     Math.round(li.top - ol.top), Math.round(ol.bottom - li.bottom)])(
     [${box}.querySelector('ol'), ${selected}]
       .map(e => e.getBoundingClientRect()))`);
