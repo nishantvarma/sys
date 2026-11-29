@@ -5,9 +5,9 @@
 // diff's removed line or its head, holds the cursor and says nothing.
 // false for a node that is neither: a file gone.
 func (l *lensing) reach(id string) bool {
-	path, _ := outline.Address(id)
-	place := filepath.IsAbs(path)
+	place := outline.Placed(id)
 	if place {
+		path, _ := outline.Address(id)
 		_, err := os.Stat(path)
 		place = err == nil
 	}

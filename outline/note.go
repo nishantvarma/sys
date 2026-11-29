@@ -40,6 +40,15 @@ func Address(id string) (string, int) {
 	return id, 0
 }
 
+// Placed is whether id is the address of a place, its path from the root:
+// a file, a folder, or a line of one. What a program names by its place
+// among its fellows, a diff's removed line or a lens's why, is none, and
+// opens nothing.
+func Placed(id string) bool {
+	p, _ := Address(id)
+	return filepath.IsAbs(p)
+}
+
 // File is what the file at p holds, when it is text a person types and so
 // a note: a regular file, of at most a megabyte, for a note is read on
 // every key, with no zero byte in it. The error says why not, and stat

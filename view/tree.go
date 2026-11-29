@@ -242,7 +242,7 @@ func (v *Term) part(k *ink, n *outline.Node, bg string, on bool) {
 	case "para":
 		k.add(text, tty.Soft, bg, false)
 	default:
-		l, head := look(n.Kind), n.Kind == "section"
+		l, head := lookOf(n.Kind), n.Kind == "section"
 		runs := n.Runs
 		if len(runs) == 0 {
 			runs = []*outline.Node{{Text: text}}

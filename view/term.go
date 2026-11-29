@@ -19,12 +19,12 @@ import (
 	"sys/tty"
 )
 
-// Look is how the terminal draws a kind: its colour, from tty's palette;
+// look is how the terminal draws a kind: its colour, from tty's palette;
 // the mark after its name, as / after a folder's; the word a card says it
 // by, folder; and the colour of what is said beside it, its facts. The
 // view says how each kind looks (looks), never the program
 // (`design/view:/Kinds, never looks/`).
-type Look struct {
+type look struct {
 	Color, Mark, Word, Said string
 }
 
@@ -36,7 +36,7 @@ type Look struct {
 // faint, as the words of a lens with nothing to show are; and a section
 // in the accent, as a folder is, for it holds parts as a folder holds
 // things. What it leaves out is the palette's foreground, and facts faint.
-var looks = map[string]Look{
+var looks = map[string]look{
 	"bad": {Color: tty.Minus, Mark: "@", Word: "broken link",
 		Said: tty.Gone},
 	"link":    {Color: tty.Link, Mark: "@", Word: "link"},

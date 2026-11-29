@@ -183,7 +183,7 @@ func (t *setter) set(ns []*outline.Node, in int, declared bool) bool {
 			if declares(n) {
 				hang, t.bg = in+4, tty.Panel
 			}
-			t.fill(n, in, hang, nil, look(n.Kind).Color, true)
+			t.fill(n, in, hang, nil, lookOf(n.Kind).Color, true)
 			if n.Kind == "section" && in == margin {
 				t.rule(n, in)
 			}

@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -23,14 +24,14 @@ func spoken(t *testing.T, kind string, at int) *outline.Node {
 		"Who holds what\n" +
 		"  program  the data and the cursor\n" +
 		"  between  ideas, by name\n"
-	parts, err := outline.Parts(strings.NewReader(src), "n")
+	parts, err := outline.Parts(strings.NewReader(src), "/n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var walk func(ns []*outline.Node)
 	walk = func(ns []*outline.Node) {
 		for _, n := range ns {
-			if n.ID == outline.At("n", at) && !n.Cur {
+			if n.ID == outline.At("/n", at) && !n.Cur {
 				n.Cur = true
 				return
 			}
@@ -38,7 +39,7 @@ func spoken(t *testing.T, kind string, at int) *outline.Node {
 		}
 	}
 	walk(parts)
-	return &outline.Node{ID: "n", Kind: kind, Kids: parts}
+	return &outline.Node{ID: "/n", Kind: kind, Kids: parts}
 }
 
 // shown is the lines a view drew last, each its text, its blanks at the
@@ -117,12 +118,12 @@ func TestOutline(t *testing.T) {
 		t.Errorf("→ opened nothing:\n%s", strings.Join(shown(v), "\n"))
 	}
 	ev, _ := v.Handle(tty.Key{Name: tty.KRight})
-	if ev.Node != outline.At("n", 7) {
+	if ev.Node != outline.At("/n", 7) {
 		t.Errorf("→ on an open part went to %q, not its first row",
 			ev.Node)
 	}
 	ev, _ = v.Handle(tty.Key{Name: tty.KLeft})
-	if ev.Node != outline.At("n", 5) || strings.Contains(
+	if ev.Node != outline.At("/n", 5) || strings.Contains(
 		strings.Join(shown(v), "\n"), "to the view") {
 		t.Errorf("← on a row went to %q, and its part stays open",
 			ev.Node)
@@ -252,9 +253,80 @@ func TestFoldBehind(t *testing.T) {
 	v.Handle(tty.Key{Name: tty.KDown})         // to between
 	v.Handle(tty.Key{Name: tty.KLeft})         // up to its part, folded
 	v.Draw(spoken(t, "outline", 10), "hi", nil)
-	part := outline.At("n", 8)
+	part := outline.At("/n", 8)
 	if c := v.cursor(); !v.folded[part] || c == nil || c.ID != part {
 		t.Errorf("a late draw undid the fold: folded %v, cursor %v",
 			v.folded, c)
+	}
+}
+
+// TestDocHead: in a doc the head names the part at the cursor, its label
+// cut to half the line, and the part's lines are lit on the bar; an
+// address is underlined on the terminal, SGR's 4; and a part that holds
+// parts stands apart, a blank line before it, though the part before it
+// is of its kind.
+func TestDocHead(t *testing.T) {
+	v := New(nil, "")
+	v.In(0, 0, 36, 24)
+	v.Draw(spoken(t, "doc", 10), "hi", nil) // on between
+	if h := shown(v)[0]; !strings.Contains(h, ": between") {
+		t.Errorf("the head names no part: %q", h)
+	}
+	lit := false
+	for _, l := range v.Lines() {
+		for _, r := range l {
+			lit = lit || r.Text == "between" && r.Ground == tty.Bar
+		}
+	}
+	if !lit {
+		t.Error("the part at the cursor is not lit on the bar")
+	}
+	under := false
+	for _, l := range v.page("hi") {
+		under = under || strings.Contains(l.text(), "\x1b[0;4;")
+	}
+	if !under {
+		t.Error("the address is not underlined on the terminal")
+	}
+	v.Draw(spoken(t, "doc", 3), "hi", nil) // on the long paragraph
+	if h := shown(v)[0]; !strings.Contains(h, ": A program") ||
+		strings.Contains(h, "what to") {
+		t.Errorf("the head's label is not cut to half the line: %q", h)
+	}
+	parts, err := outline.Parts(strings.NewReader("- a\n- b\n  - c\n"),
+		"/n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Draw(&outline.Node{ID: "/l", Kind: "doc", Kids: parts}, "", nil)
+	lines := shown(v)
+	if lines[3] != "  • a" || lines[4] != "" || lines[5] != "  • b" {
+		t.Errorf("an item holding items stands not apart:\n%s",
+			strings.Join(lines, "\n"))
+	}
+}
+
+// TestDocSeek: a doc is scrolled to the part at the cursor, drawn from
+// the first line of the block above it, so that no paragraph is cut from
+// its first line.
+func TestDocSeek(t *testing.T) {
+	var src strings.Builder
+	for i := 1; i <= 8; i++ {
+		fmt.Fprintf(&src, "para %d one two three four five six seven"+
+			" eight nine ten eleven twelve\n\n", i)
+	}
+	parts, err := outline.Parts(strings.NewReader(src.String()), "/n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts[6].Cur = true // para 7
+	v := New(nil, "")
+	v.In(0, 0, 30, 14)
+	v.Draw(&outline.Node{ID: "/n", Kind: "doc", Kids: parts}, "", nil)
+	lines := shown(v)
+	if lines[3] != "  para 6 one two three four" ||
+		lines[7] != "▌ para 7 one two three four" {
+		t.Errorf("not scrolled to para 7 from para 6's top:\n%s",
+			strings.Join(lines, "\n"))
 	}
 }

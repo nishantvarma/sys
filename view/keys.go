@@ -2,7 +2,6 @@ package view
 
 import (
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"time"
 
@@ -181,10 +180,9 @@ func (v *Term) mouse(k tty.Key) (outline.Key, bool) {
 }
 
 // send hands an address to the shell, at its prompt (p -a), and does not
-// wait; a node that names no place, a removed line's or a placeholder's,
-// is not sent.
+// wait; a node that names no place (outline.Placed) is not sent.
 func send(id string) {
-	if p, _ := outline.Address(id); !filepath.IsAbs(p) {
+	if !outline.Placed(id) {
 		return
 	}
 	c := exec.Command("p", "-a", id)

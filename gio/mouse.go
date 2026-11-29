@@ -7,7 +7,6 @@ package main
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -83,10 +82,8 @@ func (v *window) do(p *pane, x, y int) {
 	text := ""
 	if p.isText() {
 		text = p.clicked(x, y)
-	} else if id := p.v.At(x, y); y > 0 {
-		if path, _ := outline.Address(id); filepath.IsAbs(path) {
-			text = id
-		}
+	} else if id := p.v.At(x, y); y > 0 && outline.Placed(id) {
+		text = id
 	}
 	if v.frame {
 		v.s.handon(text, v.s.dir)

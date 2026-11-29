@@ -181,7 +181,7 @@ func (v *Term) isPicture() bool {
 // where is the node the head names: the cursor's, else the folder shown;
 // as thumbs, the folder its cards are; a picture's, the note; a doc's,
 // the part at its cursor, else the note; and on a row that names no place
-// (isPlace), a diff's removed line, the thing the tree is of.
+// (outline.Placed), a diff's removed line, the thing the tree is of.
 func (v *Term) where() *outline.Node {
 	if c := v.cursor(); v.isDoc() && c != nil {
 		return c
@@ -190,18 +190,10 @@ func (v *Term) where() *outline.Node {
 	if v.scrolls() || len(rows) == 0 || v.layout() == "thumbs" {
 		return v.last
 	}
-	if r := rows[v.curRow(rows)]; isPlace(r.ID) {
+	if r := rows[v.curRow(rows)]; outline.Placed(r.ID) {
 		return r
 	}
 	return v.last
-}
-
-// isPlace is whether a node's id is a place: an address, a file or a line
-// of one; a diff's removed line, its head and a lens's why, named by their
-// place among the rows, are none.
-func isPlace(id string) bool {
-	p, line := outline.Address(id)
-	return line > 0 || filepath.IsAbs(p)
 }
 
 // head is the top line: where the cursor is (where), its label at most
@@ -388,7 +380,7 @@ func (v *Term) factsAt(rows []*outline.Node, w int) int {
 	wide, said := 0, 0
 	for _, n := range rows {
 		if s := v.facts(n); s != "" {
-			shown := printable(n.Text) + look(n.Kind).Mark
+			shown := printable(n.Text) + lookOf(n.Kind).Mark
 			wide = max(wide, tty.Width(shown))
 			said = max(said, min(tty.Width(s), saidW))
 		}
@@ -418,7 +410,7 @@ func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
 	case n.Sel:
 		bg = tty.Rule
 	}
-	l, f, end := look(n.Kind), v.facts(n), w-1
+	l, f, end := lookOf(n.Kind), v.facts(n), w-1
 	if f != "" && at > 0 {
 		end = at - 2
 	}
@@ -496,18 +488,18 @@ func (v *Term) card(rows []*outline.Node, start, per, w int) (*ink, *ink,
 		case n.Sel:
 			bg = tty.Rule
 		}
-		look := look(n.Kind)
+		k := lookOf(n.Kind)
 		said := strings.Join(strings.Fields(v.facts(n)), " ")
-		word := look.Word
+		word := k.Word
 		if word == "" {
 			word = n.Kind
 		}
 		a.add(edge, tty.Accent, bg, false)
-		a.add(name(n), look.Color, bg, true)
-		a.add(look.Mark, tty.Faint, bg, false)
+		a.add(name(n), k.Color, bg, true)
+		a.add(k.Mark, tty.Faint, bg, false)
 		b.add(" ", "", bg, false).add(word, tty.Soft, bg, false)
 		if said != "" {
-			b.add("  "+said, look.Said, bg, false)
+			b.add("  "+said, k.Said, bg, false)
 		}
 		x := 1 + (i-start)*(cardW+cardGap)
 		end := min(x+cardW, w)
@@ -613,10 +605,10 @@ func rule(w int) line {
 	return line{ink: k}
 }
 
-// look is how the view draws a kind (looks): a colour and a mark, a word
-// for a card, and a colour for what is said of it; a kind it says nothing
-// of is the foreground's, and what is said of it faint.
-func look(kind string) Look {
+// lookOf is how the view draws a kind (looks): a colour and a mark, a
+// word for a card, and a colour for what is said of it; a kind it says
+// nothing of is the foreground's, and what is said of it faint.
+func lookOf(kind string) look {
 	l := looks[kind]
 	if l.Color == "" {
 		l.Color = tty.Fore
