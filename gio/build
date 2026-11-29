@@ -1,13 +1,17 @@
 #!/bin/sh
 # build [test]
 #
-# gio's window into sys's bin/, where fm -w and ed -w start it as window;
-# test runs its tests instead.
-# gio needs c headers. the ones missing are unpacked beside it, from
-# ubuntu's packages: nothing is installed, and no root is needed.
-# fm and ed come from sys's bin, so ./build at the root goes first.
+# gio's window into sys's bin/, where fm -w and ed -w start it as window,
+# and its desktop entry; test runs its tests instead. fm and ed come from
+# sys's bin, so ./build at the root goes first.
+
 set -eu
 cd "$(dirname "$0")"
+
+# -- headers --
+
+# gio needs c headers. the ones missing are unpacked beside it, from
+# ubuntu's packages, and no root is needed.
 cache=$HOME/.cache/sys-gio
 export GOTOOLCHAIN=auto CGO_ENABLED=1
 if ! pkg-config --exists egl glesv2 x11-xcb xkbcommon-x11 2>/dev/null
@@ -37,9 +41,38 @@ then
 	export CGO_CFLAGS="-I$root/usr/include" CGO_LDFLAGS="-L$lib"
 fi
 tags=nowayland,novulkan
+
+# -- test --
+
 if [ "${1-}" = test ]
 then
-	go vet -tags $tags . && go test -tags $tags -count=1 .
-else
-	go build -tags $tags -o ../bin/window . && echo bin/window
+	go vet -tags $tags .
+	go test -tags $tags -count=1 .
+	exit
 fi
+
+# -- window --
+
+bin=$(cd ../bin && pwd)
+go build -tags $tags -o "$bin/window" .
+echo bin/window
+
+# -- desktop entry --
+
+# GNOME shows a window's icon only by the desktop entry that names its
+# class, window, and not by the one the window puts on itself (x11.go):
+# the entry, kept out of the menus, its icon a picture beside the window
+"$bin/window" -icon >"$bin/window.png"
+apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+mkdir -p "$apps"
+cat >"$apps/window.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=window
+Comment=sys's views in a window, drawn by gio
+Exec=$bin/window -studio .
+Icon=$bin/window.png
+StartupWMClass=window
+NoDisplay=true
+EOF
+echo "$apps/window.desktop"

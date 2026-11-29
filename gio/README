@@ -6,7 +6,8 @@ draws as runs (`view/term.go:/Lines is the screen/`). A frame's shell
 runs in a terminal of the window's own, st's as sys/vt has it, on a pty,
 and each program has one behind its view, its console, for what it runs.
 
-    gio/build             into bin/window
+    gio/build             into bin/window, and its desktop entry, for
+                          GNOME's dock to show its icon
     gio/build test        vet and tests, on the fm, ed and studio in bin/
     window -studio .      studio's frame on the folder you are in, as
                           `studio slots` says it
@@ -15,22 +16,26 @@ and each program has one behind its view, its console, for what it runs.
 sys's ./build goes first, for the tests and the window run the fm, ed
 and studio in bin/. Its own go module, so that sys takes on neither gio
 nor cgo; it needs freetype2 and `DejaVuSansMono.ttf`, and the C headers
-it builds on are unpacked into ~/.cache/sys-gio, nothing installed.
+it builds on are unpacked into ~/.cache/sys-gio, nothing installed but
+the window's desktop entry, kept out of the menus: GNOME shows a
+window's icon only by the entry that names its class, window.
 
-What is where
-    main.go     the window: input, drawing and the frame; the one file
-                that knows gio, but for its X11 side
-    x11.go      the window on X11: its icon, sys's look, which it puts
-                on itself, and full screen, the window manager's, which
-                f11 asks it to turn, by wmctrl
+What is where, by name
     ft.go       text by freetype, sharp as the terminal's
     host.go     the frame's slots, a program in each, on its console
-    term.go     a terminal, a shell's or a program's console: its pty,
-                its tabs, its screen as strips
+    icon.go     the window's icon, sys's look, a picture: put on the
+                window by X11, and in a file for GNOME's desktop entry
+    look.go     ed's text, and sys/view's lines, as strips
+    main.go     the window: input, drawing and the frame; the one file
+                that knows gio, but for its X11 side
     model.go    a program as the window holds it: sys/view for a
                 folder or the lens, a text drawn here
-    look.go     ed's text, and sys/view's lines, as strips
     mouse.go    the three buttons and the wheel, as on the terminal
+    term.go     a terminal, a shell's or a program's console: its pty,
+                its tabs, its screen as strips
+    x11.go      the window on X11: its icon, which it puts on itself,
+                and full screen, the window manager's, which f11 asks
+                it to turn, by wmctrl
 
 Keys: ctrl-w the next pane; ctrl-v paste; f11 full screen, and again
 back; the other chords, ctrl-c, -x, -z, -y and -s, are ed's, as on the

@@ -3,7 +3,10 @@
 package main
 
 import (
+	"bytes"
 	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -76,16 +79,17 @@ func TestFullscreen(t *testing.T) {
 }
 
 // TestIcon: the window's icon as _NET_WM_ICON holds it is the icon at 16,
-// 32 and 64 pixels a side, each of its pixels grown square: each size's
-// width and height, the ground at its corner and the cursor's edge, in the
-// accent, at the left of its row. That the window puts it on itself, and
-// a window manager shows it, is seen by hand.
+// 32 and 64 pixels a side, each of its pixels grown square, and as a
+// desktop's entry takes it a PNG, 128 a side: each size's width and
+// height, the ground at its corner and the cursor's edge, in the accent,
+// at the left of its row. That the window puts it on itself, and a
+// window manager or GNOME's dock shows it, is seen by hand.
 func TestIcon(t *testing.T) {
 	cards, at := netwmicon(), 0
 	if len(cards) != 6+16*16+32*32+64*64 {
 		t.Fatalf("the icon is %d numbers", len(cards))
 	}
-	ground, edge := argb(groundHex), argb(tty.Accent)
+	ground, edge := argb(hex(groundHex)), argb(hex(tty.Accent))
 	for _, side := range []int{16, 32, 64} {
 		px := cards[at+2 : at+2+side*side]
 		row := 7 * side / 16 // the cursor's row, grown
@@ -95,5 +99,21 @@ func TestIcon(t *testing.T) {
 				cards[at], cards[at+1], px[0], px[row*side])
 		}
 		at += 2 + side*side
+	}
+	var b bytes.Buffer
+	if err := writeicon(&b); err != nil {
+		t.Fatal(err)
+	}
+	m, err := png.Decode(&b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	px := func(x, y int) uint32 {
+		return argb(color.NRGBAModel.Convert(m.At(x, y)).(color.NRGBA))
+	}
+	if m.Bounds().Dx() != 128 || px(0, 0) != ground ||
+		px(0, 7*8) != edge {
+		t.Errorf("the icon's file: %v, corner %#x, edge %#x",
+			m.Bounds(), px(0, 0), px(0, 7*8))
 	}
 }

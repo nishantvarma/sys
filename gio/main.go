@@ -3,7 +3,8 @@
 // and a shell in a terminal of the window's own (term.go).
 // With no argument it is `window`, the view at the other end of a
 // program's pipe, as fm -w starts it. -studio dir lays studio/frame out, as
-// `studio slots` says it, each slot's program at the end of a pipe. Only
+// `studio slots` says it, each slot's program at the end of a pipe. -icon
+// writes its icon, a PNG, for the desktop entry gio/build makes. Only
 // this file knows gio, but for the window's X11 side (x11.go).
 package main
 
@@ -557,7 +558,18 @@ func main() {
 		false,
 		"lay studio's frame out on the folder given",
 	)
+	asicon := flag.Bool(
+		"icon",
+		false,
+		"write the window's icon, a PNG, to stdout",
+	)
 	flag.Parse()
+	if *asicon {
+		if err := writeicon(os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	var s *studio
 	title, wide, high := "window", unit.Dp(760), unit.Dp(560)
 	if *frame {

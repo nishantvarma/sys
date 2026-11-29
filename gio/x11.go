@@ -1,11 +1,11 @@
 //go:build linux
 
-// the window on X11: its icon, which it puts on itself, and full screen,
-// which is the window manager's. The window manager keeps whether the
-// window is full screen, and the size it goes back to, so f11 asks it to
-// turn and the window keeps nothing. gio's own full screen is wrong here:
-// leaving it, gio resizes the window to the size it had in it, the
-// screen's, so it never comes back: Configure in
+// the window on X11: its icon (icon.go), which it puts on itself, and
+// full screen, which is the window manager's. The window manager keeps
+// whether the window is full screen, and the size it goes back to, so
+// f11 asks it to turn and the window keeps nothing. gio's own full screen
+// is wrong here: leaving it, gio resizes the window to the size it had
+// in it, the screen's, so it never comes back: Configure in
 // https://git.sr.ht/~eliasnaur/gio/blob/v0.10.3/app/os_x11.go
 package main
 
@@ -28,65 +28,33 @@ import "C"
 
 import (
 	"fmt"
+	"image/color"
 	"os/exec"
 
 	gioapp "gioui.org/app"
-
-	"sys/tty"
 )
 
-// icon is the window's icon, sys's own look: rows of a list, the
-// cursor's lit with its edge, a rune a pixel in its colour (inks)
-var icon = []string{
-	"................",
-	"................",
-	"..::::::::......",
-	"................",
-	"..::::::::::::..",
-	"................",
-	"||==============",
-	"||==##########==",
-	"||==============",
-	"................",
-	"..::::::::::....",
-	"................",
-	"..::::::........",
-	"................",
-	"................",
-	"................",
-}
-
-// inks are the icon's colours: the window's ground, a row's words, and
-// the cursor's edge, its row and its name, as the views draw them
-var inks = map[rune]string{
-	'.': groundHex, ':': tty.Soft,
-	'|': tty.Accent, '=': tty.Bar, '#': tty.Fore,
-}
-
-// netwmicon is the icon as EWMH's _NET_WM_ICON holds it: at 16, 32 and
-// 64 pixels a side, each a pixel of the icon's grown square, so that none
-// is blurred, its width and height, then its pixels a row at a time, each
-// 0xAARRGGBB
+// netwmicon is the icon as EWMH's _NET_WM_ICON holds it, drawn at 16, 32
+// and 64 pixels a side: each size's width and height, then its pixels a
+// row at a time
 func netwmicon() []uint32 {
 	var out []uint32
 	for _, side := range []int{16, 32, 64} {
 		out = append(out, uint32(side), uint32(side))
-		grown := side / len(icon)
+		m := drawn(side)
 		for y := range side {
-			row := []rune(icon[y/grown])
 			for x := range side {
-				out = append(out, argb(inks[row[x/grown]]))
+				out = append(out, argb(m.NRGBAAt(x, y)))
 			}
 		}
 	}
 	return out
 }
 
-// argb is a colour as the palette writes one, #rrggbb, as the icon holds
-// it, opaque
-func argb(c string) uint32 {
-	k := hex(c)
-	return 0xff<<24 | uint32(k.R)<<16 | uint32(k.G)<<8 | uint32(k.B)
+// argb is a pixel as _NET_WM_ICON holds one, 0xAARRGGBB
+func argb(c color.NRGBA) uint32 {
+	return uint32(c.A)<<24 | uint32(c.R)<<16 | uint32(c.G)<<8 |
+		uint32(c.B)
 }
 
 // viewed is the window given its view: kept, for its id, and its icon
