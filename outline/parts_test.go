@@ -204,3 +204,42 @@ func TestPageList(t *testing.T) {
 		t.Errorf("page/list:\n%s\nwant:\n%s", out, want)
 	}
 }
+
+// TestPageListFolder: page/list reads a folder as the lens does: its
+// README its own text, which leads, and its entries after it, their NN-
+// off. A README with no title: of its own leaves the folder its name; one
+// with a title: gives the folder that title.
+func TestPageListFolder(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("no python3")
+	}
+	gate := filepath.Join(t.TempDir(), "gate")
+	for name, text := range map[string]string{
+		"README":     "release gates\n",
+		"01-skipped": "a skipped check is no pass\n",
+	} {
+		os.MkdirAll(gate, 0o755)
+		os.WriteFile(filepath.Join(gate, name), []byte(text), 0o644)
+	}
+	list := func() string {
+		t.Helper()
+		out, err := exec.Command("../medium/page/list", gate).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	want := `(node "gate" "gate"
+  (para "release gates")
+  (node "skipped" "skipped" :name "01-skipped"
+    (para "a skipped check is no pass")))
+`
+	if got := list(); got != want {
+		t.Errorf("page/list:\n%s\nwant:\n%s", got, want)
+	}
+	os.WriteFile(filepath.Join(gate, "README"),
+		[]byte("title: Gates\n\nrelease gates\n"), 0o644)
+	if got := list(); !strings.HasPrefix(got, `(node "gates" "Gates"`) {
+		t.Errorf("a README with a title:\n%s", got)
+	}
+}

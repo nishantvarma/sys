@@ -182,12 +182,13 @@ def read_dir(path):
     top = node(os.path.basename(os.path.abspath(path)), kids)
     lead = next((k for k in kids if k.get("name", "").lower() == "readme"), 0)
     if lead and lead["type"] == "node":
-        for k in ("title", "state", "after", "tags"):
+        for k in ("state", "after", "tags"):
             if k in lead:
                 top[k] = lead[k]
-        top["title"] = (
-            lead["title"] if lead["title"] != lead["name"] else top["title"]
-        )
+        # a README with a title: of its own titles the folder; else the
+        # folder keeps its name
+        if lead["title"] != lead["name"]:
+            top["title"] = lead["title"]
         # the folder's own text: it leads, and is no child as well
         top["kids"] = lead["kids"] + [k for k in kids if k is not lead]
     return top
