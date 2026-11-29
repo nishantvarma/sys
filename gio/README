@@ -20,8 +20,9 @@ it builds on are unpacked into ~/.cache/sys-gio, nothing installed.
 What is where
     main.go     the window: input, drawing and the frame; the one file
                 that knows gio, but for its X11 side
-    x11.go      the window on X11: full screen, the window manager's,
-                which f11 asks it to turn, by wmctrl
+    x11.go      the window on X11: its icon, sys's look, which it puts
+                on itself, and full screen, the window manager's, which
+                f11 asks it to turn, by wmctrl
     ft.go       text by freetype, sharp as the terminal's
     host.go     the frame's slots, a program in each, on its console
     term.go     a terminal, a shell's or a program's console: its pty,

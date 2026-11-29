@@ -539,7 +539,7 @@ func (v *window) run(w *gioapp.Window) error {
 		case gioapp.DestroyEvent:
 			return e.Err
 		case gioapp.ViewEvent:
-			v.view = e
+			v.viewed(e)
 		case gioapp.FrameEvent:
 			gtx := gioapp.NewContext(&ops, e)
 			done := v.draw(gtx)

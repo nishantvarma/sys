@@ -17,6 +17,8 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+
+	"sys/tty"
 )
 
 // TestFullscreen: f11 asks the window manager to turn the window's full
@@ -70,5 +72,28 @@ func TestFullscreen(t *testing.T) {
 	}
 	if got := f11(2); got != want+want {
 		t.Fatalf("f11 again: asked %q, want %q twice", got, want)
+	}
+}
+
+// TestIcon: the window's icon as _NET_WM_ICON holds it is the icon at 16,
+// 32 and 64 pixels a side, each of its pixels grown square: each size's
+// width and height, the ground at its corner and the cursor's edge, in the
+// accent, at the left of its row. That the window puts it on itself, and
+// a window manager shows it, is seen by hand.
+func TestIcon(t *testing.T) {
+	cards, at := netwmicon(), 0
+	if len(cards) != 6+16*16+32*32+64*64 {
+		t.Fatalf("the icon is %d numbers", len(cards))
+	}
+	ground, edge := argb(groundHex), argb(tty.Accent)
+	for _, side := range []int{16, 32, 64} {
+		px := cards[at+2 : at+2+side*side]
+		row := 7 * side / 16 // the cursor's row, grown
+		if cards[at] != uint32(side) || cards[at+1] != uint32(side) ||
+			px[0] != ground || px[row*side] != edge {
+			t.Errorf("at %d: %d by %d, corner %#x, edge %#x", side,
+				cards[at], cards[at+1], px[0], px[row*side])
+		}
+		at += 2 + side*side
 	}
 }
