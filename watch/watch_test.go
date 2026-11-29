@@ -94,6 +94,34 @@ func TestFixedKept(t *testing.T) {
 	}
 }
 
+// Following several folders hears a save in each, as the lens follows
+// every folder of a folder it reads; following again lets go of those
+// left out, and keeps the one kept, though it was followed already.
+func TestFollowsMany(t *testing.T) {
+	fixed, a, b := t.TempDir(), t.TempDir(), t.TempDir()
+	w, err := New(fixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(dir string) func() error {
+		n := filepath.Join(dir, "n")
+		return func() error { return os.WriteFile(n, nil, 0o644) }
+	}
+	w.Follow(a, b)
+	for _, d := range []string{a, b} {
+		if !heard(t, w, save(d)) {
+			t.Errorf("a save in %s, followed, went unheard", d)
+		}
+	}
+	w.Follow(a)
+	if heard(t, w, save(b)) {
+		t.Error("a save in a folder no longer followed was heard")
+	}
+	if !heard(t, w, save(a)) {
+		t.Error("the folder followed again was let go")
+	}
+}
+
 // A folder that cannot be watched is an error that names it.
 func TestNamed(t *testing.T) {
 	gone := filepath.Join(t.TempDir(), "gone")

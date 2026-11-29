@@ -7,6 +7,7 @@ package watch
 import (
 	"fmt"
 	"os"
+	"slices"
 
 	"golang.org/x/sys/unix"
 )
@@ -17,14 +18,14 @@ const mask = unix.IN_CLOSE_WRITE | unix.IN_MOVED_TO | unix.IN_MOVED_FROM |
 	unix.IN_CREATE | unix.IN_DELETE
 
 // Watcher says on On when a file changes in the folders it watches: those
-// it was made on, fixed, and one it follows, which a program moves as it
+// it was made on, fixed, and those it follows, which a program moves as it
 // goes. One change can be several words on On, a burst of them one word.
 type Watcher struct {
-	On    <-chan struct{}
-	fd    int
-	fixed map[int]bool // the fixed folders' watches, by descriptor
-	dir   string       // the folder followed
-	wd    int          // its watch; -1 when it has none of its own
+	On      <-chan struct{}
+	fd      int
+	fixed   map[int]bool // the fixed folders' watches, by descriptor
+	dirs    []string     // the folders followed
+	follows map[int]bool // their watches, but a fixed folder's
 }
 
 // New is a watcher on dirs, which it watches for as long as it lives. A
@@ -35,7 +36,7 @@ func New(dirs ...string) (*Watcher, error) {
 		return nil, os.NewSyscallError("inotify_init1", err)
 	}
 	on := make(chan struct{}, 1)
-	w := &Watcher{On: on, fd: fd, fixed: map[int]bool{}, wd: -1}
+	w := &Watcher{On: on, fd: fd, fixed: map[int]bool{}}
 	for _, d := range dirs {
 		wd, err := unix.InotifyAddWatch(fd, d, mask)
 		if err != nil {
@@ -59,23 +60,30 @@ func New(dirs ...string) (*Watcher, error) {
 	return w, nil
 }
 
-// Follow watches dir as well, in place of the folder it followed last, so
-// that a save there, anyone's, is heard. A folder it cannot watch goes
-// unfollowed: only a save there goes unheard, for the fixed folders still
-// are. A fixed folder, by whatever name it is given, is watched already,
-// and following it never lets its watch go.
-func (w *Watcher) Follow(dir string) {
-	if dir == w.dir {
+// Follow watches dirs as well, in place of the folders it followed last,
+// so that a save in any of them, anyone's, is heard: fm follows the folder
+// it is in, and the lens every folder of a folder it reads whole. A folder
+// it cannot watch goes unfollowed: only a save there goes unheard, for the
+// rest still are. A fixed folder, by whatever name it is given, is watched
+// already, and following it never lets its watch go; nor does following a
+// folder by two names, which inotify watches once.
+func (w *Watcher) Follow(dirs ...string) {
+	if slices.Equal(dirs, w.dirs) {
 		return
 	}
-	if w.wd >= 0 {
-		unix.InotifyRmWatch(w.fd, uint32(w.wd))
+	now := map[int]bool{}
+	for _, d := range dirs {
+		wd, err := unix.InotifyAddWatch(w.fd, d, mask)
+		if err == nil && !w.fixed[wd] {
+			now[wd] = true
+		}
 	}
-	w.dir, w.wd = dir, -1
-	wd, err := unix.InotifyAddWatch(w.fd, dir, mask)
-	if err == nil && !w.fixed[wd] {
-		w.wd = wd
+	for wd := range w.follows {
+		if !now[wd] {
+			unix.InotifyRmWatch(w.fd, uint32(wd))
+		}
 	}
+	w.dirs, w.follows = slices.Clone(dirs), now
 }
 
 // Wake calls wake as a file in dir changes, for as long as the program
