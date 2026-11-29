@@ -1,0 +1,30 @@
+reflow: a note's prose refilled as its reader reads it, its head as written
+  its lead, a paragraph indented under its head,
+  refills there
+
+Its lines ran short
+for they were wrapped by hand, and an edit has left them uneven, long or short;
+reflow fills the paragraph again, first fit, to the measure.
+
+- an item, whose text
+  hangs under its mark
+- [ ] a step, whose text hangs under its box, and runs on past the measure, so
+      it wraps
+keys  a row, whose text hangs at its column
+      under its name
+
+a table under a paragraph, no blank line before it,
+keeps the paragraph's breaks, for its reader places the table by its last line
+  j  down
+  k  up
+
+# a head stays as written
+under it, a paragraph citing a reference, `rule/general/reference:/an
+address, not a name/`, keeps it whole on a line of its own, as ref reads one.
+
+Its words keep their order however the lines fall, and a sign in a sum keeps
+off a line's start, where its reader would read a bullet, as in x - y
+
+```
+code   stays   as  written
+```

@@ -15,10 +15,11 @@ import (
 // does not know is a head, its text, and its parts under it.
 
 // The doc's measure: its left margin, and the most columns a line of its
-// prose takes from it, as a page is set, however wide the view.
+// prose takes from it, as a page is set, however wide the view, and as
+// Reflow fills a paragraph (outline.Measure).
 const (
 	margin  = 2
-	measure = 72
+	measure = outline.Measure
 )
 
 // isDoc is whether the tree drawn last is a doc.
