@@ -142,6 +142,9 @@ What is where
 	sys/view              the outline as rows that fold, the render set
 	                      as nroff sets a page, and the diff as rows
 	gio's window          the same tabs, its tab line's names buttons
+	studio render         the render on a page, a doc set for the eye or
+	                      a picture, by its kind
+	                      (`studio/5-verbs/04-renderverb.go`)
 	sys/vt                a terminal, st's: the window's panel's
 	                      terminals
 	outline.Note          the note an address names, for ed and the lens

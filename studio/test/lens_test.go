@@ -510,21 +510,36 @@ func TestLensOpen(t *testing.T) {
 	}
 }
 
-// TestRender: studio render writes a note's render as a page, on sys's
-// skeleton: for a note written as its parts and the messages between
-// them, its picture, and under it the note it was drawn from, with the
-// words that draw it again.
+// TestRender: studio render writes a note's render as a page, the tree the
+// lens's render makes drawn by its kind: a note of parts and messages, its
+// picture; any other note, and a program, its parts set for the eye, a
+// section and a declaration a node, an address as code, a row a name and
+// what is said of it, a step ticked when done; and under it the text it
+// was read from, with the words that render it again.
 func TestRender(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "note")
-	os.WriteFile(file, []byte(note), 0o644)
-	out, err := exec.Command(built(t), "render", file).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"<h1>t</h1>", `<svg class="picture"`,
-		"studio render " + file} {
-		if !strings.Contains(string(out), want) {
-			t.Errorf("the page holds no %q", want)
+	studio, dir := built(t), t.TempDir()
+	render := func(name, text string, wants ...string) {
+		t.Helper()
+		file := filepath.Join(dir, name)
+		os.WriteFile(file, []byte(text), 0o644)
+		out, err := exec.Command(studio, "render", file).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range append(wants, "studio render "+file) {
+			if !strings.Contains(string(out), want) {
+				t.Errorf("%s: no %q on the page", name, want)
+			}
 		}
 	}
+	render("note", note, "<h1>t</h1>", `<svg class="picture"`)
+	render("doc", "a doc\n  said of it\n\nsee `view/doc.go`\n\n"+
+		"keys\n  j  down\n- [x] done\n- [ ] not\n",
+		"<h1>a doc</h1>", "<p>said of it</p>",
+		"see <code>view/doc.go</code>", `<details id="keys" open>`,
+		"<dt>j</dt>", `<li class="step done">done`,
+		`<li class="step">not`)
+	render("f.go", "package f\n\n// T is one.\ntype T struct{}\n",
+		"<h1>package f</h1>", `<details id="t" open>`,
+		"<code>type <b>T</b> struct</code>", "<p>T is one.</p>")
 }
