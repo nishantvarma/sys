@@ -34,6 +34,27 @@ func TestAddress(t *testing.T) {
 	}
 }
 
+// A note is a name with no dot, but a script's, or markdown's; the rest
+// is a program, a dotfile among them.
+func TestNoted(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		note       bool
+	}{
+		{"todo/01-html", "a page\n", true},
+		{"README", "", true},
+		{"README.md", "# sys\n", true},
+		{"sh/o", "#!/usr/bin/env rc\n", false},
+		{"f.go", "package f\n", false},
+		{"m.py", "", false},
+		{".gitignore", "bin\n", false},
+	} {
+		if got := Noted(c.name, []byte(c.text)); got != c.note {
+			t.Errorf("%s: a note %v, want %v", c.name, got, c.note)
+		}
+	}
+}
+
 // File takes text a person types and refuses the rest, saying why: a
 // folder, a fifo, which it never opens, a binary, and a file over a
 // megabyte.

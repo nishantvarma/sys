@@ -78,6 +78,20 @@ func File(p string) ([]byte, error) {
 	return b, nil
 }
 
+// Noted is whether a file is a note, which a person writes and Parts reads
+// by its marks: a name with no dot, but a script's, which starts #!, or a
+// markdown file's. The rest is a program, whose prose is its comments. The
+// check holds prose to the same (`sh/check:/a leaf, a name with no/`).
+func Noted(name string, text []byte) bool {
+	switch filepath.Ext(name) {
+	case "":
+		return !bytes.HasPrefix(text, []byte("#!"))
+	case ".md":
+		return true
+	}
+	return false
+}
+
 // Note is the note an address names, as ed -f edits it: a file, from its
 // line; a folder's README, the folder's own note, from its top, which the
 // lens, reading a folder whole, puts first. Nothing for the rest: a folder
