@@ -20,9 +20,9 @@
 //	studio page [frame]              the frame as a page, on stdout
 //	studio panel [hide | show]       hide the panel, the terminals, or
 //	                                 show it again; bare, turn it
-//	studio picture note [page.html]  a note's picture as a page, on the
-//	                                 skeleton given, or sys's own
 //	studio read slot                 a slot's screen, as text
+//	studio render note [page.html]   a note's render as a page, on the
+//	                                 skeleton given, or sys's own
 //	studio send slot text...         paste text into a slot, then enter
 //	studio show [lens] [-w | -s]     the lens: cur seen one way, the
 //	                                 lens named, as nodes a view draws,

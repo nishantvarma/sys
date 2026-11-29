@@ -16,7 +16,7 @@ const pictureNodes = `
           Each item is a box, and the items under it the boxes in it. An
           item that starts with → is a message, from the box it is under
           to the box it names; its note is what the message carries.
-          <code>studio picture %s</code> draws it.
+          <code>studio render %s</code> draws it.
         </p>
         <pre>%s</pre>
       </div>

@@ -509,3 +509,22 @@ func TestLensOpen(t *testing.T) {
 		t.Error("enter on no word opened not where the lens is")
 	}
 }
+
+// TestRender: studio render writes a note's render as a page, on sys's
+// skeleton: for a note written as its parts and the messages between
+// them, its picture, and under it the note it was drawn from, with the
+// words that draw it again.
+func TestRender(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "note")
+	os.WriteFile(file, []byte(note), 0o644)
+	out, err := exec.Command(built(t), "render", file).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<h1>t</h1>", `<svg class="picture"`,
+		"studio render " + file} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("the page holds no %q", want)
+		}
+	}
+}

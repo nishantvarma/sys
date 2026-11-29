@@ -1,9 +1,10 @@
-// pictureVerb writes a note's picture as a page, `design/arch`'s say, on the
+// renderVerb writes a note's render as a page, `design/arch`'s say, on the
 // skeleton, `medium/page.html`, or the one given: what the lens's render
-// shows, on a page. An error in the note says its line.
-func pictureVerb(args []string) error {
+// shows, on a page; for now a note written as its parts and the messages
+// between them, its picture. An error in the note says its line.
+func renderVerb(args []string) error {
 	if len(args) < 1 || len(args) > 2 {
-		return errors.New("usage: studio picture note [page.html]")
+		return errors.New("usage: studio render note [page.html]")
 	}
 	note, skel := args[0], ""
 	if len(args) > 1 {

@@ -2,7 +2,7 @@
 // them: a box an item, a message an item that starts with →. It lays them
 // out in cells, as a terminal shows text, so that one layout draws as SVG
 // on a page and as runes in a terminal; the lens's render draws it so
-// (`design/lens`), and studio picture makes its page. Each part keeps its
+// (`design/lens`), and studio render makes its page. Each part keeps its
 // item's address, so a click on one names it (At).
 package picture
 
