@@ -1,11 +1,11 @@
 // mark puts the cursor on row, the one a move put it on, while the tree
-// holds it; else on the part at the line the lens is on, at, or on the
-// nearest above it, as ed's cursor is in the part it is in: of the parts
-// in that file, the one starting last at or above the line, the deepest
-// of those that start on it, whatever order the reader put them in, as
-// Go's puts a method under its type; with none, the view puts the cursor
-// on the first. It takes the cursor off any part it was on, for a tree is
-// marked again as the cursor moves.
+// holds it; else on the part at the line at, where the cursor is (here),
+// or on the nearest above it, as ed's cursor is in the part it is in: of
+// the parts in that file, the one starting last at or above the line, the
+// deepest of those that start on it, whatever order the reader put them
+// in, as Go's puts a method under its type; with none, the view puts the
+// cursor on the first. It takes the cursor off any part it was on, for a
+// tree is marked again as the cursor moves.
 func mark(n *outline.Node, at, row string) {
 	path, line := outline.Address(at)
 	var cur, moved *outline.Node

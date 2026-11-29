@@ -141,7 +141,9 @@ the file as written, its outline, its render and its diff
 (`design/lens`). outline.Parts reads a note into that tree as its writer
 marks it, its parts each of a kind, for the lens's outline and render;
 outline.Text reads one by its indent, as Python is read, for studio's
-frame and a picture.
+frame and a picture. A folder is seen the same way: on one, the lens's
+outline and render are the folder read whole, its README first, then its
+entries and theirs, down to each note's parts (`studio/4-lens/34-listed`).
 
 ## everything talks in messages
 

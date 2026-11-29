@@ -49,10 +49,14 @@ func Placed(id string) bool {
 	return filepath.IsAbs(p)
 }
 
+// Big is how big a note may be, a megabyte, for a note is read on every
+// key (File); and a folder the lens reads whole is read to as much in all.
+const Big = 1 << 20
+
 // File is what the file at p holds, when it is text a person types and so
-// a note: a regular file, of at most a megabyte, for a note is read on
-// every key, with no zero byte in it. The error says why not, and stat
-// comes first, so a fifo or a device is never opened.
+// a note: a regular file, of at most Big, with no zero byte in it. The
+// error says why not, and stat comes first, so a fifo or a device is never
+// opened, nor a file too big read.
 func File(p string) ([]byte, error) {
 	fi, err := os.Stat(p)
 	if err != nil {
@@ -61,7 +65,7 @@ func File(p string) ([]byte, error) {
 	switch {
 	case !fi.Mode().IsRegular():
 		return nil, fmt.Errorf("%s: not a regular file", p)
-	case fi.Size() > 1<<20:
+	case fi.Size() > Big:
 		return nil, fmt.Errorf("%s: over a megabyte", p)
 	}
 	b, err := os.ReadFile(p)
@@ -74,10 +78,11 @@ func File(p string) ([]byte, error) {
 	return b, nil
 }
 
-// Note is the note an address names, as ed -f edits it and the lens
-// reads it: a file, from its line; a folder's README, the folder's own
-// note, from its top. Nothing for the rest: a folder with no README, a
-// file gone, or one that is no note a person types (File).
+// Note is the note an address names, as ed -f edits it: a file, from its
+// line; a folder's README, the folder's own note, from its top, which the
+// lens, reading a folder whole, puts first. Nothing for the rest: a folder
+// with no README, a file gone, or one that is no note a person types
+// (File).
 func Note(at string) (string, int, bool) {
 	path, line := Address(at)
 	fi, err := os.Stat(path)

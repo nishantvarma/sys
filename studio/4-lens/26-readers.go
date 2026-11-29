@@ -4,8 +4,8 @@
 // them; Go's, its declarations; Python's, its classes and defs, by
 // page/py, a program, as pic is troff's. A reader joins as a line here.
 var readers = []reader{
-	{"", "a note", "its parts", outline.Parts},
-	{".go", "Go", "its declarations", outline.Go},
-	{".md", "a note", "its parts", outline.Parts},
-	{".py", "Python", "its classes and defs", python},
+	{"", "a note", "its parts", outline.Parts, false},
+	{".go", "Go", "its declarations", outline.Go, false},
+	{".md", "a note", "its parts", outline.Parts, false},
+	{".py", "Python", "its classes and defs", python, true},
 }

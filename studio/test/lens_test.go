@@ -2,6 +2,7 @@ package test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -366,6 +367,179 @@ func TestLensGo(t *testing.T) {
 	if len(d.Tree.Kids) != 2 || !strings.Contains(d.Status, "b.go:3:") {
 		t.Errorf("a file half typed: %d parts, the word %q",
 			len(d.Tree.Kids), d.Status)
+	}
+}
+
+// gate is a folder as /outline leaves a file: its README, what frames the
+// whole, and an entry an idea, numbered where the order is the idea, a
+// folder where an idea is two; and a file that starts with a dot, which
+// no list shows.
+var gate = map[string]string{
+	"README":            "release gates\n",
+	"01-skipped":        "a skipped check is no pass\n",
+	"02-not-raised/why": "the bot never saw it\n",
+	"02-not-raised/fix": "rerun it\n",
+	"03-merge-gate":     "merge waits on review\n",
+	".hidden":           "not listed\n",
+}
+
+// gated is gate's rows as the lens shows them: its README's title, then
+// its entries, their NN- off.
+const gated = "release gates|skipped|not-raised|merge-gate"
+
+// plant writes files under dir, each at its path, its folders made.
+func plant(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, text := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestLensFolder: a folder is read whole, as one note is (listed): its
+// README's parts first, the folder's own, then each entry in the order of
+// its name, its NN- off, a folder's entries under it and a file's parts,
+// what its reader reads as its title a paragraph, for its name heads it;
+// what starts with a dot is left out. A key on a row says the row to cur
+// and keeps the lens on the folder; a save in a folder under it is heard;
+// ed's unsaved text of a note in it is what shows; and Tab sets it for the
+// eye, a doc.
+func TestLensFolder(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	folder := filepath.Join(dir, "gate")
+	plant(t, folder, gate)
+	put(home, "cur", folder+"\n")
+	press, until, _ := lensOn(t, home, dir, "-s")
+	shown := func(text string) func(drawn) bool {
+		return func(d drawn) bool {
+			return d.find(func(k *outline.Node) bool {
+				return k.Text == text
+			}) != nil
+		}
+	}
+
+	d := until("no outline of the folder", shows("outline"))
+	if d.Tree.Kind != "outline" || d.rows() != gated {
+		t.Fatalf("the folder's outline: %q %q", d.Tree.Kind, d.rows())
+	}
+	var kinds []string
+	for _, k := range d.Tree.Kids {
+		kinds = append(kinds, k.Kind)
+	}
+	if got := strings.Join(kinds, " "); got != "title file dir file" {
+		t.Errorf("the folder's parts are %q", got)
+	}
+	skipped, raised := d.Tree.Kids[1], d.Tree.Kids[2]
+	if skipped.ID != filepath.Join(folder, "01-skipped") ||
+		len(skipped.Kids) != 1 || skipped.Kids[0].Kind != "para" {
+		t.Errorf("a file in it: %s, its parts %v", skipped.ID,
+			skipped.Kids)
+	}
+	if len(raised.Kids) != 2 || raised.Kids[0].Text != "fix" ||
+		raised.Kids[1].Text != "why" {
+		t.Errorf("a folder in it holds %v", raised.Kids)
+	}
+	if shown("not listed")(d) {
+		t.Error("a file that starts with a dot is shown")
+	}
+
+	press(outline.Key{Name: "FOCUS"})
+	why := filepath.Join(folder, "02-not-raised", "why")
+	press(outline.Key{Node: why})
+	d = until("a key on a row", func(d drawn) bool {
+		c := d.find(marked)
+		return c != nil && c.ID == why
+	})
+	if d.rows() != gated {
+		t.Errorf("a move left the folder for %q", d.rows())
+	}
+	if got := said(home, "cur"); got != why {
+		t.Errorf("a key on a row said %q, not %q", got, why)
+	}
+
+	os.WriteFile(why, []byte("the bot was down\n"), 0o644)
+	d = until("a save in a folder under it", shown("the bot was down"))
+	if d.rows() != gated {
+		t.Errorf("a save left the folder for %q", d.rows())
+	}
+
+	put(home, "text", "merge waits on ci\n")
+	put(home, "unsaved", filepath.Join(folder, "03-merge-gate")+"\n")
+	d = until("no text as ed holds it", shown("merge waits on ci"))
+	if !strings.Contains(d.Status, "unsaved") {
+		t.Errorf("ed's text, and the word is %q", d.Status)
+	}
+	os.Remove(filepath.Join(home, ".config", "sys", "unsaved", "none"))
+	until("ed let go, and the file is not shown",
+		shown("merge waits on review"))
+
+	press(outline.Key{Name: "TAB"})
+	d = until("Tab showed no render", shows("render"))
+	if d.Tree.Kind != "doc" || d.rows() != gated {
+		t.Errorf("the folder's render: %q %q", d.Tree.Kind, d.rows())
+	}
+}
+
+// TestLensFolderReads: in a folder a file is read by the reader for its
+// kind, as alone, a Go file by its declarations; but not by a reader that
+// is a program, Python's, too slow for every file, nor when no reader
+// knows it, a script by its #!, nor when it is no note, a zero byte in it,
+// each of those its name alone. A link back to a folder it is in is not
+// followed round. Past a megabyte the read stops, the word saying where,
+// but a file too big to be a note is passed by, unread; and an empty
+// folder says so.
+func TestLensFolderReads(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	plant(t, dir, map[string]string{
+		"f.go":   "package f\n\n// F is one.\nfunc F() {}\n",
+		"m.py":   "def f():\n    pass\n",
+		"script": "#!/bin/sh\necho hi\n",
+		"zero":   "a\x00b\n",
+	})
+	if err := os.Symlink(dir, filepath.Join(dir, "up")); err != nil {
+		t.Fatal(err)
+	}
+	put(home, "cur", dir+"\n")
+	_, until, _ := lensOn(t, home, dir, "outline", "-s")
+	d := until("no outline of the folder", shows("outline"))
+	var got []string
+	for _, k := range d.Tree.Kids {
+		got = append(got, fmt.Sprintf("%s %s %d", k.Text, k.Kind,
+			len(k.Kids)))
+	}
+	want := "f.go file 2|m.py file 0|script file 0|up dir 0|zero file 0"
+	if strings.Join(got, "|") != want {
+		t.Errorf("what is read:\n%s\nwant:\n%s",
+			strings.Join(got, "|"), want)
+	}
+
+	big := t.TempDir()
+	plant(t, big, map[string]string{
+		"a": strings.Repeat("\n", 2<<20),
+		"b": strings.Repeat("\n", 600_000),
+		"c": strings.Repeat("\n", 600_000),
+	})
+	put(home, "cur", big+"\n")
+	_, until, _ = lensOn(t, home, big, "outline", "-s")
+	d = until("no outline of a big folder", shows("outline"))
+	stop := "over a megabyte, read to " + filepath.Join(big, "c")
+	if d.rows() != "a|b|c" || !strings.Contains(d.Status, stop) {
+		t.Errorf("past a megabyte: %q, the word %q", d.rows(),
+			d.Status)
+	}
+
+	empty := t.TempDir()
+	put(home, "cur", empty+"\n")
+	_, until, _ = lensOn(t, home, empty, "outline", "-s")
+	d = until("nothing drawn of an empty folder", shows("outline"))
+	if len(d.Tree.Kids) != 1 || d.Tree.Kids[0].Kind != "waits" ||
+		d.Tree.Kids[0].Text != "an empty folder" {
+		t.Errorf("an empty folder: %q", d.rows())
 	}
 }
 
