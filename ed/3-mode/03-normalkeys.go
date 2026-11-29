@@ -63,6 +63,7 @@ func normalKeys() []binding {
 		{"J", "join", (*editor).joinLines},
 		{">", "indent", (*editor).indent},
 		{"<", "dedent", (*editor).dedent},
+		{"=", "reflow", (*editor).reflow},
 		{"y", "yank +clipboard", (*editor).yank},
 		{"p", "paste, replace sel", (*editor).paste},
 		{"P", "paste before", (*editor).pasteBefore},

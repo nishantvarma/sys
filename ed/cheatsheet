@@ -47,11 +47,14 @@ act — on the selection, always
                register kept — y p p p repeats one yank
   r            overwrite selection with one char
   > <          indent, dedent
+  =            reflow: refill the paragraphs the selection touches to
+               the measure, as the lens reads them; in a program, its
+               comments
   J            join
   u U          undo, redo
   .            repeat the last change
 
-A verb that leaves its text in place leaves it selected — y r > <,
+A verb that leaves its text in place leaves it selected — y r > < =,
 so xx > > indents twice. The rest leave a caret: where the text
 was, or on the last rune they put in.
 

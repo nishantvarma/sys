@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -179,6 +180,59 @@ func TestPasteWhereItFalls(t *testing.T) {
 		Text: "ZZ"})
 	if s.lines[0] != "hello worldZZ" {
 		t.Errorf("pasted past the end: %q", s.lines[0])
+	}
+}
+
+// ragged is the first paragraph of the canonical note, its lines run short
+// and long (`outline/testdata/ragged`), and filled is what = makes of it
+// (`outline/testdata/filled`).
+var (
+	ragged = []string{"Its lines ran short",
+		"for they were wrapped by hand, and an edit has left them" +
+			" uneven, long or short;",
+		"reflow fills the paragraph again, first fit, to the measure."}
+	filled = []string{
+		"Its lines ran short for they were wrapped by hand, and an" +
+			" edit has left",
+		"them uneven, long or short; reflow fills the paragraph" +
+			" again, first fit,",
+		"to the measure."}
+)
+
+// TestReflow: = refills the paragraph the caret is in, as the note reads
+// it, and leaves its lines selected, so that = again says they are filled
+// already; one u brings the lines back. In a program only a comment is
+// prose: = on its code says there is nothing there, and on its comment
+// refills it behind its mark.
+func TestReflow(t *testing.T) {
+	_, press := ed(t, strings.Join(ragged, "\n")+"\n")
+	if s := keys(press, "j", "="); !slices.Equal(s.lines, filled) {
+		t.Errorf("= on the paragraph:\n%s",
+			strings.Join(s.lines, "\n"))
+	}
+	if s := keys(press, "="); s.said != "filled already" {
+		t.Errorf("= again: %q", s.said)
+	}
+	if s := keys(press, "u"); !slices.Equal(s.lines, ragged) {
+		t.Errorf("u after =:\n%s", strings.Join(s.lines, "\n"))
+	}
+
+	file := filepath.Join(t.TempDir(), "p.go")
+	os.WriteFile(file, []byte("package p\n\n"+
+		"// Reflow refills a paragraph, its lines\n// run short,\n"+
+		"// and keeps the lines its parts start on.\n"+
+		"func Reflow() {}\n"), 0o644)
+	press = on(t, file)
+	if s := keys(press, "="); s.said != "nothing here to refill" {
+		t.Errorf("= on code: %q", s.said)
+	}
+	s := keys(press, "j", "j", "=")
+	want := []string{"package p", "",
+		"// Reflow refills a paragraph, its lines run short, and" +
+			" keeps the lines its",
+		"// parts start on.", "func Reflow() {}"}
+	if !slices.Equal(s.lines, want) {
+		t.Errorf("= on the comment:\n%s", strings.Join(s.lines, "\n"))
 	}
 }
 

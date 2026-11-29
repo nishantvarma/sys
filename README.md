@@ -36,8 +36,9 @@ and the packages they share:
 
     outline   the tree a view draws, and the messages between a program
               and its view; the readers that make it of a thing
-              (`design/lens:/The reader, by kind/`); and what a click on
-              a text names
+              (`design/lens:/The reader, by kind/`); what a click on a
+              text names; and a note's prose refilled as its reader
+              reads it, which ed's = does (`outline/reflow.go`)
     tty       the shared terminal layer: raw mode, escape codes,
               key and click decoding, line input
     vt        a terminal as a host runs one, st's ported: what a
@@ -144,6 +145,9 @@ outline.Text reads one by its indent, as Python is read, for studio's
 frame and a picture. A folder is seen the same way: on one, the lens's
 outline and render are the folder read whole, its README first, then its
 entries and theirs, down to each note's parts (`studio/4-lens/34-listed`).
+ed knows that structure once, to refill a paragraph: its = asks
+outline.Reflow, which moves only the line breaks the reader ignores, so
+the note reads the same.
 
 ## everything talks in messages
 
