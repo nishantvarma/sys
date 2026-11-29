@@ -252,12 +252,14 @@ func TestLensOne(t *testing.T) {
 
 // TestLensKinds: the lens reads each thing by the reader for its kind
 // (`studio/4-lens/26-readers.go`): a Go file by its declarations, which
-// render as a doc; a note with no message, a doc too; a script by its
-// indent, a line a part, which has no render but its source, and says so.
+// render as a doc; a Python file by its defs, by page/py, a program, a
+// doc too; a note with no message, a doc too; a script by its indent, a
+// line a part, which has no render but its source, and says so.
 func TestLensKinds(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
 	files := map[string]string{
 		"f.go":   "package f\n\n// F is one.\nfunc F() {}\n",
+		"m.py":   "def f():\n    pass\n",
 		"note":   "a note\n\nprose, and no message\n",
 		"script": "#!/bin/sh\necho hi\n",
 	}
@@ -273,6 +275,7 @@ func TestLensKinds(t *testing.T) {
 	}
 	for _, c := range []struct{ file, parts, render string }{
 		{"f.go", "title func", "doc"},
+		{"m.py", "func", "doc"},
 		{"note", "title para", "doc"},
 		{"script", "line line", "waits"},
 	} {
@@ -464,5 +467,45 @@ func TestLensDiff(t *testing.T) {
 	if n := quiet(draws); n != 1 || said(home, "cur") != kept.ID {
 		t.Errorf("a key on a removed line drew %d times, cur %q", n,
 			said(home, "cur"))
+	}
+}
+
+// TestLensOpen: enter, a right click's too, opens where the lens is, by
+// p, as a right click opens a word in any pane; in a doc, the word the
+// click fell on. A p on $PATH that writes down what it is handed stands
+// in for the real one.
+func TestLensOpen(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	file := filepath.Join(dir, "f.go")
+	os.WriteFile(file, []byte("package f\n\n// F is one.\nfunc F() {}\n"),
+		0o644)
+	put(home, "cur", file+"\n")
+	bin, handed := t.TempDir(), filepath.Join(t.TempDir(), "handed")
+	os.WriteFile(filepath.Join(bin, "p"), []byte("#!/bin/sh\n"+
+		"echo \"$@\" >>"+handed+"\n"), 0o755)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	press, until, _ := lensOn(t, home, dir, "render", "-s")
+	until("no doc of f.go", func(d drawn) bool {
+		return d.Tree.Kind == "doc"
+	})
+	// opened is whether p was handed want, within a few seconds
+	opened := func(want string) bool {
+		for end := time.Now().Add(5 * time.Second); ; {
+			if b, _ := os.ReadFile(handed); string(b) == want {
+				return true
+			}
+			if time.Now().After(end) {
+				return false
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	press(outline.Key{Name: "ENTER", Text: "fmt.Println"})
+	if !opened("fmt.Println\n") {
+		t.Fatal("enter on a word in the doc opened no word")
+	}
+	press(outline.Key{Name: "ENTER"})
+	if !opened("fmt.Println\n" + file + "\n") {
+		t.Error("enter on no word opened not where the lens is")
 	}
 }

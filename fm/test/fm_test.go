@@ -672,3 +672,69 @@ func TestStill(t *testing.T) {
 		}
 	}
 }
+
+// TestTerminal: fm on a terminal of its own, a pty, as in a tmux pane:
+// keys that come together, a held j's, are drawn once, the last of them,
+// the cursor's edge, ▌, drawn once for the three; and a file made in its
+// folder shows by itself, its watch waking the read as a resize does.
+func TestTerminal(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"alpha", "beta", "gamma", "delta"} {
+		os.WriteFile(filepath.Join(dir, f), nil, 0o644)
+	}
+	c := exec.Command(built(t), dir)
+	bin := t.TempDir() // zoxide, which a cd tells, writes nothing here
+	os.WriteFile(filepath.Join(bin, "zoxide"), []byte("#!/bin/sh\n"),
+		0o755)
+	c.Env = append(os.Environ(), "HOME="+t.TempDir(), "TMUX_PANE=",
+		"PATH="+bin+":"+os.Getenv("PATH"))
+	pty, err := vt.Start(c, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Process.Kill(); pty.Close(); c.Wait() })
+	var mu sync.Mutex
+	var out strings.Builder
+	go func() {
+		for b := make([]byte, 4096); ; {
+			n, err := pty.Read(b)
+			mu.Lock()
+			out.Write(b[:n])
+			mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	// written is what fm wrote from byte at on, once it has been quiet a
+	// while
+	written := func(at int) string {
+		for n := -1; ; {
+			time.Sleep(300 * time.Millisecond)
+			mu.Lock()
+			s, m := out.String(), out.Len()
+			mu.Unlock()
+			if m == n {
+				return s[min(at, len(s)):]
+			}
+			n = m
+		}
+	}
+	if s := written(0); !strings.Contains(s, "delta") {
+		t.Fatalf("fm drew no folder: %q", s)
+	}
+	mu.Lock()
+	at := out.Len()
+	mu.Unlock()
+	pty.Write([]byte("jjj"))
+	if n := strings.Count(written(at), "▌"); n != 1 {
+		t.Errorf("three keys together drew the cursor %d times", n)
+	}
+	mu.Lock()
+	at = out.Len()
+	mu.Unlock()
+	os.WriteFile(filepath.Join(dir, "epsilon"), nil, 0o644)
+	if s := written(at); !strings.Contains(s, "epsilon") {
+		t.Errorf("a file made in the folder did not show: %q", s)
+	}
+}

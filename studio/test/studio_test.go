@@ -16,7 +16,8 @@ import (
 )
 
 // built is studio made from this tree, as ./build makes it: tangled, then
-// compiled, into a folder of the test's own.
+// compiled, into a tree of the test's own, its bin, sys's medium beside
+// it, where studio finds page/py (`studio/6-main/01-root.go`).
 func built(t *testing.T) string {
 	dir := t.TempDir()
 	tangle := filepath.Join(dir, "tangle")
@@ -30,9 +31,18 @@ func built(t *testing.T) string {
 	}
 	run("../../tangle", "go", "build", "-o", tangle, "main.go")
 	run("..", tangle)
-	run("..", "go", "build", "-o", filepath.Join(dir, "studio"),
-		"main.go")
-	return filepath.Join(dir, "studio")
+	studio := filepath.Join(dir, "bin", "studio")
+	os.Mkdir(filepath.Dir(studio), 0o755)
+	run("..", "go", "build", "-o", studio, "main.go")
+	medium, err := filepath.Abs(filepath.Join("..", "..", "medium"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.Symlink(medium, filepath.Join(dir, "medium"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return studio
 }
 
 // scripts are sys's scripts named, from sh/, put in bin, as ./build puts
