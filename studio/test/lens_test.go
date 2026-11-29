@@ -689,7 +689,9 @@ func TestLensOpen(t *testing.T) {
 // picture; any other note, and a program, its parts set for the eye, a
 // section and a declaration a node, an address as code, a row a name and
 // what is said of it, a step ticked when done; and under it the text it
-// was read from, with the words that render it again.
+// was read from, with the words that render it again. A folder's render is
+// its README's title and each entry a node, its id its name, as page/list
+// makes one, and under it the files it was read from, a path a line.
 func TestRender(t *testing.T) {
 	studio, dir := built(t), t.TempDir()
 	render := func(name, text string, wants ...string) {
@@ -716,4 +718,23 @@ func TestRender(t *testing.T) {
 	render("f.go", "package f\n\n// T is one.\ntype T struct{}\n",
 		"<h1>package f</h1>", `<details id="t" open>`,
 		"<code>type <b>T</b> struct</code>", "<p>T is one.</p>")
+
+	folder := filepath.Join(dir, "gate")
+	plant(t, folder, gate)
+	out, err := exec.Command(studio, "render", folder).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<h1>release gates</h1>",
+		`<details id="skipped" open>`,
+		`<details id="not-raised" open>`,
+		"<summary><h3>why</h3></summary>",
+		"<p>the bot never saw it</p>",
+		"<pre>README\n01-skipped\n02-not-raised\n02-not-raised/fix\n" +
+			"02-not-raised/why\n03-merge-gate</pre>",
+		"studio render " + folder} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("gate: no %q on the page", want)
+		}
+	}
 }
