@@ -302,8 +302,10 @@ func TestLensKinds(t *testing.T) {
 
 // TestLensPython: Python's reader, page/py -t, gives each part the line
 // it starts on, as its id, a docstring's every paragraph too, so that no
-// two parts share one and the cursor lights the one it is on; and a def's
-// name is a run of its text, not a part under it.
+// two parts share one and the cursor lights the one it is on; a def's
+// name is a run of its text, not a part under it; and a class holds its
+// fields, each a value, its name a run, and its defs, in the order
+// written.
 func TestLensPython(t *testing.T) {
 	src := `"""Title.
 
@@ -318,6 +320,13 @@ Four.
 
 def f():
     pass
+
+
+class T:
+    x = 1
+
+    def m(self):
+        pass
 `
 	c := exec.Command("../../medium/page/py", "-t", "m.py")
 	c.Stdin = strings.NewReader(src)
@@ -333,14 +342,23 @@ def f():
 	for _, p := range parts {
 		ids = append(ids, p.ID)
 	}
-	want := "m.py:1 m.py:3 m.py:5 m.py:8 m.py:12"
+	want := "m.py:1 m.py:3 m.py:5 m.py:8 m.py:12 m.py:16"
 	if got := strings.Join(ids, " "); got != want {
 		t.Errorf("the parts start at %s, not %s", got, want)
 	}
-	f := parts[len(parts)-1]
+	f, T := parts[4], parts[5]
 	if len(f.Runs) != 3 || f.Runs[1].Kind != "name" ||
 		f.Runs[1].Text != "f" || len(f.Kids) != 0 {
 		t.Errorf("def f(): runs %v, parts %v", f.Runs, f.Kids)
+	}
+	if len(T.Kids) != 2 {
+		t.Fatalf("class T holds %d parts, not x and m", len(T.Kids))
+	}
+	x, m := T.Kids[0], T.Kids[1]
+	if x.ID != "m.py:17" || x.Kind != "value" || x.Text != "x = 1" ||
+		x.Runs[0].Kind != "name" || x.Runs[0].Text != "x" ||
+		m.ID != "m.py:19" || m.Kind != "func" {
+		t.Errorf("class T: %+v, %+v", *x, *m)
 	}
 }
 

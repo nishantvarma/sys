@@ -435,10 +435,11 @@ def tree(name: str, source: str) -> list:
     """the module as the tree the lens reads (outline.Node): a class a part
     of kind type, a def one of kind func, its text its def line, its runs
     that text in pieces, its name of kind name; under it its docstring, a
-    para a paragraph, then a class's own; the module's docstring first,
-    its first paragraph the title. an id is name:n, n the line a part
-    starts on, its first decorator's."""
-    mod = ast.parse(source)
+    para a paragraph, then a class's own, its fields and its defs in the
+    order written; the module's docstring first, its first paragraph the
+    title. an id is name:n, n the line a part starts on, its first
+    decorator's."""
+    mod, lines = ast.parse(source), source.splitlines()
 
     def paras(n) -> list:
         """a docstring's paragraphs, each its lines run on, its id the line
@@ -460,17 +461,38 @@ def tree(name: str, source: str) -> list:
                 lines = []
         return out
 
+    def value(n) -> dict:
+        """a field a class's body assigns, a part of kind value, as Go's
+        reader has a struct's: its text its first line as written, its
+        name a run of it."""
+        text = lines[n.lineno - 1][n.col_offset :].rstrip()
+        target = n.targets[0] if isinstance(n, ast.Assign) else n.target
+        field = {"id": f"{name}:{n.lineno}", "kind": "value", "text": text}
+        if isinstance(target, ast.Name) and text.startswith(target.id):
+            rest = {"text": text[len(target.id) :]}
+            field["runs"] = [{"kind": "name", "text": target.id}, rest]
+        return field
+
     def part(d: Def) -> dict:
         decos, word, after = signature(d.node)
         before, called = " ".join(decos + [word]) + " ", d.node.name
         runs = [{"text": before}, {"kind": "name", "text": called}]
         runs += [{"text": after}] if after else []
+        own = [(first_line(c.node), part(c)) for c in d.children]
+        if isinstance(d.node, ast.ClassDef):
+            assigns = (ast.Assign, ast.AnnAssign)
+            own += [
+                (n.lineno, value(n))
+                for n in d.node.body
+                if isinstance(n, assigns)
+            ]
         return {
             "id": f"{name}:{first_line(d.node)}",
             "kind": "type" if isinstance(d.node, ast.ClassDef) else "func",
             "text": before + called + after,
             "runs": runs,
-            "kids": paras(d.node) + [part(c) for c in d.children],
+            "kids": paras(d.node)
+            + [p for _, p in sorted(own, key=lambda o: o[0])],
         }
 
     top = paras(mod)
