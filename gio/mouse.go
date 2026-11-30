@@ -92,11 +92,10 @@ func (v *window) do(p *pane, x, y int) {
 	}
 }
 
-// handon hands text, said in folder dir, to the shell at its prompt: a
-// middle press's do, which is run's (`sh/run`), so what it names is said
-// as run does, a file that runs logged as run for m, and run asks the
-// window to paste it (hand). With no terminal left, p -a's own way, to
-// tmux's pane marked, or the last one
+// handon hands text, said in folder dir, to the shell at its prompt, a
+// middle press's do, as p -a does it (`sh/p:/the shell takes it/`): told
+// the window, p asks it to paste (hand); with no terminal left, p -a has
+// its own way, tmux's marked pane, or the last one
 func (s *studio) handon(text, dir string) {
 	t := s.panes[s.panel]
 	switch {
@@ -104,7 +103,8 @@ func (s *studio) handon(text, dir string) {
 	case t == nil || t.term == nil || t.gone:
 		plumb(text, "-a")
 	default:
-		c := exec.Command("run", text)
+		c := exec.Command("p", "-a", "-")
+		c.Stdin = strings.NewReader(text)
 		c.Dir, c.Env = dir, s.env
 		if c.Start() == nil {
 			go c.Wait()

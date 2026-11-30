@@ -46,9 +46,6 @@ func (m *fm) bind() {
 	b("z", "zoxide", m.zoxide)
 	// the keys that are no letter, by byte, as sort has them
 	b(" ", "select", m.toggleSel)
-	b("!", "run: to the shell's prompt", func() {
-		m.spawn(true, false, cmdRun)
-	})
 	b("'", "mark here", func() {
 		if m.alt != "" {
 			m.alt = ""

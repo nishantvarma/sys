@@ -33,7 +33,7 @@ and its answer is below (revisit when).
 `tmux/conf:/set-option -pF @p/` sets @p and `sh/p:/show $pane -pqv @p/`
 reads it — a name=value pair carried out of band so screen text is
 never a shell command. that is a plumb message, built for plumb's
-reason, arrived at without it. `sh/run:/dst='{marked}'/` sends to
+reason, arrived at without it. `sh/p:/dst='{marked}'/` sends to
 {marked}, else the frame's shell, else {last} — a port you point at and
 can see, whose failure is text in the wrong prompt and not a message
 into nowhere; a port found and not pointed at takes text only while a

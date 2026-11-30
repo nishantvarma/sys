@@ -16,7 +16,7 @@
 //	                                 runs it, and when the pane was the
 //	                                 face, fm, the frame ends with it
 //	studio hand text...              hand text to gio's window's shell,
-//	                                 at its prompt, as run does in tmux
+//	                                 at its prompt, as p -a does in tmux
 //	studio page [frame]              the frame as a page, on stdout
 //	studio panel [hide | show]       hide the panel, the terminals, or
 //	                                 show it again; bare, turn it

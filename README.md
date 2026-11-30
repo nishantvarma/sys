@@ -86,8 +86,9 @@ and the drift between them.
 directory you are in until something is said, and a directory is what it
 dispatches to fm. Nothing in `tmux/conf` names fm, so changing `sh/o`
 changes what `o`, a right click and `` `p `` open. fm's `o` runs it too,
-handing it the row under the cursor. `o` opens and never runs: a script
-is text, and running is the shell's.
+handing it the row under the cursor. A file that runs, `o` runs, in a
+terminal below; a right click on its name reads it in ed instead
+(`design/mouse`).
 
 There is no key for this, because there is nothing a key would know that
 the shell does not. fm splits in beside the shell and never moves it or
@@ -114,8 +115,8 @@ a back key.
 
 The mouse is acme's three buttons on these verbs, the same in every
 pane: left is this, `c`; right is look, `p`, which opens what the word
-names; middle is do, `run`, which hands it to the shell's prompt, where
-Return runs it, and fm's `!` says it too (`design/mouse`).
+names; middle is do, `p -a`, which hands it to the shell's prompt, where
+Return runs it (`design/mouse`).
 
 ## the filesystem is the outline
 

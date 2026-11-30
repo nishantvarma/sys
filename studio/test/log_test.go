@@ -11,7 +11,7 @@ import (
 
 // TestLog: the log keeps a line a place, under the verb that ran on it
 // (`sh/c:/one line per place/`): a select, c with no verb, moves a place's
-// line to the newest and keeps its verb, so a script run stays run, and
+// line to the newest and keeps its verb, so a script o ran stays o, and
 // an act says its own; m leads with where you are, under its own line's
 // verb, and walks that line once, so 1 is one back. w's curation, places,
 // keeps a place, a file, at its newest mention, under the newest verb
@@ -42,14 +42,14 @@ func TestLog(t *testing.T) {
 		}
 		return string(out)
 	}
-	say("c", "-v", "run", script)
+	say("c", "-v", "o", script)
 	say("c", note)
 	say("c", script)
-	want := "c " + note + "\nrun " + script + "\n"
+	want := "c " + note + "\no " + script + "\n"
 	if got := logged(home); got != want {
-		t.Errorf("a select after a run logged %q, not %q", got, want)
+		t.Errorf("a select after o logged %q, not %q", got, want)
 	}
-	if got, want := say("m"), "run "+script+"\nc "+note+"\n"; got != want {
+	if got, want := say("m"), "o "+script+"\nc "+note+"\n"; got != want {
 		t.Errorf("m said %q, not %q", got, want)
 	}
 	if got := say("m", "1"); got != note+"\n" {
@@ -58,13 +58,13 @@ func TestLog(t *testing.T) {
 	say("c", "-v", "e", script)
 	want = "c " + note + "\ne " + script + "\n"
 	if got := logged(home); got != want {
-		t.Errorf("an act after a run logged %q, not %q", got, want)
+		t.Errorf("an act after o logged %q, not %q", got, want)
 	}
 	gone := filepath.Join(work, "gone")
-	os.WriteFile(logOf(home), []byte("run "+script+"\ne "+note+":3\n"+
+	os.WriteFile(logOf(home), []byte("o "+script+"\ne "+note+":3\n"+
 		"c "+note+":7\ne "+gone+"\n"), 0o644)
 	say("places")
-	want = "run " + script + "\ne " + note + ":7\n"
+	want = "o " + script + "\ne " + note + ":7\n"
 	if got := logged(home); got != want {
 		t.Errorf("places kept %q, not %q", got, want)
 	}

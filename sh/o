@@ -5,8 +5,10 @@ ifs='
 *=`{c -v o $*}
 if (~ $#* 0) exit
 
-# o shows a thing and never runs one: a script is text, which e opens, and
-# running is the shell's, where a middle click hands it (design/mouse).
+# o opens a thing, and runs a file that runs, in a terminal below that
+# holds what it printed until a key (pause). o is handed a name someone
+# chose, fm's row or m's line; a word off the screen is p's, which reads
+# a file that runs instead (design/mouse).
 #
 # a folder, in a frame, is the pane named fm's, @slot: it runs fm -f, on
 # cur already, so the eye goes there; else an fm opens below.
@@ -41,4 +43,5 @@ if not if (~ $1 *.url) spawn microsoft-edge `{cat $1}
 if not if (~ $1 *.webm) spawn mpv $1
 if not if (~ $1 *.xz) spawn -t tar -xf $1
 if not if (~ $file *directory*) folder $1
+if not if (test -x $1) spawn -t 9 rc -c '$*; pause' `{readlink -f $1}
 if not if (~ $mime *text*) e `{m 0}

@@ -77,7 +77,7 @@ act
            two renames
 
   selection    c d x
-  cursor       b e F o r y ! * + = enter shift-arrow
+  cursor       b e F o r y * + = enter shift-arrow
   the clip     L p
   here         a i I v V ;
 
@@ -114,10 +114,10 @@ not move the shell or type at it.
 
 o is the same word on both sides: the command with no argument takes
 cur, and the key hands it the row — a directory row is another fm in a
-pane beside you, a file row its app, a text ed. In a frame the frame's
-own take them: a text opens in its ed, and a directory is this fm's,
-already on it. o never runs a row; a script is text, and opens in ed,
-and ! hands it to the shell's prompt, where Return runs it.
+pane beside you, a file row its app, a text ed, and what runs, a script
+or a program, runs in a terminal below, held until a key. In a frame the
+frame's own take them: a text opens in its ed, a directory is this fm's,
+already on it, and a run is a tab of its panel.
 
 tools — every one a script in sh/, replaceable, by key
   a      a copilot session here (a)
@@ -127,11 +127,10 @@ tools — every one a script in sh/, replaceable, by key
          a terminal: in gio's frame fm's console, and in fm -w, which
          has none, they say so)
   F      format (lint -f)
-  o      open the row beside you, or in the frame's ed (o)
+  o      open the row beside you, or in the frame's ed, or run it (o)
   v      version control (v)
   V      gitk
   w      wipe, at home (w)
-  !      the row at the shell's prompt, where Return runs it (run)
 
 a, o and ; open a pane and fm keeps running; in a frame, a and ; open
 a terminal in its panel (`studio/cheatsheet`). b runs and only flashes. The

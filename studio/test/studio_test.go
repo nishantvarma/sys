@@ -228,11 +228,12 @@ shell
 // the eye, one on a folder fm's, and one on a script opens it there and
 // runs nothing, each with no pane opened beside; a middle click pastes
 // the word, whole, at the shell's prompt and gives the shell the eye, but
-// not while the shell runs a program; a middle click on a script says it
-// as run, so m offers it again, and a left click after, a select, leaves
-// it so; outside a frame a right click on a text opens ed beside. sys's
-// own c, e, m, o, p and run, which a click runs, are rc, and the test
-// skips without it.
+// not while the shell runs a program; o on a script runs it, in a
+// terminal that holds after it ends, and says it as o, and a middle and a
+// left click after, each a select, leave it so, so m offers the run
+// again; outside a frame a right click on a text opens ed beside. sys's
+// own scripts, which a click and o run, are rc, and the test skips
+// without it.
 func TestMouse(t *testing.T) {
 	for _, b := range []string{"tmux", "9"} {
 		if _, err := exec.LookPath(b); err != nil {
@@ -241,7 +242,7 @@ func TestMouse(t *testing.T) {
 	}
 	studio := built(t)
 	home, bin, work := t.TempDir(), t.TempDir(), t.TempDir()
-	scripts(t, bin, "c", "e", "m", "o", "p", "run", "spawn")
+	scripts(t, bin, "bracket", "c", "e", "m", "o", "p", "pause", "spawn")
 	os.Symlink(studio, filepath.Join(bin, "studio"))
 	stand := []byte("#!/bin/sh\necho in $STUDIO\nexec cat\n")
 	for _, f := range []string{"fm", "ed"} {
@@ -350,14 +351,33 @@ func TestMouse(t *testing.T) {
 	if shows(slot["shell"], path) {
 		t.Error("a middle click typed into the shell's program")
 	}
+	// o, as the shell's prompt says it, in the frame's shell pane
 	script := filepath.Join(work, "run.sh")
-	click(slot["ed"], "./run.sh", "-a")
-	if !strings.Contains(logged(home), "run "+script+"\n") {
-		t.Errorf("a middle click on a script logged %q", logged(home))
+	o := exec.Command(filepath.Join(bin, "o"), "./run.sh")
+	o.Dir = work
+	o.Env = append(env, "TMUX="+server, "TMUX_PANE="+slot["shell"],
+		"STUDIO=")
+	if out, err := o.CombinedOutput(); err != nil {
+		t.Fatalf("o: %v: %s", err, out)
 	}
+	if !settle(func() bool {
+		_, err := os.Stat(ran)
+		return err == nil
+	}) {
+		t.Error("o on a script ran nothing")
+	}
+	// the run's terminal, held, still shows once the script has ended
+	if !settle(func() bool {
+		p := tm("list-panes", "-a", "-F", "#{pane_id}", "-f",
+			"#{m:*pause*,#{pane_start_command}}")
+		return p != "" && shows(p, "continue")
+	}) {
+		t.Error("o's run ended, and its terminal held nothing")
+	}
+	click(slot["ed"], "./run.sh", "-a")
 	click(slot["ed"], "./run.sh", "-c")
-	if l := logged(home); !strings.HasSuffix(l, "run "+script+"\n") {
-		t.Errorf("a left click after it logged %q", l)
+	if l := logged(home); !strings.HasSuffix(l, "\no "+script+"\n") {
+		t.Errorf("o, then a middle and a left click, logged %q", l)
 	}
 
 	plain := tm("new-window", "-P", "-F", "#{window_id}", "-c", work)

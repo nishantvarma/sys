@@ -10,7 +10,7 @@
 #	p [%pane] [-a | -c] [- | text]
 #	p	look: open what the text names, a right click (design/mouse)
 #	p -c	this: say it, and stop at cur, a left click
-#	p -a	do: hand it to the shell, at its prompt, a middle click (run)
+#	p -a	do: hand it to the shell, at its prompt, a middle click
 
 pane=()
 if (~ $1 %*) { pane=(-t $1); TMUX_PANE=$1; shift }
@@ -40,18 +40,51 @@ if (! ~ $#pane 0) {
 # and c is not asked.
 text=`{echo $"* | sed 's,^[^/~._a-zA-Z0-9]*,,; s,[^/~_a-zA-Z0-9]*$,,'}
 if (~ $#text 0) exit
-
-# do is run's (sh/run): a phrase goes as it came, a word as the strip
-# leaves it, and run says what it names
-if (~ $mode -a && ~ $"* *' '*) exec run $"*
-if (~ $mode -a) exec run $"text
 n=$"text
-if (! ~ $"text http://* https://*) n=`{c $"text}
+if (~ $mode -a && ~ $"* *' '*) n=$"*
+if not if (! ~ $"text http://* https://*) n=`{c $"text}
+
+# the shell takes it at its prompt: in gio's window, which keeps its
+# terminals and gives no tmux pane, the window's (studio hand); else
+# the pane you marked, else the pane named shell, @slot, a frame's, the
+# eye going with it, else the last pane, and that only while a shell
+# waits at its prompt, for a program there would read the text as its
+# keys. it goes as a paste, bracketed for a program that asks, so
+# nothing in it runs: Return is yours.
+if (~ $mode -a) {
+	if (~ $"TMUX_PANE '' && ! ~ $"STUDIO_WINDOW '') exec studio hand $"n
+	eye=()
+	dst='{marked}'
+	if (~ `{tmux display -p '#{pane_marked_set}'} 0) {
+		# a frame's panel, hidden, shows again to take it
+		frame=`{tmux show -wqv -t $TMUX_PANE @studio-frame \
+			>[2]/dev/null}
+		if (! ~ $#frame 0) studio panel show >[2]/dev/null
+		dst=`{tmux list-panes -t $TMUX_PANE -f '#{==:#{@slot},shell}' \
+			-F '#{pane_id}' >[2]/dev/null}
+		if (~ $#dst 0) dst='{last}'
+		if not eye=$dst
+		sh=`{tmux show -gv default-shell | sed 's,.*/,,'}
+		at=`{tmux display -p -t $dst '#{pane_current_command}'}
+		if (! ~ $"at $"sh) {
+			tmux display-message 'p -a: no shell at its prompt'
+			exit
+		}
+	}
+	tmux copy-mode -q -t $dst
+	tmux set-buffer -b p -- ' '^$"n
+	tmux paste-buffer -d -p -b p -t $dst
+	if (! ~ $#eye 0) tmux select-pane -t $eye
+	exit
+}
 if (~ $mode -c) exit
 
 # said once, then handed on whole: m 0 is the address with its line, so
-# the verb downstream reads a proper noun and not the pronoun again.
+# the verb downstream reads a proper noun and not the pronoun again. a
+# file that runs is read, not run: a word on the screen is a reference,
+# sh/o:24 a line to show.
 if (~ $"text http://* https://*) spawn microsoft-edge $"text
+if not if (test -f $"n && test -x $"n) e `{m 0}
 if not if (test -e $"n) o `{m 0}
 if not if (git rev-parse -q --verify $"text^'^{commit}' >/dev/null >[2=1]) {
 	spawn -t git show $"text

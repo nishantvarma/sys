@@ -42,7 +42,8 @@ p asks the file system, then git, and never lets screen text become a
 command — the word travels in a pane option, not on a command line.
 
   file:line     ed at that line
-  a path        o, which dispatches on the extension; o never runs one
+  an executable ed: look reads it; o runs it
+  a path        o, which dispatches on the extension
   a url         browser
   a hash        git show
   none of it    nothing

@@ -21,7 +21,7 @@ import (
 // TestTerminal: the frame's panel runs a shell in a terminal of the
 // window's own: what is typed reaches it and what it writes shows, as
 // the window draws it, and a press on its last row, which the window's
-// height leaves part of, is on its screen; studio hand, run's way in the
+// height leaves part of, is on its screen; studio hand, p -a's way in the
 // window, puts its text at the shell's prompt. + opens a second, l new typed
 // in a terminal a third, and l outline the lens view's tab by that name;
 // a number is a terminal's place, after a close and a new too; a
