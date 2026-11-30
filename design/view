@@ -96,11 +96,11 @@ Kinds, never looks
   terminal's best is nroff's: a doc's prose to a measure, a name bold, an
   address underlined, a top head ruled off, and a declaration, which is
   code, on the panel's ground (tty.Panel), its doc, which is prose, hung
-  under it; and an outline's rows its parts' names, a quiet guide under
-  each part unfolded, what is said of a part on the cursor's row alone.
-  Both set parts apart as one rule says: a blank line between parts of
-  two kinds and around a part that holds parts, while leaves of a kind
-  stand together, as a table does.
+  under it; and an outline's rows its parts' names, each two columns in,
+  what is said of a part on the cursor's row alone, and what a folded
+  part holds at its right. Both set parts apart as one rule says: a
+  blank line between parts of two kinds and around a part that holds
+  parts, while leaves of a kind stand together, as a table does.
 
 The structure is the tree, not a language
   Folders and files carry it down to the idea, and inside a file the

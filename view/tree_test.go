@@ -57,9 +57,10 @@ func shown(v *Term) []string {
 }
 
 // TestOutline: an outline is rows that fold. Every part is unfolded at
-// first, so the rows run down to the leaves, each part saying how many
-// rows it holds, and the cursor's the first of what it says too; a guide
-// stands under a part's caret beside the rows it holds; a row's name
+// first, so the rows run down to the leaves, each two columns in from the
+// part it is under, no guide beside them, and the cursor's the first of
+// what it says too; a part says how many rows it holds while folded,
+// what it hides, and not while they show; a row's name
 // stands in a column with its fellows'; a blank line stands between
 // parts of two kinds, and around a part that holds rows; no row is
 // numbered; and a paragraph is no row, for it is said of a part, a cursor
@@ -76,12 +77,12 @@ func TestOutline(t *testing.T) {
 	want := strings.Join([]string{
 		"    view: a program and its view",
 		"",
-		"  ▾ Messages                                         1 row",
-		"  │   to the view  draw, ask",
+		"  ▾ Messages",
+		"      to the view  draw, ask",
 		"",
-		"  ▾ Who holds what                                   2 rows",
-		"  │   program  the data and the cursor",
-		"▌ │   between  ideas, by name",
+		"  ▾ Who holds what",
+		"      program  the data and the cursor",
+		"▌     between  ideas, by name",
 	}, "\n")
 	if got != want {
 		t.Errorf("the outline:\n%s\nwant:\n%s", got, want)
@@ -113,6 +114,7 @@ func TestOutline(t *testing.T) {
 		t.Errorf("← on an unfolded part is the view's, not %v", ev)
 	}
 	if !strings.Contains(row("Messages"), "▸") ||
+		!strings.HasSuffix(row("Messages"), "1 row") ||
 		row("to the view") != "" {
 		t.Errorf("← folded nothing:\n%s", strings.Join(shown(v), "\n"))
 	}

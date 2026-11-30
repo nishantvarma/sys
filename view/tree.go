@@ -234,12 +234,12 @@ func (v *Term) fold(name string) (to string, moved bool) {
 	return "", false
 }
 
-// branch draws an outline's part n on its row k, on ground bg, after the
-// row's number: a guide for each part it is under, a quiet │ beneath that
-// part's caret, then its own caret when it holds rows, ▸ folded and ▾
-// unfolded, and the part as its kind draws (part); on the cursor's row,
-// its lead too, soft, where it fits before column end, so the rows read as
-// names and say more where you are.
+// branch draws an outline's part n on its row k, on ground bg, from the
+// margin: two columns in for each part it is under, then its own caret
+// when it holds rows, ▸ folded and ▾ unfolded, and the part as its kind
+// draws (part); on the cursor's row, its lead too, soft, where it fits
+// before column end, so the rows read as names and say more where you
+// are.
 func (v *Term) branch(k *ink, n *outline.Node, bg string, on bool, end int) {
 	caret := "  "
 	if len(branches(n)) > 0 {
@@ -248,7 +248,7 @@ func (v *Term) branch(k *ink, n *outline.Node, bg string, on bool, end int) {
 			caret = "▸ "
 		}
 	}
-	k.add(strings.Repeat("│ ", v.depth(n)), tty.Quiet, bg, false)
+	k.pad(k.w+2*v.depth(n), bg)
 	k.add(caret, tty.Accent, bg, false)
 	v.part(k, n, bg, on)
 	if l := lead(n); l != nil && on && n.Kind != "row" && end-k.w-2 >= 20 {
@@ -308,7 +308,8 @@ func name(n *outline.Node) string {
 	return printable(first)
 }
 
-// tally is what an outline's part holds, said at its row's right: a
+// tally is what an outline's part holds, said at its row's right while it
+// is hidden (facts): a
 // code's lines, a list's steps done, or how many rows it holds, named by
 // their kind when they share one.
 func tally(n *outline.Node) string {

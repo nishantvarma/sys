@@ -376,7 +376,10 @@ func (v *Term) listed(w, room int) []line {
 // said of them. 0 when the view is too narrow for a name and its facts
 // both, and shows the names alone.
 func (v *Term) factsAt(rows []*outline.Node, w int) int {
-	lead := 1 + tty.Width(fmt.Sprintf("%2d  ", len(rows)))
+	lead := margin
+	if v.numbers() {
+		lead = 1 + tty.Width(fmt.Sprintf("%2d  ", len(rows)))
+	}
 	wide, said := 0, 0
 	for _, n := range rows {
 		if s := v.facts(n); s != "" {
@@ -432,10 +435,14 @@ func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
 }
 
 // facts is what the view says of a row at its right, faint: what the
-// program says of it, its tags, or of an outline's part, its tally.
+// program says of it, its tags; or of an outline's part what it hides,
+// its tally: a folded part's, and a code's, its lines but the first.
 func (v *Term) facts(n *outline.Node) string {
 	if v.isOutline() {
-		return tally(n)
+		if v.folded[n.ID] || n.Kind == "code" {
+			return tally(n)
+		}
+		return ""
 	}
 	return printable(strings.Join(n.Tags, " "))
 }
