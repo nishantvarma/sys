@@ -1,264 +1,341 @@
 # sys
 
-A collection of small, suckless-style tools for a programmer who wants a
-system tailored to how they work, and the means to reshape it fast. Built
-to be read and changed, not configured — there's no config format, so
-making something behave differently is never more than a few lines and a
-rebuild away.
+sys is a small working environment for programming in a terminal: a
+modal editor, a file manager, and a frame that lays them out beside your
+shells, in tmux or in a window of its own. It is built to be read and
+changed, not configured. There is no configuration format: keybindings,
+colours and the programs it starts are ordinary Go values and short
+scripts, so changing how something behaves means editing a few lines and
+rebuilding.
 
-## programs
+It follows the suckless and Plan 9 traditions: small programs, plain
+text between them, and work handed to your shell and your own tools
+rather than built in again.
 
-    ed        modal editor, kakoune-flavoured: select first,
-              then act on the selection; `ed -f` edits whatever cur
-              names, and follows it while nothing is unsaved; in a frame
-              it is the lens view's source tab, and Tab runs `l`
-    fm        single-pane file manager: vim keys, a remembered cursor per
-              directory, and it shells out to your own tools instead of
-              reimplementing them; `fm -f` goes where cur is said
-    gio       sys's views in a window, drawn by gio: studio's frame, fm,
-              ed and the lens in it as they are, and its shells, and
-              what its programs run, in terminals of its own, by vt;
-              its own module, built apart (`gio/README`)
-    studio    the frame: the lens view, the thing at fm's cursor seen
-              its ways, its source in ed and its outline, render and
-              diff by `studio show`; fm; and the panel across the
-              bottom, its terminals; as tmux panes or as a page;
-              `studio/frame` is a note: its slots in the order they
-              take room, a golden spiral, and under a slot its tabs,
-              which take turns in it (`design/lens`); a program reaches
-              each pane by its name, as the mouse's three buttons do
-              (`design/mouse`); run from a shell alone in its window it
-              lays the frame out there, the shell its shell; q in fm
-              ends the frame, asking first while ed holds work unsaved
-    tangle    literate tangler: weaves a tree of code chunks into one main.go
+## Try it
 
-and the packages they share:
+```
+./build                       # the programs and scripts, into bin/
+export PATH=$HOME/src/sys/bin:$PATH
+studio                        # inside tmux: the frame, around this shell
+```
 
-    outline   the tree a view draws, and the messages between a program
-              and its view; the readers that make it of a thing
-              (`design/lens:/The reader, by kind/`); what a click on a
-              text names; and a note's prose refilled as its reader
-              reads it, which ed's = does (`outline/reflow.go`)
-    tty       the shared terminal layer: raw mode, escape codes,
-              key and click decoding, line input
-    vt        a terminal as a host runs one, st's ported: what a
-              program writes made a screen of cells, and keys, a paste
-              and the mouse made what it reads; a program started on a
-              pty. tty's other side, for gio's window to run terminals
-    view      the outline drawn on a terminal: fm's layouts, rows and
-              thumbs, a lens's outline as rows that fold and its render
-              set as nroff sets a page, on the whole screen or in a
-              region a host gives, or as runs of text for a host that is
-              no terminal, gio, and a slot's tab line for it
-    watch     says when files change in a folder: how a program follows
-              cur
-    state     a window's own files, cur and what ed holds unsaved, its
-              name and its text, and what studio asks of gio's window:
-              where each is kept, read, and written
-    tabs      what the words that turn a frame's tabs mean, l's and a
-              tab line's press's: one meaning, which tmux's host and gio's
-              window each carry out
-    picture   a note as its parts and the messages between them, laid
-              out in cells: SVG on a page, runes on a terminal;
-              `design/arch` is sys drawn that way, and `./build` makes
-              it `arch.html`
+The mouse needs sys's tmux bindings. Add this line to your tmux.conf:
 
-ed, fm, studio and gio are what's built so far; the packages are what
-they're built on, and tangle is how. Nothing here is a fixed scope — a window
-manager, or whatever else earns its keep, can join the same way: small,
-and hardcoded like the rest.
+```
+source-file ~/src/sys/tmux/conf
+```
 
-ed, fm, studio and tmux each have a cheatsheet beside them —
-`ed/cheatsheet`, `fm/cheatsheet`, `studio/cheatsheet`, `tmux/cheatsheet` —
-carrying the model, which is the half no key table generates.
+## cur: one current thing, shared by every tool
 
-## the source is the interface
+Every tool in sys shares one current thing, called cur. It is a file or
+a folder, often with a line number, written as an address such as
+`design/mouse:3`. There is one cur per tmux window, so the editor, the
+file manager and the shells in a window all mean the same thing by
+"this".
 
-Keybindings, colours, and the programs each command spawns are ordinary Go
-values, not a format to parse — see dependencies below for what's spawned,
-and `sh/` for the scripts themselves. Want it different? Edit it and
-rebuild — the same outcome as a config file, minus the file, the parser,
-and the drift between them.
+Pointing at something makes it cur: a click on a word, fm's cursor as
+it moves, ed when it saves. Programs started with -f follow cur, so
+`ed -f` and `fm -f` go wherever anything points.
 
-## the directory you are in
+The example this README carries through is a search hit. Say you run
+grep in a shell:
 
-`o` opens it, `q` closes it. With no argument `o` takes cur, which is the
-directory you are in until something is said, and a directory is what it
-dispatches to fm. Nothing in `tmux/conf` names fm, so changing `sh/o`
-changes what `o`, a right click and `` `p `` open. fm's `o` runs it too,
-handing it the row under the cursor. A file that runs, `o` runs, in a
-terminal below; a right click on its name reads it in ed instead
-(`design/mouse`).
+```
+$ grep -rn 'one thing in every pane' design
+design/mouse:3:A button means one thing in every pane: the shell's, ed's and fm's.
+```
 
-There is no key for this, because there is nothing a key would know that
-the shell does not. fm splits in beside the shell and never moves it or
-types at it, so there is nothing to keep in sync and nothing to keep
-anywhere.
+The hit, `design/mouse:3`, is an address: line 3 of the file
+`design/mouse`.
 
-## the word you are on
+## Verbs: short commands that act on cur
 
-`c` is the pronoun. Bare it prints cur — what the last verb, view or click
-was about; with text it resolves that text to an address and keeps it. Every
-verb takes its noun from `c`, so `o`, `e` and `p` with no argument mean this
-file, `fm` with none opens on it, and everything that isn't ours takes
-it as `` `{c} `` — ``git add `{c}``, ``wc -l `{c}``.
+Give a verb no argument and it acts on cur:
 
-Everything that selects says it and nothing else does: fm's cursor and
-the lens's row as they move, a click moving either; a left click on a
-word in any pane but fm's, the lens's and ed's, which take the mouse for
-themselves; and ed on save — with the line it saved at, so `e` reopens there. `ed -f` and
-`fm -f` follow cur, and so a frame goes where anything says. One cur per
-tmux window, one log for the machine: each line is a verb and the
-address it was said about, so `m` walks that log newest first — back is
-`` c `{m 1} ``, a line picked whole is that act again, and no view needs
-a back key.
+- c prints cur; given text, it makes that text cur.
+- o opens cur by its kind: a folder in fm, a text file in ed, a PDF, an
+  image or a video in its viewer. It unpacks an archive, and it runs a
+  script or a program.
+- e edits cur in ed, at its line.
+- m lists the places you have been, in every window, newest first, each
+  with the verb last used on it. Picking a line does that again, so no
+  view needs a back key.
 
-The mouse is acme's three buttons on these verbs, the same in every
-pane: left is this, `c`; right is look, `p`, which opens what the word
-names; middle is do, `p -a`, which hands it to the shell's prompt, where
-Return runs it (`design/mouse`).
+With the hit as cur:
 
-## the filesystem is the outline
+```
+e                  # ed opens design/mouse at line 3
+git add `{c}       # any other tool takes cur by substitution, in rc
+git add $(c)       # the same in bash
+m                  # e /home/you/src/sys/design/mouse:3, then older places
+c `{m 1}           # back: the place before becomes cur
+```
 
-`tangle` is literate programming with no literate-programming format. A program
-is a tree of folders. Each chunk is a file `NN-name.go` holding one bare
-declaration. `@main.go` is the root: `<<name>>` splices one chunk by name,
-`<<others>>` sweeps the rest, in filesystem order. Folders nest like any
-outline, and a chunk's name is scoped by its path — normalmode/key and
-insertmode/key coexist, both under `ed/3-mode`; `<<name>>` takes any path
-suffix that names one chunk. tangle walks the tree and stitches it into a
-single `main.go`. Browse the outline in fm, edit the chunks in ed — no
-markup to learn. `tangle`, `fm`, `ed` and `studio` are each written this
-way; `outline`, `tty`, `vt`, `view`, `watch`, `state`, `tabs` and
-`picture` stay plain Go packages.
+Before anything is said, cur is the folder you are in, so o alone opens
+it in fm, beside the shell, and q closes it again. One script, `sh/o`,
+decides how everything opens, so editing it changes o, fm's o key and
+the right click alike.
 
-The outline does not stop at a file. A note is an outline too, by its
-indent, so one tree runs from the root, the topmost thing, down through
-folders and files to a single item in a note. Two panes work it: fm walks
-the folders, a level at a time, and ed beside it edits the file at fm's
-cursor, whose items are its indent. ed stays an editor: what more is
-known of a file's structure is for something beside it to say, the lens,
-whose ways to see the file take turns with ed as the tabs of one slot,
-the file as written, its outline, its render and its diff
-(`design/lens`). outline.Parts reads a note into that tree as its writer
-marks it, its parts each of a kind, for the lens's outline and render;
-outline.Text reads one by its indent, as Python is read, for studio's
-frame and a picture. A folder is seen the same way: on one, the lens's
-outline and render are the folder read whole, its README first, then its
-entries and theirs, down to each note's parts (`studio/4-lens/34-listed`).
-ed knows that structure once, to refill a paragraph: its = asks
-outline.Reflow, which moves only the line breaks the reader ignores, so
-the note reads the same.
+o runs a script or a program rather than opening it, in a terminal below
+that waits for Return when it ends, so you can read what it printed. m
+keeps the line as o, so picking it again runs it again.
 
-## everything talks in messages
+## The mouse: three buttons, one meaning each
 
-The outline is what everything is; messages are how it talks, and the
-one is as much a foundation as the other. A program and its view, and
-one program and another, pass only messages: plain data, which crosses a
-channel, a pipe or a socket alike. So any piece can be another process,
-a view can be a terminal, a window or a page, and any program can drive
-another by sending it an idea. A program says what it shows, never how
-(`design/view:/Kinds, never looks/`). Nothing is shared but the
-messages; what a piece knows of another is what it was last told. `c`
-and the `m` log are messages already, a verb and the address it was said
-about, passed through files. The messages a program and its view pass
-are in `design/view`; `design/arch` draws the whole, one tree, one
-pronoun and messages, as `arch.html`.
+The mouse works as in acme, Plan 9's editor: each button means one
+thing, in every pane, the shell's, ed's and fm's.
 
-## the studio, and where it starts
+- Left click selects. The word under the pointer becomes cur, and every
+  view that follows cur goes there. The keyboard stays where it was.
+- Right click opens. What the word names opens, and the keyboard goes
+  with it.
+- Middle click hands the word to your shell. It is pasted at the prompt,
+  and nothing runs until you press Return.
 
-The studio is sys on one idea, in `design/studio`: a thing is a file or a
-folder, a lens shows it, an id joins the lenses, the page in the browser
-reads, and the terminal acts. `medium/` is the page side: `page.html`, the
-one page every lens is drawn on; the renderers that make it from a note, a
-folder, a python file or a diff, in `medium/page`; and the shelf that
-reads them.
+With the grep hit on screen, a left click on `design/mouse:3` makes it
+cur: ed shows line 3, fm moves onto design/mouse, and you can keep
+typing in the shell. A right click opens ed at line 3, and your typing
+goes to ed. A middle click pastes the file's full path at the prompt,
+after whatever is typed there: type `wc -l`, middle-click, press Return,
+and you have counted its lines.
 
-It starts at the todo, in `design/todo`: what you mean to do, as a tree of
-files, in the order you do it, so the order is the priority and you are
-the one who runs it. `todo` is its verb: bare it prints the walk of the
-todo you are on, `todo -w` writes its page, and `todo -c` checks it. The
-page and the walk are lenses on the folders, so neither is ever edited.
+A right click also opens a link in the browser, and a commit hash with
+git show. In fm a right click is enter, so clicking a script's row runs
+it, as o does. In text a right click never runs anything: if the word
+names a script, ed shows it, because text on the screen is something to
+read, not a command (`design/mouse`).
 
-## rule
+## The frame: studio
 
-`rule/` is how the work is done — one rule per file, the name is the rule,
-the body only if the name isn't enough. Same trick as tangle: the tree is
-the outline, so read it in fm.
+studio lays the tools out together in one tmux window, or in sys's own
+window, gio. That layout is the frame:
 
-    general       simple, terse, symmetry, naming, root
-    programming   decomposition, dry, stateless, module order
-    learning      topdown, spacing, interleaving, connections
-    debugging     reproduce, bisection
-    ai            how to work with an assistant, in numbered order
+```
+┌──────────────┬────────────────────────────────────────┐
+│ fm           │ source   outline   render   diff       │
+│              │                                        │
+│ the folder   │ the lens view: the file under fm's     │
+│ you are in   │ cursor, seen one way per tab           │
+│              │                                        │
+├──────────────┴────────────────────────────────────────┤
+│ the panel: your shells, a tab each                    │
+└───────────────────────────────────────────────────────┘
+```
 
-None of it is compiled or read by any program, and little of it is about
-sys — these are the rules first, and the programs are what came out of
-applying them here.
+fm and ed both follow cur, so moving fm's cursor onto a file shows it on
+the right, and a click on the grep hit moves both. A lens is one way of
+seeing a file, and the lens view's four tabs are four lenses on the file
+under fm's cursor:
 
-## non-goals
+- source — the file as written, in ed, where you type.
+- outline — its structure, as rows that fold.
+- render — the file set out for reading. Prose is laid out like a page;
+  a note written as parts and the messages between them becomes a
+  picture, a diagram of boxes and arrows.
+- diff — what changed since the last commit.
 
-Left out on purpose: marks, named registers, and an ex line in ed, whose
-counts only replay a key; syntax highlighting; an fm preview pane or sort
-modes; untangling main.go back into chunks. The tree is the source, and
-the answers to the rest are your shell and your own tools.
+Tab steps through them. Each pane and tab has a name, which is how a
+program reaches it: `studio send shell make` runs make in the shell, and
+`studio read shell` reads what it printed. The layout is itself a note,
+`studio/frame`, so changing it means editing that file. q in fm ends the
+frame, asking first if ed has unsaved work. The frame's keys are in
+`studio/cheatsheet`.
 
-## dependencies
+## Notes are outlines
 
-Plan 9 is the foundation: `rc` is the shell fm shells out to and most of
-`sh/` is written in, and `page` (Plan 9's image viewer) is one of `o`'s
-openers. None of it is load-bearing on the Go side, though — rewrite `sh/`
-in POSIX and fm won't notice; it only ever execs these by name.
+A note is a plain text file whose structure is its indentation, or its
+Markdown headings and bullets. That makes one tree of everything: from
+the top of the repository, through folders and files, down to a single
+item inside a note. fm walks the folders, ed edits a file, and the lens
+shows a file's structure, so ed can stay a plain editor (`design/lens`).
 
-    rc            shell fm shells out to, and most of sh/'s language
-    st            terminal spawn opens when there is no tmux
-    zoxide        directory-jump history behind fm's z
-    xclip         X's selections: fm's and ed's copy, ed's paste, and
-                  what tmux's copy mode selects
-    fzy, fd, rg   fuzzy pick + search behind f, s and fm's picks
-    copilot       the agent fm's a starts, by sh/a
-    ruff          linter/formatter behind lint, and fm's F
-    node          prettier behind fmt, via npx; medium/shelf's and
-                  medium/page's browser checks
-    python3       medium/page/diff, a page from a diff.md and two trees
-    tree, git     outline browsing, v's commit flow
-    gitk          fm's git-gui binding, and one of v's own shortcuts
-    tmux, wmctrl  panes and windows for spawn, and gio's full screen
-    xdotool       the pointer warp moves
-    zathura, mpv, mocp, foliate, xchm, microsoft-edge
-                  o's openers, by extension, and edge p's for a url
+Open a folder and the lens reads all of it as one document, its README
+first (`studio/4-lens/34-listed`). ed uses the structure in one place:
+its = key refills the paragraphs the selection touches, moving only the
+line breaks that don't change how the note reads (`outline/reflow.go`).
 
-`sh/` is the scripts these bindings actually run, `ls sh` their list.
-`./build` copies them into bin/ next to the compiled programs; edit or
-replace them like anything else here.
+## Programs are trees of small files
 
-`tmux/` is the same idea one layer out: the bindings that run those
-scripts — a left click to say a word, a right click to open what it
-names, a middle click to hand it to the shell — kept beside them rather
-than in your dotfiles, so a trigger and its program can't drift apart.
-The layout is here for the same reason: `spawn` asks for a pane and
-never says where, so where one goes is a line of tmux and not a branch
-in a script. Everything else about tmux stays yours; your own tmux.conf
-reaches this with
+sys's programs are written for tangle, a literate-programming tool with
+no markup. A program is a folder tree, and each file holds one Go
+declaration, a chunk, named for its place:
+`ed/3-mode/06-normalmode/04-key/02-key.go` is normal mode's key handler.
+Each program's root, `@main.go`, pulls chunks in by name, `<<name>>` for
+one and `<<others>>` for the rest in folder order, and tangle stitches
+the tree into a single `main.go`. A chunk's name is its path, and any
+unique ending of it will do, so normalmode/key and insertmode/key live
+side by side under `ed/3-mode`.
 
-    source-file ~/src/sys/tmux/conf
+You read a program in fm, a folder at a time, and edit it in ed, a
+declaration at a time. tangle, fm, ed and studio are written this way;
+the shared packages are plain Go.
 
-## build
+## Programs talk in messages
 
-    ./build          everything, into bin/
-    ./build fm ed    named targets only
-    gio/build        the window fm -w and ed -w open, apart, for it
-                     needs cgo (`gio/README`)
-    ./fmt            gofmt the tree, but tangle's sources, and prettier
-                     every .html and .mjs
+A program and its view, and one program and another, only ever pass
+messages: plain data that can travel over a channel, a pipe or a socket.
+That is why the same view can be a terminal, a window or a web page, and
+why any piece could run as its own process. A program says what it
+shows, never how it should look (`design/view:/Kinds, never looks/`).
+cur and m's log are messages too: a verb and an address, passed through
+files. `design/arch` draws the whole system as a picture, and every
+build renders it as arch.html.
 
-Each target is tangled, vetted and compiled, so `bin/tangle` must already
-exist — it's tangled by itself. go's own tools read the tangled `main.go`
-and never the chunks, which are no package: `go vet ./...` and gopls
-choke on them, and `go vet main.go` in a target's folder is the way, as
-`build` vets each. A `<<name>>` that names no chunk stops the tangle. `build`
-also copies `sh/` into `bin/`, so the compiled programs and the scripts they
-call end up in one place — put `bin/` on your `$PATH` and that's the whole
-environment. No install step, no config — small enough to read in one sitting,
-and meant to stay that way. `check` runs every check the tree ships, the
-packages' tests among them.
+## Where work starts: todo
+
+A todo is a folder tree of what you mean to do, in the order you will do
+it, so the order is the priority (`design/todo`).
+
+```
+todo        # the walk: what comes next, a line each, in order
+todo -w     # write its page
+todo -c     # write the pages, then check each
+```
+
+The page and the walk are views of the folders, so neither is ever
+edited by hand.
+
+## The larger plan
+
+`design/studio` is where this is going: a thing is a file or a folder, a
+lens shows it, an id joins the lenses, the page in the browser is for
+reading and the terminal for acting. `medium/` is the page side:
+`medium/page.html` is the one page every lens is drawn on, `medium/page`
+holds the renderers that make it from a note, a folder, a Python file or
+a diff, and the shelf, `medium/shelf.html`, is where you read them.
+
+## What is here
+
+### Programs
+
+- ed — a modal editor in kakoune's style: select first, then act on the
+  selection. ed -f edits whatever cur names, and follows it while
+  nothing is unsaved.
+- fm — a single-pane file manager with vim keys. It remembers the cursor
+  in each folder, and hands work to your own tools instead of
+  re-implementing them. fm -f follows cur.
+- studio — the frame, laid out as tmux panes or as a web page.
+- gio — the same views in a desktop window, drawn with the gio toolkit,
+  with terminals of its own. It is a separate Go module with its own
+  build.
+- tangle — stitches a program's tree of chunks into one main.go.
+
+These are what is built so far. Anything else that earns its keep, a
+window manager say, can join the same way: small, and hardcoded like the
+rest. gio has notes of its own in `gio/README`.
+
+### Shared packages
+
+- outline — the tree every view draws, the readers that build it from a
+  file or a folder, and what a click in text names
+- view — the tree drawn on a terminal: fm's rows and thumbnails, the
+  lens's outline and render, and the tab line over a pane
+- tty — the terminal layer: raw mode, escape codes, key and click
+  decoding, line input
+- vt — a terminal emulator ported from st, so gio's window can run shells
+- watch — says when files in a folder change, which is how a program
+  follows cur
+- state — where a window's own files live: cur, ed's unsaved work, and
+  what studio asks of gio's window
+- tabs — what the words that turn a pane's tabs mean, the same in tmux
+  and in gio
+- picture — lays out a note written as parts and messages as a diagram:
+  SVG on a page, characters on a terminal
+
+How each kind of file is read into a tree is in
+`design/lens:/The reader, by kind/`.
+
+### Scripts and tmux
+
+`sh/` holds the scripts the keys and buttons run; `ls sh` lists them,
+and ./build copies them into bin/ beside the programs. Most are written
+in rc, Plan 9's shell, but the Go code only runs them by name: rewrite
+one in POSIX sh and nothing notices.
+
+`tmux/conf` is the tmux half: the three mouse buttons, and where new
+panes go. It sits next to the scripts it runs, so that a binding and its
+script can't drift apart. spawn, the script that starts a program in a
+terminal of its own, asks for a pane and never says where; where it goes
+is one line of tmux (`tmux/conf:/main-vertical/`). Your tmux.conf loads
+it with the line under Try it, and everything else about tmux stays
+yours.
+
+### Cheatsheets
+
+ed, fm, studio and tmux each keep a cheatsheet beside them:
+`ed/cheatsheet`, `fm/cheatsheet`, `studio/cheatsheet` and
+`tmux/cheatsheet`. Each holds the model behind the keys, the half no key
+table can generate.
+
+## Rules
+
+`rule/` is how the work is done: one rule per file, the file's name is
+the rule, and a body only where the name is not enough. It is a tree
+like everything else, so read it in fm. No program reads it; the rules
+came first, and the programs are what came of applying them.
+
+- general — simple, terse, symmetry, naming, root, and more on thinking
+  and writing
+- programming — decomposition, dry, stateless, module order
+- layout — how a file is laid out: sections, order, indent, line width
+- learning — topdown, spacing, interleaving, connections
+- debugging — reproduce, bisection
+- ai — how to work with an assistant, in numbered order
+
+## Left out on purpose
+
+- ed has no marks, no named registers and no ex command line, and a
+  count only repeats a key.
+- There is no syntax highlighting.
+- fm has no preview pane and no sort modes.
+- tangle never turns a main.go back into chunks.
+
+The tree is the source; for the rest, there is your shell and your own
+tools.
+
+## Dependencies
+
+Plan 9 is the foundation: rc is the shell fm shells out to and the
+language of most scripts, and page, Plan 9's image viewer, is one of o's
+openers. None of it is load-bearing for the Go code.
+
+- rc — fm's shell, and the language of most of sh/
+- st — the terminal spawn opens when there is no tmux
+- tmux, wmctrl — panes and windows for spawn, and gio's full screen
+- xclip — X's selections: copy and paste in fm and ed, and what tmux's
+  copy mode selects
+- xdotool — moves the pointer to the pane that has the keyboard
+- fzy, fd, rg — fuzzy picking and search, behind f, s and fm's pickers
+- zoxide — the folder history behind fm's z
+- git, tree — v's commit flow, and outline browsing
+- gitk — fm's git key, and one of v's shortcuts
+- ruff — the linter and formatter behind lint and fm's F
+- node — prettier for ./fmt, through npx, and the browser checks under
+  medium/
+- python3 — medium/page/diff, which makes a page from a diff
+- copilot — the assistant fm's a key starts
+- zathura, mpv, mocp, foliate, xchm, microsoft-edge — o's openers, by
+  file type, and the browser for links
+
+## Build
+
+```
+./build            everything, into bin/
+./build fm ed      only the programs named
+gio/build          the desktop window, apart, because it needs cgo
+./fmt              gofmt the tree but tangle's chunks; prettier the
+                   .html and .mjs files
+check              every check the tree ships, its tests among them
+```
+
+Put bin/ on your PATH and that is the whole environment: the programs
+and the scripts they call, in one place, with no install step and no
+configuration.
+
+Each program is tangled, vetted and compiled. tangle must exist before
+it can tangle anything, so the repository keeps its main.go, and ./build
+makes bin/tangle from it when there is none. Go's own tools read only
+the tangled main.go, never the chunks, so `go vet ./...` and gopls
+stumble on the tree; ./build runs `go vet main.go` in each program's
+folder instead. A `<<name>>` that names no chunk stops the tangle.

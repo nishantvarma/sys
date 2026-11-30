@@ -36,7 +36,7 @@ In a frame, the frame is where it lands
 o runs, look reads
   o is handed a name someone chose, fm's row or m's line, and runs a
   file that runs, in a terminal below that holds what it printed until
-  a key (`sh/o:/test -x/`). A right click on text is p's, handed what
+  Return (`sh/o:/test -x/`). A right click on text is p's, handed what
   was on screen, where a word is a reference: p gives a file that runs
   to ed, so sh/o:24 opens at line 24 (`sh/p:/file that runs is read/`).
   m offers a run again as o, for a click after only selects. The price

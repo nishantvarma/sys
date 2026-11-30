@@ -66,7 +66,7 @@ A new idea fits if it is a lens on a thing, or a verb the terminal runs.
 If it is neither, it does not belong.
 
 Not built: follow (callers and callees at the edge), the graph, the run lens.
-After the goal: follow. It needs no new picture; it is the join of diff and
+After the goal: follow. It needs no new lens; it is the join of diff and
 graph. Then: run, starting with tests, which already write a file.
 
 Open

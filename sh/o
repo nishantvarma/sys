@@ -6,7 +6,7 @@ ifs='
 if (~ $#* 0) exit
 
 # o opens a thing, and runs a file that runs, in a terminal below that
-# holds what it printed until a key (pause). o is handed a name someone
+# holds what it printed until Return (pause). o is handed a name someone
 # chose, fm's row or m's line; a word off the screen is p's, which reads
 # a file that runs instead (design/mouse).
 #

@@ -115,7 +115,7 @@ not move the shell or type at it.
 o is the same word on both sides: the command with no argument takes
 cur, and the key hands it the row — a directory row is another fm in a
 pane beside you, a file row its app, a text ed, and what runs, a script
-or a program, runs in a terminal below, held until a key. In a frame the
+or a program, runs in a terminal below, held until Return. In a frame the
 frame's own take them: a text opens in its ed, a directory is this fm's,
 already on it, and a run is a tab of its panel.
 
