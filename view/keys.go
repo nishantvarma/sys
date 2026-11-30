@@ -10,9 +10,9 @@ import (
 )
 
 // Key reads the next key, does what is the view's own (see Handle), and
-// hands back the first that is the program's. Among rows a digit starts a
-// row's number, which takes the keys after it (see jump); the mouse is
-// read as a click (mouse).
+// hands back the first that is the program's. Among rows numbered a digit
+// starts a row's number, which takes the keys after it (see jump); the
+// mouse is read as a click (mouse).
 func (v *Term) Key() (outline.Key, bool) {
 	for {
 		k, ok := v.t.ReadKey()
@@ -25,7 +25,7 @@ func (v *Term) Key() (outline.Key, bool) {
 			}
 			continue
 		}
-		if name := k.Token(); digit(name) && !v.scrolls() {
+		if name := k.Token(); digit(name) && v.numbers() {
 			return outline.Key{Node: v.jump(name)}, true
 		}
 		if ev, theirs := v.Handle(k); theirs {

@@ -60,8 +60,10 @@ func shown(v *Term) []string {
 // first, so the rows run down to the leaves, each part saying how many
 // rows it holds, and the cursor's the first of what it says too; a guide
 // stands under a part's caret beside the rows it holds; a row's name
-// stands in a column with its fellows'; and a blank line stands between
-// parts of two kinds, and around a part that holds rows.
+// stands in a column with its fellows'; a blank line stands between
+// parts of two kinds, and around a part that holds rows; no row is
+// numbered; and a paragraph is no row, for it is said of a part, a cursor
+// in one at the top on the row before it.
 // ← folds an unfolded part and → unfolds it again, both the view's; →
 // on an unfolded one steps in, which the program hears; ← on a part
 // holding none goes to the part it is under and folds it; and as thumbs
@@ -70,21 +72,25 @@ func TestOutline(t *testing.T) {
 	v := New(nil, "")
 	v.In(0, 0, 60, 18)
 	v.Draw(spoken(t, "outline", 10), "hi", nil)
-	got := strings.Join(shown(v)[5:15], "\n")
+	got := strings.Join(shown(v)[5:13], "\n")
 	want := strings.Join([]string{
-		"  1    view: a program and its view",
+		"    view: a program and its view",
 		"",
-		"  2    A program says what to show, as view/term.go does.",
+		"  ▾ Messages                                         1 row",
+		"  │   to the view  draw, ask",
 		"",
-		"  3  ▾ Messages                                      1 row",
-		"  4  │   to the view  draw, ask",
-		"",
-		"  5  ▾ Who holds what                                2 rows",
-		"  6  │   program  the data and the cursor",
-		"▌ 7  │   between  ideas, by name",
+		"  ▾ Who holds what                                   2 rows",
+		"  │   program  the data and the cursor",
+		"▌ │   between  ideas, by name",
 	}, "\n")
 	if got != want {
 		t.Errorf("the outline:\n%s\nwant:\n%s", got, want)
+	}
+	p := New(nil, "")
+	p.In(0, 0, 60, 18)
+	p.Draw(spoken(t, "outline", 3), "hi", nil)
+	if l := shown(p)[5]; l != "▌   view: a program and its view" {
+		t.Errorf("a cursor in the paragraph is on %q", l)
 	}
 	row := func(of string) string { // the body's line with of in it
 		for _, l := range shown(v)[1:] {

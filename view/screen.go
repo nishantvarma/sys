@@ -395,12 +395,12 @@ func (v *Term) factsAt(rows []*outline.Node, w int) int {
 	return at
 }
 
-// paint is row n as line i, w wide: the cursor's edge, the row's number,
-// then its name in its kind's look, or an outline's part as it branches
-// (branch), and its facts from column at, the name cut short before them
-// when it is longer; no facts at 0. The cursor's row is lit across, its
-// name bold; numbers are quiet and marks faint, so that names are the
-// loudest thing.
+// paint is row n as line i, w wide: the cursor's edge, then a folder's
+// row its number and its name in its kind's look, or an outline's part,
+// from the margin, as it branches (branch); and its facts from column at,
+// the name cut short before them when it is longer; no facts at 0. The
+// cursor's row is lit across, its name bold; numbers are quiet and marks
+// faint, so that names are the loudest thing.
 func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
 	on := n == v.cursor()
 	bg, edge, num := "", " ", tty.Quiet
@@ -415,8 +415,11 @@ func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
 		end = at - 2
 	}
 	k := (&ink{}).add(edge, tty.Accent, bg, false)
-	k.add(fmt.Sprintf("%2d  ", i+1), num, bg, false)
+	if v.numbers() {
+		k.add(fmt.Sprintf("%2d  ", i+1), num, bg, false)
+	}
 	if v.isOutline() {
+		k.pad(margin, bg)
 		v.branch(k, n, bg, on, end)
 	} else {
 		k.add(printable(n.Text), l.Color, bg, on)

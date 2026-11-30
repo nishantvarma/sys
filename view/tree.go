@@ -10,8 +10,9 @@ import (
 )
 
 // An outline is a tree the view lays out as rows that fold, as the page
-// folds its nodes: a part's rows are the parts under it, but its lead,
-// which says what it is, beside it on the cursor's row. Every part starts
+// folds its nodes: a part's rows are the parts under it, but what is said
+// of it, its paragraphs, which the render sets, the first, its lead,
+// beside it on the cursor's row (branches). Every part starts
 // unfolded, so the rows run down to the leaves; ← and → fold and unfold
 // one (fold), and the view unfolds the way to the program's cursor should
 // a fold hide it (reveal). Each part is drawn by its kind (part), and a
@@ -46,6 +47,16 @@ func held(n *outline.Node) []*outline.Node {
 	}
 	return n.Kids
 }
+
+// branches is the rows a part holds in an outline: the parts under it, but
+// what is said of it, its paragraphs (said).
+func branches(n *outline.Node) []*outline.Node {
+	return slices.DeleteFunc(slices.Clone(n.Kids), said)
+}
+
+// said is whether a part is said of the part it is under, a paragraph, on
+// no row of an outline's (`design/view:/on the cursor's row alone/`).
+func said(n *outline.Node) bool { return n.Kind == "para" }
 
 // sign is what stands before an item's or a step's text, and its colour:
 // the number its writer gave it, its run of kind mark, else a dot; or a
@@ -98,8 +109,8 @@ func column(ns []*outline.Node) int {
 // kinds, a list's items and steps one, and a part that holds rows on
 // both sides, while leaves of a kind stand together, as a table does.
 func apart(prev, n *outline.Node) bool {
-	return !together(prev.Kind, n.Kind) || len(held(prev)) > 0 ||
-		len(held(n)) > 0
+	return !together(prev.Kind, n.Kind) || len(branches(prev)) > 0 ||
+		len(branches(n)) > 0
 }
 
 // together is whether leaves of kinds a and b stand together, as a
@@ -140,10 +151,22 @@ func (v *Term) marked() *outline.Node {
 }
 
 // rowOf is the row a part is drawn on: its own, or, for a lead, which
-// stands on its part's row, that part's.
+// stands on its part's row, that part's; in an outline, for any paragraph,
+// which has no row (said), its part's, or at the top the row before it, as
+// ed's cursor is in the part above it.
 func (v *Term) rowOf(n *outline.Node) *outline.Node {
-	for p := v.up[n]; p != nil && p != v.last && n == lead(p); {
+	for p := v.up[n]; p != nil && p != v.last &&
+		(n == lead(p) || v.isOutline() && said(n)); {
 		n, p = p, v.up[p]
+	}
+	if !v.isOutline() || !said(n) {
+		return n
+	}
+	top := v.last.Kids
+	for i := slices.Index(top, n) - 1; i >= 0; i-- {
+		if !said(top[i]) {
+			return top[i]
+		}
 	}
 	return n
 }
@@ -192,7 +215,7 @@ func (v *Term) fold(name string) (to string, moved bool) {
 		return "", false
 	}
 	i := v.curRow(rows)
-	n, in := rows[i], held(rows[i])
+	n, in := rows[i], branches(rows[i])
 	unfolded := !v.folded[n.ID] && len(in) > 0
 	switch {
 	case name == tty.KRight && len(in) == 0:
@@ -219,7 +242,7 @@ func (v *Term) fold(name string) (to string, moved bool) {
 // names and say more where you are.
 func (v *Term) branch(k *ink, n *outline.Node, bg string, on bool, end int) {
 	caret := "  "
-	if len(held(n)) > 0 {
+	if len(branches(n)) > 0 {
 		caret = "▾ "
 		if v.folded[n.ID] {
 			caret = "▸ "
@@ -292,7 +315,7 @@ func tally(n *outline.Node) string {
 	if n.Kind == "code" {
 		return count(strings.Count(n.Text, "\n")+1, "line")
 	}
-	rows := held(n)
+	rows := branches(n)
 	if len(rows) == 0 {
 		return ""
 	}
