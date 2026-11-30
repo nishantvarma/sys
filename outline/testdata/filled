@@ -8,6 +8,7 @@ to the measure.
 - an item, whose text hangs under its mark
 - [ ] a step, whose text hangs under its box, and runs on past the
       measure, so it wraps
+1. a numbered item, whose text hangs past its number
 keys  a row, whose text hangs at its column under its name
 
 a table under a paragraph, no blank line before it,

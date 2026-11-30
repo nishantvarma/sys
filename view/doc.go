@@ -178,7 +178,7 @@ func (t *setter) set(ns []*outline.Node, in int, declared bool) bool {
 		case "item", "step":
 			s, c := sign(n)
 			mark := []piece{{text: s, fg: c}}
-			t.fill(n, in, in+2, mark, tty.Fore, false)
+			t.fill(n, in, in+tty.Width(s), mark, tty.Fore, false)
 		default:
 			hang := in
 			if declares(n) {
@@ -312,26 +312,22 @@ func (t *setter) end(k *ink, id string) {
 }
 
 // words is a part's text as its words, each its pieces in their looks:
-// an address in the link's colour, underlined; the name a part declares
-// bold, and the rest then not, as a man page sets a declaration; else the
-// rest in fg, and bold when asked. Its runs, when it has them, else its
-// text.
+// an address in the link's colour, underlined; what its writer stresses
+// bold; the name a part declares bold, and the rest then not, as a man
+// page sets a declaration; else the rest in fg, and bold when asked. Its
+// runs, but its mark, which its sign shows, else its text (told).
 func words(n *outline.Node, fg string, bold bool) [][]piece {
-	runs := n.Runs
-	if len(runs) == 0 {
-		runs = []*outline.Node{{Text: n.Text}}
-	}
 	if declares(n) {
 		bold = false
 	}
 	var out [][]piece
 	var cur []piece
-	for _, r := range runs {
+	for _, r := range told(n) {
 		p := piece{fg: fg, bold: bold}
 		switch r.Kind {
 		case "addr":
 			p.fg, p.under = tty.Link, true
-		case "name":
+		case "name", "strong":
 			p.bold = true
 		}
 		for i, f := range strings.Split(printable(r.Text), " ") {

@@ -210,6 +210,42 @@ func TestDoc(t *testing.T) {
 	}
 }
 
+// TestMarked: a numbered item stands by its number, where a bullet's dot
+// would, its later lines hung past it, and a word stressed is bold, its
+// stars gone; in the outline its row says the number, and no dot.
+func TestMarked(t *testing.T) {
+	src := "1. draw, the tree, to the view\n2) **key**, to the program\n"
+	parts, err := outline.Parts(strings.NewReader(src), "/n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(nil, "")
+	v.In(0, 0, 30, 12)
+	v.Draw(&outline.Node{ID: "/n", Kind: "doc", Kids: parts}, "", nil)
+	doc := strings.Join(shown(v), "\n")
+	want := "  1. draw, the tree, to the\n     view\n" +
+		"  2) key, to the program"
+	if !strings.Contains(doc, want) {
+		t.Errorf("the doc holds no %q:\n%s", want, doc)
+	}
+	bold := false
+	for _, l := range v.Lines() {
+		for _, r := range l {
+			bold = bold || r.Text == "key" && r.Bold
+		}
+	}
+	if !bold {
+		t.Errorf("a stressed word not bold:\n%s", doc)
+	}
+	v.Draw(&outline.Node{ID: "/n", Kind: "outline", Kids: parts}, "",
+		nil)
+	rows := strings.Join(shown(v), "\n")
+	if !strings.Contains(rows, "  1. draw, the tree") ||
+		strings.Contains(rows, "•") {
+		t.Errorf("the outline's row says no number:\n%s", rows)
+	}
+}
+
 // TestDocDeclared: a declaration stands on the panel, its name bold, and
 // its doc hangs under it, four columns in, its summary bright and its
 // later paragraphs soft.

@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -16,14 +18,21 @@ import (
 //	section  a line with lines indented under it, which are its parts; in
 //	         markdown a line of #s, its parts what follows, to the next
 //	         line of as many or fewer
-//	para     lines run on, to a blank line; what is between backticks in
-//	         it an address, a run of kind addr, the text around it runs
+//	para     lines run on, to a blank line
 //	row      a name, two spaces or more, and what is said of it, the para
 //	         under it; a line hung under that text runs on with it
-//	item     a line marked by a bullet, "- ", "* " or "+ ", as markdown
-//	         has them, its own parts indented under it
-//	step     a bullet with a box, "- [ ] ", tagged done when "- [x] "
+//	item     a line marked by a bullet, "- ", "* " or "+ ", or a number,
+//	         "1. " or "1) ", as markdown has them, its own parts indented
+//	         under it; a number is kept, the first of its runs, of kind
+//	         mark, which a view draws where a bullet's dot would stand
+//	step     an item with a box, "- [ ] ", tagged done when "- [x] "
 //	code     the lines between two fences of ```, as written
+//
+// Each part's text but a code's has its runs (runs): what is between
+// backticks an address, of kind addr, and what is between pairs of stars
+// stressed, of kind strong. A note that starts with a line of --- starts
+// with front matter, as markdown's tools write it, to the next such line,
+// its keys rows (matter).
 //
 // A line holds what is indented under it only when a part starts on it:
 // a paragraph's later line runs on, and a blank line before an indented
@@ -41,7 +50,8 @@ func Parts(r io.Reader, id string) ([]*Node, error) {
 	for n := 1; s.Scan(); n++ {
 		ls = append(ls, lineOf(n, s.Text()))
 	}
-	ps := read(ls, id)
+	front, ls := matter(ls, id)
+	ps := append(front, read(ls, id)...)
 	if len(ps) > 0 && (ps[0].Kind == "para" || ps[0].Kind == "section" &&
 		!strings.HasPrefix(ps[0].Text, "#") && head(first(ls)) == 0) {
 		ps[0].Kind = "title"
@@ -72,12 +82,47 @@ func read(ls []line, id string) []*Node {
 	return ps
 }
 
+// matter is a note's front matter, as markdown's tools write one, and the
+// lines after it: between a first line of --- and the next, a row for each
+// key: value, the key its name and the value what is said of it, a line
+// indented under it more of the value. None, and the lines whole, unless
+// the note starts so, each line between a key's or more of one.
+func matter(ls []line, id string) ([]*Node, []line) {
+	dashes := func(l line) bool { return l.text == "---" && l.in == 0 }
+	if len(ls) == 0 || !dashes(ls[0]) {
+		return nil, ls
+	}
+	end := slices.IndexFunc(ls[1:], dashes) + 1
+	if end == 0 {
+		return nil, ls
+	}
+	var rows []*Node
+	for _, l := range ls[1:end] {
+		key, value, ok := strings.Cut(l.text, ":")
+		switch {
+		case l.text == "":
+		case l.in == 0 && ok:
+			said := &Node{ID: At(id, l.n), Kind: "para",
+				Text: strings.TrimSpace(value)}
+			rows = append(rows, &Node{ID: said.ID, Kind: "row",
+				Text: key, Kids: []*Node{said}})
+		case l.in > 0 && len(rows) > 0:
+			said := rows[len(rows)-1].Kids[0]
+			said.Text = strings.TrimSpace(said.Text + " " + l.text)
+		default:
+			return nil, ls
+		}
+	}
+	spans(rows)
+	return rows, ls[end+1:]
+}
+
 // marked is what marks an item, its first match: a bullet as markdown has
-// one, - * or +, and one space, the item's text right after it; and a
-// step, its second, a box between, [ ] or [x], and its spaces. A bullet
-// two spaces or more before its text is no mark but a row's name, as a
-// key table's * is.
-var marked = regexp.MustCompile(`^([-*+] (\[[ x]\] +)?)[^ ]`)
+// one, - * or +, or a number and a dot or a paren, its second, and one
+// space, the item's text right after it; and a step, its third, a box
+// between, [ ] or [x], and its spaces. A mark two spaces or more before
+// its text is no mark but a row's name, as a key table's * is.
+var marked = regexp.MustCompile(`^((?:[-*+]|([0-9]+[.)])) (\[[ x]\] +)?)[^ ]`)
 
 // Cut parts a row's text at its first run of two spaces or more: its name
 // before, and what is said of it after; said is "" when it is no row. Text
@@ -165,11 +210,14 @@ func part(l line, under []line, id string) *Node {
 		text, rest := hung(l.text[len(m[1]):], under, l.in+len(m[1]))
 		n := &Node{ID: at, Kind: "item", Text: text,
 			Kids: parts(rest, id)}
-		if box := m[2]; box != "" {
+		if box := m[3]; box != "" {
 			n.Kind = "step"
 			if box[1] == 'x' {
 				n.Tags = []string{"done"}
 			}
+		}
+		if num := m[2]; num != "" {
+			n.Text, n.Runs = numbered(num+" ", text)
 		}
 		return n
 	}
@@ -252,34 +300,85 @@ func code(ls []line, in int, at string) *Node {
 	return &Node{ID: at, Kind: "code", Text: strings.Join(out, "\n")}
 }
 
-// spans gives each paragraph its runs (runs).
+// spans gives each part but a code its runs (runs), unless it has them, as
+// a numbered item does (numbered).
 func spans(ns []*Node) {
 	for _, n := range ns {
-		if n.Kind == "para" {
+		if n.Kind != "code" && n.Runs == nil {
 			n.Text, n.Runs = runs(n.Text)
 		}
 		spans(n.Kids)
 	}
 }
 
-// runs is a paragraph's text as written, its backticks dropped, and its
-// runs: what is between a pair of them an address, of kind addr, and the
-// text around it runs of no kind; none when it has no pair.
+// numbered is an item's text and runs when its writer numbered it: the
+// number kept, its first run, of kind mark, then its text's (runs).
+func numbered(mark, text string) (string, []*Node) {
+	text, rs := runs(text)
+	if rs == nil {
+		rs = []*Node{{Text: text}}
+	}
+	return mark + text, append([]*Node{{Kind: "mark", Text: mark}}, rs...)
+}
+
+// runs is a part's text as written, its marks dropped, and its runs, the
+// pieces of it that say more than the rest: what is between a pair of
+// backticks an address, of kind addr; what is between a pair of ** in the
+// rest stressed (stressed); and the text around them runs of no kind.
+// None when no piece says more.
 func runs(text string) (string, []*Node) {
 	cut := strings.Split(text, "`")
-	if len(cut) < 3 {
+	if len(cut) < 3 { // no pair: a backtick is a letter
+		cut = []string{text}
+	}
+	var out []*Node
+	for i, c := range cut {
+		switch {
+		case i%2 == 0 || i == len(cut)-1:
+			out = append(out, stressed(c)...)
+		case c != "":
+			out = append(out, &Node{Kind: "addr", Text: c})
+		}
+	}
+	says := func(r *Node) bool { return r.Kind != "" }
+	if !slices.ContainsFunc(out, says) {
 		return text, nil
 	}
-	var runs []*Node
-	for i, c := range cut {
-		if c == "" {
-			continue
-		}
-		kind := ""
-		if i%2 == 1 && i < len(cut)-1 {
-			kind = "addr"
-		}
-		runs = append(runs, &Node{Kind: kind, Text: c})
+	var b strings.Builder
+	for _, r := range out {
+		b.WriteString(r.Text)
 	}
-	return strings.Join(cut, ""), runs
+	return b.String(), out
+}
+
+// stressed is text with no address in it as its runs: what is between a
+// pair of ** of kind strong, the stars dropped, the rest of no kind, and a
+// ** with no pair kept, as a letter. A pair holds its words tight, no space
+// just inside its stars and no letter just after; when one does not, as
+// code's ** does in f(**a), g(**b), the text stresses nothing.
+func stressed(text string) []*Node {
+	cut := strings.Split(text, "**")
+	var out []*Node
+	for i, c := range cut {
+		kind := ""
+		switch {
+		case i%2 == 0:
+		case i == len(cut)-1: // after a ** with no pair
+			c = "**" + c
+		case c == "" || c != strings.TrimSpace(c) || wordy(cut[i+1]):
+			return []*Node{{Text: text}}
+		default:
+			kind = "strong"
+		}
+		if c != "" {
+			out = append(out, &Node{Kind: kind, Text: c})
+		}
+	}
+	return out
+}
+
+// wordy is whether text starts with a letter or a digit, as a word does.
+func wordy(text string) bool {
+	r, _ := utf8.DecodeRuneInString(text)
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }

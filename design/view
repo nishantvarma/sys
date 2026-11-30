@@ -78,7 +78,9 @@ Kinds, never looks
   (`view/term.go:/var looks/`):
 	a note's     title section para row item step code (outline.Parts)
 	a program's  type func value (outline.Go)
-	a run's      addr, an address; name, what a declaration names; and
+	a run's      addr, an address; name, what a declaration names;
+	             strong, what its writer stresses; mark, the number an
+	             item is marked by, drawn where a bullet's dot stands; and
 	             the text around them: its part's runs, not its parts
 	the rest's   line, a line by its indent (outline.Text)
 	a folder's   dir file link exec bad, fm's things

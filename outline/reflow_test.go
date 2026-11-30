@@ -10,10 +10,11 @@ import (
 // The canonical note is testdata/ragged: written by hand, and wrapped
 // unevenly by an edit since, it holds once each thing a note's prose may
 // be: a head past the measure, a lead indented under it, a paragraph, an
-// item and a step whose text hangs under its mark, a row whose text hangs
-// at its column, a paragraph with a table directly under it, a head of #s
-// and a paragraph under it that cites an address, a paragraph with a sign
-// in its words, and a code.
+// item and a step whose text hangs under its mark, an item numbered, its
+// text hung past its number, a row whose text hangs at its column, a
+// paragraph with a table directly under it, a head of #s and a paragraph
+// under it that cites an address, a paragraph with a sign in its words,
+// and a code.
 // testdata/filled is what Reflow makes of it, and diff shows what moved.
 // The canonical program, testdata/program, is a Go file, its prose its
 // comments: a doc comment, a code block in it, and a comment nested in
@@ -134,7 +135,7 @@ func TestReflowTouched(t *testing.T) {
 				c.from+1, c.to+1, lo+1, hi, err, joined(out))
 		}
 	}
-	for _, at := range []int{0, 20, 3, 16, 28} {
+	for _, at := range []int{0, 22, 3, 18, 30} {
 		if _, err := reflowed("note", ragged, at, at); err == nil {
 			t.Errorf("line %d, %q: refilled, nothing to though",
 				at+1, ragged[at])

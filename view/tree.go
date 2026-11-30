@@ -48,17 +48,37 @@ func held(n *outline.Node) []*outline.Node {
 }
 
 // sign is what stands before an item's or a step's text, and its colour:
-// a dot, or a box, ticked when the step is done; "" for any other kind.
+// the number its writer gave it, its run of kind mark, else a dot; or a
+// step's box, ticked when it is done, before its number; "" for any other
+// kind.
 func sign(n *outline.Node) (string, string) {
+	num := ""
+	if len(n.Runs) > 0 && n.Runs[0].Kind == "mark" {
+		num = n.Runs[0].Text
+	}
 	switch {
+	case n.Kind == "item" && num != "":
+		return num, tty.Faint
 	case n.Kind == "item":
 		return "• ", tty.Faint
 	case n.Kind != "step":
 		return "", ""
 	case slices.Contains(n.Tags, "done"):
-		return "☑ ", tty.Plus
+		return "☑ " + num, tty.Plus
 	}
-	return "☐ ", tty.Faint
+	return "☐ " + num, tty.Faint
+}
+
+// told is a part's text as its runs say it: its runs, but its mark, which
+// its sign shows (sign); else its text, one run.
+func told(n *outline.Node) []*outline.Node {
+	switch {
+	case len(n.Runs) == 0:
+		return []*outline.Node{{Text: n.Text}}
+	case n.Runs[0].Kind == "mark":
+		return n.Runs[1:]
+	}
+	return n.Runs
 }
 
 // column is how wide the names of the rows among ns stand, the widest's,
@@ -232,7 +252,11 @@ func (v *Term) part(k *ink, n *outline.Node, bg string, on bool) {
 		}
 	case "item", "step":
 		s, c := sign(n)
-		k.add(s, c, bg, false).add(text, tty.Fore, bg, on)
+		k.add(s, c, bg, false)
+		for _, r := range told(n) {
+			k.add(printable(r.Text), tty.Fore, bg,
+				on || r.Kind == "strong")
+		}
 	case "code":
 		more := ""
 		if strings.Contains(n.Text, "\n") {

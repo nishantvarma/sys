@@ -1,6 +1,7 @@
 // inline is a part's text as the page shows it, from its runs: an address
-// as code, the name a declaration declares bold, the rest as written; with
-// no runs, its text.
+// as code, what its writer stresses strong, the name a declaration
+// declares bold, the rest as written, an item's number too; with no runs,
+// its text.
 func inline(n *outline.Node) string {
 	if len(n.Runs) == 0 {
 		return html.EscapeString(n.Text)
@@ -11,6 +12,8 @@ func inline(n *outline.Node) string {
 		switch r.Kind {
 		case "addr":
 			b.WriteString("<code>" + t + "</code>")
+		case "strong":
+			b.WriteString("<strong>" + t + "</strong>")
 		case "name":
 			b.WriteString("<b>" + t + "</b>")
 		default:

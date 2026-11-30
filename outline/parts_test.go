@@ -11,7 +11,8 @@ import (
 // parted is parts as text again: a part a line, two spaces a level, its
 // kind, its text, done for a step done, and its line. A part's text is
 // said from its runs when it has them, an address between backticks
-// again, and a name it declares between stars.
+// again, what is stressed between pairs of stars, as written, and a name
+// it declares between stars.
 func parted(b *strings.Builder, ns []*Node, depth int) {
 	for _, n := range ns {
 		text := n.Text
@@ -21,6 +22,8 @@ func parted(b *strings.Builder, ns []*Node, depth int) {
 				switch r.Kind {
 				case "addr":
 					text += "`" + r.Text + "`"
+				case "strong":
+					text += "**" + r.Text + "**"
 				case "name":
 					text += "*" + r.Text + "*"
 				default:
@@ -43,7 +46,9 @@ func parted(b *strings.Builder, ns []*Node, depth int) {
 // paragraph run on, an address in it; a table under it after a blank
 // line, its rows' text hung; a section, a paragraph in it whose later line
 // holds a row, which goes on at the paragraph's level; steps, one wrapped
-// and holding an item, one done; a fence; and markdown's heads.
+// and holding an item, one done; items numbered, one wrapped past its
+// number, one by a paren, a word in it stressed; a fence; and markdown's
+// heads.
 func TestParts(t *testing.T) {
 	in := "view: a program and its view\n" +
 		"\n" +
@@ -65,6 +70,9 @@ func TestParts(t *testing.T) {
 		"      wraps\n" +
 		"  - a kid of the step\n" +
 		"- [x] a step done\n" +
+		"1. draw, the tree, to\n" +
+		"   the view\n" +
+		"2) **key**, to the program\n" +
 		"\n" +
 		"```\n" +
 		"func f() {\n" +
@@ -93,12 +101,14 @@ func TestParts(t *testing.T) {
 		"step a step that wraps   :17\n" +
 		"  item a kid of the step   :19\n" +
 		"step a step done [done]   :20\n" +
-		"code func f() {\n        return\n}   :22\n" +
-		"section a markdown head   :28\n" +
-		"  para a line under it   :29\n" +
-		"  section a lower head   :30\n" +
-		"    para under that   :31\n" +
-		"section another head   :32\n"
+		"item 1. draw, the tree, to the view   :21\n" +
+		"item 2) **key**, to the program   :23\n" +
+		"code func f() {\n        return\n}   :25\n" +
+		"section a markdown head   :31\n" +
+		"  para a line under it   :32\n" +
+		"  section a lower head   :33\n" +
+		"    para under that   :34\n" +
+		"section another head   :35\n"
 	ps, err := Parts(strings.NewReader(in), "note")
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +124,40 @@ func TestParts(t *testing.T) {
 		t.Errorf("a paragraph is its runs, its backticks gone, and no"+
 			" parts: %q, %d runs, %d parts", p.Text, len(p.Runs),
 			len(p.Kids))
+	}
+	draw, key := ps[7], ps[8]
+	if r := draw.Runs[0]; r.Kind != "mark" || r.Text != "1. " {
+		t.Errorf("a number is no mark: %+v", *r)
+	}
+	if r := key.Runs[1]; r.Kind != "strong" || key.Text != "2) key, to"+
+		" the program" {
+		t.Errorf("a stressed word %+v, in %q", *r, key.Text)
+	}
+}
+
+// TestMatter: front matter, between a first line of --- and the next, is
+// a row a key, a line indented under one more of its value, and the
+// note's parts follow it.
+func TestMatter(t *testing.T) {
+	in := "---\n" +
+		"name: view\n" +
+		"description: a program and\n" +
+		"  its view\n" +
+		"---\n" +
+		"# view\n"
+	want := "row name   :2\n" +
+		"  para view   :2\n" +
+		"row description   :3\n" +
+		"  para a program and its view   :3\n" +
+		"section view   :6\n"
+	ps, err := Parts(strings.NewReader(in), "note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	parted(&b, ps, 0)
+	if b.String() != want {
+		t.Errorf("parts:\n%s\nwant:\n%s", b.String(), want)
 	}
 }
 
