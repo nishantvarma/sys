@@ -79,6 +79,7 @@ type studio struct {
 	askf   string
 	read   int64
 	eye    int   // order's index of the one keys go to
+	zoomed bool  // its slot shown alone, over the frame, as tmux zooms
 	face   *pane // fm's, whose end ends the frame
 	// the window's unsaved file, where ed names work it holds unsaved
 	unsaved string

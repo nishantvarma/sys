@@ -37,17 +37,18 @@ What is where, by name
                 and full screen, the window manager's, which f11 asks
                 it to turn, by wmctrl
 
-Keys: ctrl-w the next pane; ctrl-v paste; f11 full screen, and again
-back; the other chords, ctrl-c, -x, -z, -y and -s, are ed's, as on the
-terminal. A frame's keys and l's words are as there
+Keys: ctrl-w the next pane; ctrl-v paste; f1 the pane with the eye
+alone, over the frame, and again back, as tmux zooms one; f11 full
+screen, and again back; the other chords, ctrl-c, -x, -z, -y and -s,
+are ed's, as on the terminal. A frame's keys and l's words are as there
 (`studio/cheatsheet`), and on its tab line each tab's name is a button,
 a click showing that tab.
 studio tab and studio panel, run in the frame, ask the window by its
 ask file, which it does in order
 (`design/lens:/The tabs in gio's window/`). In a terminal every key is
-its shell's, as st sends it, but ctrl-w, alt-t and f11, the window's
-own, and ctrl-shift-v pastes, as in st. A terminal ends with its shell,
-though a job it left runs on.
+its shell's, as st sends it, but ctrl-w, alt-t, f1 and f11, the
+window's own, and ctrl-shift-v pastes, as in st. A terminal ends with
+its shell, though a job it left runs on.
 
 Mouse: as on the terminal (`design/mouse`). A drag in ed's text selects,
 the wheel moves, a right click opens, and a middle click hands the word,

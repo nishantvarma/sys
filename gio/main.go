@@ -387,10 +387,12 @@ var named = map[key.Name]string{
 }
 
 // input does what came in since the last frame: f11 turns full screen
-// (fullscreen), a key goes as tty names it, ctrl and a letter as C- and
-// the letter, ctrl-c as tty's INT; ctrl-v pastes, and the mouse is as in
-// any pane (pointed). To a terminal a key goes as vt names it (typed),
-// but the window's own, and ctrl-shift-v pastes, as in st
+// (fullscreen), and f1 shows the pane with the eye alone, over the frame,
+// or the frame again, as tmux's zoom does; a key goes as tty names it,
+// ctrl and a letter as C- and the letter, ctrl-c as tty's INT; ctrl-v
+// pastes, and the mouse is as in any pane (pointed). To a terminal a key
+// goes as vt names it (typed), but the window's own, and ctrl-shift-v
+// pastes, as in st
 func (v *window) input(gtx layout.Context) {
 	all := key.ModCtrl | key.ModShift | key.ModAlt
 	filters := []event.Filter{
@@ -429,6 +431,8 @@ func (v *window) input(gtx layout.Context) {
 			case e.State != key.Press:
 			case e.Name == key.NameF11:
 				v.fullscreen()
+			case e.Name == key.NameF1 && v.frame:
+				v.s.zoomed = !v.s.zoomed
 			case ctrl && e.Name == "W" && v.frame:
 				v.s.focus(v.s.eye + 1)
 			case e.Modifiers.Contain(key.ModAlt) &&
@@ -512,7 +516,11 @@ func (v *window) draw(gtx layout.Context) (done bool) {
 		panel := func(s slot) bool { return s.Name == v.s.panel }
 		slots = slices.DeleteFunc(slices.Clone(slots), panel)
 	}
-	v.lay(gtx, slots, all, true, cw)
+	if v.s.zoomed {
+		v.slot(gtx, v.s.order[v.s.eye].name, all, cw)
+	} else {
+		v.lay(gtx, slots, all, true, cw)
+	}
 	v.pictures, v.drawn = v.drawn, v.pictures
 	clear(v.drawn)
 	return

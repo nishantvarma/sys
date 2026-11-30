@@ -176,6 +176,12 @@ func TestStudio(t *testing.T) {
 	)
 	down("W", key.ModCtrl)
 	has("ctrl-w moves the eye", s.order[s.eye].name == "view")
+	down(key.NameF1, 0)
+	has("f1 shows the pane with the eye alone, over the frame",
+		len(v.hits) == 1 && v.hits[0].p == s.panes["view"] &&
+			v.hits[0].area.Max == image.Pt(wide, high))
+	down(key.NameF1, 0)
+	has("and again, the frame", len(v.hits) > 1)
 	char('i')
 	char('Z')
 	has(
