@@ -1,16 +1,29 @@
 package outline
 
-import "testing"
+import (
+	"slices"
+	"testing"
 
-// shown is a view that is no terminal, as a test holds one: what was
-// drawn last, and the keys to hand back in turn.
+	"sys/tty"
+)
+
+// shown is a view that is no terminal: the keys it hands back in turn, and
+// each draw, a row a line, > on the cursor's.
 type shown struct {
-	last *Node
-	keys []Key
+	keys  []Key
+	draws []string
 }
 
 func (s *shown) Draw(n *Node, status string, state []string) {
-	s.last = n
+	d := ""
+	for _, r := range n.Kids {
+		if r.Cur {
+			d += "> " + r.Text + "\n"
+		} else {
+			d += "  " + r.Text + "\n"
+		}
+	}
+	s.draws = append(s.draws, d)
 }
 
 func (s *shown) Ask(string, string) (string, bool) { return "", false }
@@ -26,21 +39,21 @@ func (s *shown) Key() (Key, bool) {
 	return k, true
 }
 
-// Help draws a row a key, its key named as on the terminal and its words
-// beside it, moves with a landing, and closes on esc and not on t.
+// TestHelp: a row for each key with words; a landing moves to it, esc closes.
 func TestHelp(t *testing.T) {
-	v := &shown{keys: []Key{{Node: At("ed — keys", 2)}, {Name: "t"},
-		{Name: "ESC"}, {Name: "x"}}}
-	Help(v, "ed — keys", [][2]string{{"h", "left"}, {"UP", ""},
-		{" ", "collapse"}, {"INT", "copy"}})
-	n := v.last
-	if n == nil || len(n.Kids) != 3 ||
-		n.Kids[1].Text != "space  collapse" ||
-		n.Kids[2].Text != "C-c    copy" || !n.Kids[1].Cur {
-		t.Fatalf("help drew %+v", n)
+	v := &shown{keys: []Key{
+		{Node: At("ed — keys", 2)}, // lands on space
+		{Name: "t"},                // the view's, not a close
+		{Name: tty.KEsc},           // closes, drawing nothing more
+	}}
+	Help(v, "ed — keys", [][2]string{{"h", "left"}, {tty.KUp, ""},
+		{" ", "collapse"}, {tty.KInt, "copy"}})
+	want := []string{
+		"> h      left\n  space  collapse\n  C-c    copy\n",
+		"  h      left\n> space  collapse\n  C-c    copy\n",
+		"  h      left\n> space  collapse\n  C-c    copy\n",
 	}
-	if len(v.keys) != 1 {
-		t.Errorf("esc did not close the help: %d keys left",
-			len(v.keys))
+	if !slices.Equal(v.draws, want) {
+		t.Errorf("drew %q, want %q", v.draws, want)
 	}
 }

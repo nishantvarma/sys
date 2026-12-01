@@ -8,23 +8,47 @@ import (
 	"testing"
 )
 
-// An address goes out and comes back whole, a buffer's with no file too;
-// what has no line above 0 after its last colon is all path, line 0.
+// folder is a new folder holding files, each name's text, under folders
+// made as a name says.
+func folder(t *testing.T, files map[string]string) string {
+	t.Helper()
+	d := t.TempDir()
+	for name, text := range files {
+		p := filepath.Join(d, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return d
+}
+
+// why is what an error says, "" for none.
+func why(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+// TestAddress: an address is path:line, cut at its last colon, else a path.
 func TestAddress(t *testing.T) {
-	if a := At("/a/b", 12); a != "/a/b:12" {
-		t.Errorf("At: %s, want /a/b:12", a)
+	if a := At("design/mouse", 3); a != "design/mouse:3" {
+		t.Errorf("At: %s, want design/mouse:3", a)
 	}
 	for _, c := range []struct {
 		id, path string
 		line     int
 	}{
-		{"/a/b:12", "/a/b", 12},
-		{"/a/b", "/a/b", 0},
-		{"/a/b:", "/a/b:", 0},
-		{"/a/b:x", "/a/b:x", 0},
-		{"/a/b:0", "/a/b:0", 0},
-		{"/a:b/c:3", "/a:b/c", 3},
-		{":12", "", 12},
+		{"design/mouse:3", "design/mouse", 3},
+		{"design/mouse", "design/mouse", 0},
+		{"design/mouse:", "design/mouse:", 0},
+		{"design/mouse:/one thing/", "design/mouse:/one thing/", 0},
+		{"design/mouse:0", "design/mouse:0", 0},
+		{"c:/sys/design/mouse:3", "c:/sys/design/mouse", 3},
+		{":3", "", 3},
 	} {
 		path, line := Address(c.id)
 		if path != c.path || line != c.line {
@@ -34,19 +58,18 @@ func TestAddress(t *testing.T) {
 	}
 }
 
-// A note is a name with no dot, but a script's, or markdown's; the rest
-// is a program, a dotfile among them.
+// TestNoted: a note is a name with no dot, but a script's, or markdown's.
 func TestNoted(t *testing.T) {
 	for _, c := range []struct {
 		name, text string
 		note       bool
 	}{
-		{"todo/01-html", "a page\n", true},
+		{"design/view", "view: a program and its view\n", true},
 		{"README", "", true},
 		{"README.md", "# sys\n", true},
 		{"sh/o", "#!/usr/bin/env rc\n", false},
-		{"f.go", "package f\n", false},
-		{"m.py", "", false},
+		{"outline/note.go", "package outline\n", false},
+		{"medium/shelf/run.mjs", "", false},
 		{".gitignore", "bin\n", false},
 	} {
 		if got := Noted(c.name, []byte(c.text)); got != c.note {
@@ -55,72 +78,79 @@ func TestNoted(t *testing.T) {
 	}
 }
 
-// File takes text a person types and refuses the rest, saying why: a
-// folder, a fifo, which it never opens, a binary, and a file over a
-// megabyte.
+// TestFile: File reads text a person types, and refuses the rest, saying why.
 func TestFile(t *testing.T) {
-	d := t.TempDir()
-	write := func(name string, b []byte) string {
-		p := filepath.Join(d, name)
-		if err := os.WriteFile(p, b, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return p
-	}
-	note := write("note", []byte("a\n  b\n"))
-	if b, err := File(note); err != nil || string(b) != "a\n  b\n" {
-		t.Errorf("a note: %q %v", b, err)
-	}
-	fifo := filepath.Join(d, "fifo")
-	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
+	d := folder(t, map[string]string{
+		"view":       "view: a program and its view\n  messages\n",
+		"window.png": "\x89PNG\r\n\x1a\n\x00",
+		"big":        strings.Repeat("\n", Big+1),
+	})
+	if err := syscall.Mkfifo(filepath.Join(d, "fifo"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{
-		d,
-		fifo,
-		write("bin", []byte("a\x00b")),
-		write("big", []byte(strings.Repeat("a", 1<<20+1))),
+	for _, c := range []struct{ name, text, why string }{
+		{"view", "view: a program and its view\n  messages\n", ""},
+		{".", "", "not a regular file"},
+		{"fifo", "", "not a regular file"},
+		{"window.png", "", "binary, a zero byte in it"},
+		{"big", "", "over a megabyte"},
 	} {
-		if _, err := File(p); err == nil {
-			t.Errorf("%s: taken as a note", p)
+		p, want := filepath.Join(d, c.name), ""
+		if c.why != "" {
+			want = p + ": " + c.why
+		}
+		if b, err := File(p); string(b) != c.text || why(err) != want {
+			t.Errorf("%s: %q %q, want %q %q", c.name, b, why(err),
+				c.text, want)
 		}
 	}
 }
 
-// A note's head is its first item, and the items under it as one line.
+// TestHead: the first item is the title, the items under it the lead.
 func TestHead(t *testing.T) {
-	items := Text(strings.NewReader("t\n  one\n    two\nx\n"), "n")
-	title, lead := Head(items)
-	if title != "t" || lead != "one two" {
-		t.Errorf("head: %q %q, want t, one two", title, lead)
+	for _, c := range []struct{ in, title, lead string }{
+		{"", "", ""},
+		{"view: a program and its view\n",
+			"view: a program and its view", ""},
+		{"view: a program and its view\n" +
+			"  A program says what to show;\n" +
+			"    a view draws it.\n" +
+			"Messages, not calls\n",
+			"view: a program and its view",
+			"A program says what to show; a view draws it."},
+	} {
+		title, lead := Head(Text(strings.NewReader(c.in), "note"))
+		if title != c.title || lead != c.lead {
+			t.Errorf("%q: %q %q, want %q %q", c.in, title, lead,
+				c.title, c.lead)
+		}
 	}
 }
 
-// An address names a note: a file from its line, a folder its README from
-// the top, and nothing for a folder with none, a file gone or a binary.
+// TestNote: an address names a file at its line, a folder's README, or none.
 func TestNote(t *testing.T) {
-	d := t.TempDir()
-	note, bin := filepath.Join(d, "note"), filepath.Join(d, "bin")
-	os.WriteFile(note, []byte("a\n"), 0o644)
-	os.WriteFile(bin, []byte("a\x00b"), 0o644)
-	os.Mkdir(filepath.Join(d, "bare"), 0o755)
-	readme := filepath.Join(d, "README")
-	os.WriteFile(readme, []byte("d\n"), 0o644)
+	d := folder(t, map[string]string{
+		"design/README":     "design: sys's ideas, a note each\n",
+		"design/view":       "view: a program and its view\n",
+		"design/window.png": "\x89PNG\r\n\x1a\n\x00",
+		"todo/04-page":      "a page view of fm and ed\n",
+	})
 	for _, c := range []struct {
-		at, path string
+		at, path string // in d
 		line     int
 		ok       bool
 	}{
-		{At(note, 3), note, 3, true},
-		{d, readme, 0, true},
-		{filepath.Join(d, "bare"), "", 0, false},
-		{filepath.Join(d, "gone"), "", 0, false},
-		{bin, bin, 0, false},
+		{"design/view:3", "design/view", 3, true},
+		{"design", "design/README", 0, true},
+		{"todo", "", 0, false},
+		{"design/gone", "", 0, false},
+		{"design/window.png", "", 0, false},
 	} {
-		path, line, ok := Note(c.at)
-		if ok != c.ok || ok && (path != c.path || line != c.line) {
+		path, line, ok := Note(filepath.Join(d, c.at))
+		want := filepath.Join(d, c.path)
+		if ok != c.ok || ok && (path != want || line != c.line) {
 			t.Errorf("%s: %q %d %v, want %q %d %v", c.at, path,
-				line, ok, c.path, c.line, c.ok)
+				line, ok, want, c.line, c.ok)
 		}
 	}
 }

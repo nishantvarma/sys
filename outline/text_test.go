@@ -9,68 +9,96 @@ import (
 	"testing"
 )
 
-// show is nodes as text again, two spaces a level, with their ids.
-func show(b *strings.Builder, ns []*Node, depth int) {
+// marks are what a run of each kind is shown between.
+var marks = map[string][2]string{
+	"addr":   {"`", "`"},
+	"strong": {"**", "**"},
+	"name":   {"*", "*"},
+	"mark":   {"‹", "›"},
+}
+
+// show is nodes as text, a line each, two spaces a level: kind, text, tags
+// and line. A text with runs is said from them, | before a bare one that
+// would not show apart, and the text again after ≠ if they differ.
+func show(ns []*Node, depth int) string {
+	s := ""
 	for _, n := range ns {
-		b.WriteString(strings.Repeat("  ", depth) + n.Text)
+		text, whole := n.Text, ""
+		if len(n.Runs) > 0 {
+			text = ""
+			for i, r := range n.Runs {
+				if r.Kind == "" && (r.Text == "" ||
+					i > 0 && n.Runs[i-1].Kind == "") {
+					text += "|"
+				}
+				m := marks[r.Kind]
+				text += m[0] + r.Text + m[1]
+				whole += r.Text
+			}
+			if whole != n.Text {
+				text += " ≠ " + n.Text
+			}
+		}
+		if len(n.Tags) > 0 {
+			text += " [" + strings.Join(n.Tags, " ") + "]"
+		}
+		pad := strings.Repeat("  ", depth)
 		line := n.ID[strings.LastIndex(n.ID, ":"):]
-		b.WriteString("   " + line + "\n")
-		show(b, n.Kids, depth+1)
+		s += pad + n.Kind + " " + text + "   " + line + "\n" +
+			show(n.Kids, depth+1)
 	}
+	return s
 }
 
 // TestText: one note carried through, each rule in it once.
 func TestText(t *testing.T) {
-	in := `The plan
-  1  a text file opens in place, every
-     text file the same way
-  2  tiles
+	in := `view: a program and its view
+  1  a program says what to show,
+     as nodes
+  2  a view draws them
 
-  view     how it shows: zoomed, or as the tree
-           from the top
-  to the view    draw: the tree
-                 and the status
-- [ ] a step that
-      wraps
-  - a kid of the step
-func f() {
-	if x {
-		return
+  program  the data and the cursor:
+           what its verbs act on
+  to the view      draw: the tree;
+                   ask: a prompt
+- [ ] a page next, nodes
+      not cells
+  - a pill or a chip
+func (s *stream) Key() (Key, bool) {
+	for {
+		var m msg
 	}
 }
-a paragraph runs
-on, a line a node
-* a bullet that
-  wraps
-a  b  c
-   d
+A program says what to show as nodes; a view draws them
+and hands back what the person did.
+* help is nodes a view
+  lays out
+state    [2]  cut:3
+         mark:x
 `
-	want := `The plan   :1
-  1  a text file opens in place, every text file the same way   :2
-  2  tiles   :4
-  view     how it shows: zoomed, or as the tree from the top   :6
-  to the view    draw: the tree and the status   :8
-- [ ] a step that wraps   :10
-  - a kid of the step   :12
-func f() {   :13
-  if x {   :14
-    return   :15
-  }   :16
-}   :17
-a paragraph runs   :18
-on, a line a node   :19
-* a bullet that wraps   :20
-a  b  c d   :22
+	want := `line view: a program and its view   :1
+  line 1  a program says what to show, as nodes   :2
+  line 2  a view draws them   :4
+  line program  the data and the cursor: what its verbs act on   :6
+  line to the view      draw: the tree; ask: a prompt   :8
+line - [ ] a page next, nodes not cells   :10
+  line - a pill or a chip   :12
+line func (s *stream) Key() (Key, bool) {   :13
+  line for {   :14
+    line var m msg   :15
+  line }   :16
+line }   :17
+line A program says what to show as nodes; a view draws them   :18
+line and hands back what the person did.   :19
+line * help is nodes a view lays out   :20
+line state    [2]  cut:3 mark:x   :22
 `
-	var b strings.Builder
-	show(&b, Text(strings.NewReader(in), "note"), 0)
-	if b.String() != want {
-		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+	if got := show(Text(strings.NewReader(in), "note"), 0); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-// TestNotes: over every text file in sys, reading loses no word and moves
-// none: the nodes, in order, say what the file says.
+// TestNotes: over every text file in sys, the nodes say what the file says.
 func TestNotes(t *testing.T) {
 	files, nodes := 0, 0
 	filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
