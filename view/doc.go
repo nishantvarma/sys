@@ -82,15 +82,20 @@ func (v *Term) docked(w, room int) []line {
 }
 
 // block is where a doc shown from line top starts, moved up to the first
-// line of the block that line is in, the line after a blank one, so that a
-// head is never cut from its rule nor a paragraph from its first line;
-// but not above line least, past which what was to be in sight is not.
+// line of the block that line is in, the line after a blank one or the
+// doc's first, so that a head is never cut from its rule nor a paragraph
+// from its first line; but not above line least, past which what was to
+// be in sight is not.
 func block(ls []line, top, least int) int {
 	top = max(0, top)
-	for at := top; at > 0 && at > least; at-- {
+	at := top
+	for ; at > 0 && at > least; at-- {
 		if len(ls[at-1].spots) == 0 {
 			return at
 		}
+	}
+	if at == 0 {
+		return 0
 	}
 	return top
 }
