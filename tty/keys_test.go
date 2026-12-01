@@ -5,11 +5,7 @@ import (
 	"testing"
 )
 
-// The bytes a terminal sends decode to the keys a person pressed: Esc then
-// O is two keys unless a terminal's own letter follows; a mouse report, in
-// either form, is one mouse key and leaks nothing; Ctrl and a letter is a
-// chord by name, the keys named already keeping their names; an arrow
-// with shift held is the arrow's name after S-, and with ctrl the arrow.
+// The bytes a terminal sends decode to the keys a person pressed.
 func TestParseKeys(t *testing.T) {
 	esc, o := Key{Name: KEsc}, func(r rune) Key { return Key{Rune: r} }
 	for _, c := range []struct {
@@ -42,14 +38,21 @@ func TestParseKeys(t *testing.T) {
 	}
 }
 
-// Esc then O held with nothing after it is handed back as the two keys
-// once the wait gives up, not dropped.
+// A hold given up is Esc O's two keys, a paste as far as it came, or none.
 func TestFlushRest(t *testing.T) {
-	term := &Term{rest: []byte("\x1bO")}
-	term.flushRest()
-	want := []Key{{Name: KEsc}, {Rune: 'O'}}
-	if !reflect.DeepEqual(term.queue, want) || term.rest != nil {
-		t.Errorf("queue %+v rest %q, want %+v", term.queue, term.rest,
-			want)
+	for _, c := range []struct {
+		rest string
+		want []Key
+	}{
+		{"\x1bO", []Key{{Name: KEsc}, {Rune: 'O'}}},
+		{"\x1b[200~sh/o:24", []Key{{Name: KPaste, Text: "sh/o:24"}}},
+		{"\x1b[1;2", nil},
+	} {
+		term := &Term{rest: []byte(c.rest)}
+		term.flushRest()
+		if !reflect.DeepEqual(term.queue, c.want) || term.rest != nil {
+			t.Errorf("%q: queue %+v rest %q, want %+v", c.rest,
+				term.queue, term.rest, c.want)
+		}
 	}
 }

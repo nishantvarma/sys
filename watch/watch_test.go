@@ -1,145 +1,111 @@
 package watch
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
 
-// heard is whether w says a change after write: what is still being said
-// of what came before is let pass first, for one change can be several
-// words.
-func heard(t *testing.T, w *Watcher, write func() error) bool {
-	t.Helper()
-	for quiet := false; !quiet; {
+// A watcher hears a change where it was made or follows, and nowhere else.
+func TestHeard(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"cur", "design", "sh", "other"} {
+		if err := os.Mkdir(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := os.Symlink(filepath.Join(root, "cur"),
+		filepath.Join(root, "link"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := New(filepath.Join(root, "cur"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		follow   []string // followed first, if any
+		from, to string   // a file moved, or written when from is ""
+		heard    bool
+	}{
+		{nil, "", "other/@3", false},
+		{nil, "other/@3", "cur/@3", true},
+		{nil, "cur/@3", "other/@3", true},
+		{[]string{"design"}, "", "design/mouse", true},
+		{[]string{"design", "sh"}, "", "sh/o", true},
+		{nil, "", "design/mouse", true},
+		{[]string{"sh"}, "", "design/mouse", false},
+		{nil, "", "sh/o", true},
+		{[]string{"link"}, "", "cur/@3", true},
+		{[]string{"sh"}, "", "cur/@3", true},
+	} {
+		if c.follow != nil {
+			var dirs []string
+			for _, d := range c.follow {
+				dirs = append(dirs, filepath.Join(root, d))
+			}
+			w.Follow(dirs...)
+		}
+		// what is still said of the change before goes first
+		for quiet := false; !quiet; {
+			select {
+			case <-w.On:
+			case <-time.After(50 * time.Millisecond):
+				quiet = true
+			}
+		}
+		to := filepath.Join(root, c.to)
+		if c.from == "" {
+			err = os.WriteFile(to, nil, 0o644)
+		} else {
+			err = os.Rename(filepath.Join(root, c.from), to)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		heard := false
 		select {
 		case <-w.On:
-		case <-time.After(50 * time.Millisecond):
-			quiet = true
+			heard = true
+		case <-time.After(300 * time.Millisecond):
 		}
-	}
-	if err := write(); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-w.On:
-		return true
-	case <-time.After(300 * time.Millisecond):
-		return false
-	}
-}
-
-// A file renamed into a watched folder, as fm writes cur, is heard, and
-// one renamed out of it; so is one written in a followed folder; a write
-// elsewhere is not.
-func TestHeard(t *testing.T) {
-	fixed, followed, other := t.TempDir(), t.TempDir(), t.TempDir()
-	w, err := New(fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Follow(followed)
-	rename := func() error {
-		tmp := filepath.Join(fixed, "cur.1")
-		if err := os.WriteFile(tmp, []byte("a\n"), 0o644); err != nil {
-			return err
+		if heard != c.heard {
+			t.Errorf("follow %q, %q to %q: heard %v, want %v",
+				c.follow, c.from, c.to, heard, c.heard)
 		}
-		return os.Rename(tmp, filepath.Join(fixed, "cur"))
-	}
-	if !heard(t, w, rename) {
-		t.Error("a rename into the fixed folder was not heard")
-	}
-	out := func() error {
-		return os.Rename(filepath.Join(fixed, "cur"),
-			filepath.Join(other, "cur"))
-	}
-	if !heard(t, w, out) {
-		t.Error("a rename out of the fixed folder was not heard")
-	}
-	save := func() error {
-		return os.WriteFile(filepath.Join(followed, "n"), nil, 0o644)
-	}
-	if !heard(t, w, save) {
-		t.Error("a save in the followed folder was not heard")
-	}
-	elsewhere := func() error {
-		return os.WriteFile(filepath.Join(other, "x"), nil, 0o644)
-	}
-	if heard(t, w, elsewhere) {
-		t.Error("a write in a folder not watched was heard")
-	}
-}
-
-// Following a fixed folder by another name, a link to it, and then moving
-// on keeps its watch: a change there is still heard.
-func TestFixedKept(t *testing.T) {
-	fixed, away := t.TempDir(), t.TempDir()
-	link := filepath.Join(t.TempDir(), "link")
-	if err := os.Symlink(fixed, link); err != nil {
-		t.Fatal(err)
-	}
-	w, err := New(fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Follow(link)
-	w.Follow(away)
-	write := func() error {
-		return os.WriteFile(filepath.Join(fixed, "cur"), nil, 0o644)
-	}
-	if !heard(t, w, write) {
-		t.Error("the fixed folder's watch was let go")
-	}
-}
-
-// Following several folders hears a save in each, as the lens follows
-// every folder of a folder it reads; following again lets go of those
-// left out, and keeps the one kept, though it was followed already.
-func TestFollowsMany(t *testing.T) {
-	fixed, a, b := t.TempDir(), t.TempDir(), t.TempDir()
-	w, err := New(fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	save := func(dir string) func() error {
-		n := filepath.Join(dir, "n")
-		return func() error { return os.WriteFile(n, nil, 0o644) }
-	}
-	w.Follow(a, b)
-	for _, d := range []string{a, b} {
-		if !heard(t, w, save(d)) {
-			t.Errorf("a save in %s, followed, went unheard", d)
-		}
-	}
-	w.Follow(a)
-	if heard(t, w, save(b)) {
-		t.Error("a save in a folder no longer followed was heard")
-	}
-	if !heard(t, w, save(a)) {
-		t.Error("the folder followed again was let go")
 	}
 }
 
 // A folder that cannot be watched is an error that names it.
 func TestNamed(t *testing.T) {
-	gone := filepath.Join(t.TempDir(), "gone")
-	_, err := New(gone)
-	if err == nil || !strings.Contains(err.Error(), gone) {
-		t.Errorf("error: %v, want one naming %s", err, gone)
+	cur := filepath.Join(t.TempDir(), "cur")
+	_, err := New(cur)
+	want := "watch " + cur + ": no such file or directory"
+	if fmt.Sprint(err) != want {
+		t.Errorf("got %v, want %s", err, want)
 	}
 }
 
-// TestWake: a folder not there yet is made, and a file written in it
-// wakes the program.
+// Wake makes its folder, and a file written there wakes the program.
 func TestWake(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "cur")
+	cur := filepath.Join(t.TempDir(), "cur")
 	woke := make(chan bool, 1)
-	if err := Wake(dir, func() { woke <- true }); err != nil {
+	err := Wake(cur, func() {
+		select {
+		case woke <- true:
+		default:
+		}
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(dir, "none"), []byte("a\n"), 0o644)
+	err = os.WriteFile(filepath.Join(cur, "@3"),
+		[]byte("design/mouse:3\n"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case <-woke:
 	case <-time.After(2 * time.Second):

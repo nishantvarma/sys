@@ -2,6 +2,7 @@ package vt
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -25,106 +26,81 @@ func lines(t *Term) []string {
 	return out
 }
 
-// TestScreen: what a program writes, text, control codes and sequences,
-// leaves the screen and the cursor as st leaves them.
+// What a program writes leaves the screen and cursor as st leaves them.
 func TestScreen(t *testing.T) {
 	for _, c := range []struct {
-		name       string
 		cols, rows int
 		in         string
 		want       []string
 		x, y       int
 	}{
-		{"text wraps at a line's end", 5, 3, "abcdefg",
-			[]string{"abcde", "fg", ""}, 2, 1},
-		{"a return and a newline", 5, 3, "ab\r\ncd",
-			[]string{"ab", "cd", ""}, 2, 1},
-		{"a newline alone keeps the column", 6, 2, "ab\ncd",
-			[]string{"ab", "  cd"}, 4, 1},
-		{"a backspace writes over", 5, 1, "abc\bX",
-			[]string{"abX"}, 3, 0},
-		{"a tab goes to the next stop", 20, 1, "a\tb",
-			[]string{"a       b"}, 9, 0},
-		{"the last line scrolls", 3, 2, "a\r\nb\r\nc",
-			[]string{"b", "c"}, 1, 1},
-		{"CUP moves to a row and column", 5, 3, "\033[2;3HX",
-			[]string{"", "  X", ""}, 3, 1},
-		{"ED 2 blanks the screen", 5, 2, "abc\r\nde\033[2J",
-			[]string{"", ""}, 2, 1},
-		{"ED 1 blanks above, line 0 too", 3, 3,
-			"aaa\r\nbbb\r\nccc\033[2;2H\033[1J",
-			[]string{"", "  b", "ccc"}, 1, 1},
-		{"EL blanks to the line's end", 5, 1, "abcde\033[3G\033[K",
-			[]string{"ab"}, 2, 0},
-		{"EL 1 blanks to the cursor", 5, 1, "abcde\033[3G\033[1K",
-			[]string{"   de"}, 2, 0},
-		{"ICH pushes the rest right", 5, 1, "abcde\033[1G\033[2@",
-			[]string{"  abc"}, 0, 0},
-		{"DCH pulls the rest left", 5, 1, "abcde\033[1G\033[2P",
-			[]string{"cde"}, 0, 0},
-		{"ECH blanks in place", 5, 1, "abcde\033[2G\033[2X",
-			[]string{"a  de"}, 1, 0},
-		{"IL in the scroll region", 3, 4,
-			"1\r\n2\r\n3\r\n4\033[2;3r\033[2H\033[L",
-			[]string{"1", "", "2", "4"}, 0, 1},
-		{"DL in the scroll region", 3, 4,
-			"1\r\n2\r\n3\r\n4\033[2;3r\033[2H\033[M",
-			[]string{"1", "3", "", "4"}, 0, 1},
-		{"RI at the top scrolls down", 3, 3, "a\r\nb\033[H\033M",
-			[]string{"", "a", "b"}, 0, 0},
-		{"origin mode counts from the region", 3, 4,
-			"\033[2;3r\033[?6h\033[HX",
-			[]string{"", "X", "", ""}, 1, 1},
-		{"a wide rune DCH slid to column 0 is blanked", 5, 1,
-			"中\r\033[Pa", []string{"a"}, 1, 0},
-		{"the other screen keeps this one", 8, 2,
-			"main\033[?1049halt\033[?1049l",
-			[]string{"main", ""}, 4, 0},
-		{"insert mode pushes right", 5, 1, "abc\033[1G\033[4hX",
-			[]string{"Xabc"}, 1, 0},
-		{"no wrap writes over the last cell", 3, 1, "\033[?7labcd",
-			[]string{"abd"}, 2, 0},
-		{"a wide rune takes two cells", 4, 1, "中a",
-			[]string{"中a"}, 3, 0},
-		{"a wide rune at the end wraps", 3, 2, "ab中",
-			[]string{"ab", "中"}, 2, 1},
-		{"DEC's graphics, and the USA's again", 5, 1,
-			"\033(0qx\033(Bq", []string{"─│q"}, 3, 0},
-		{"REP repeats the last rune", 6, 1, "a\033[3b",
-			[]string{"aaaa"}, 4, 0},
-		{"DECALN fills with E", 3, 2, "\033#8",
-			[]string{"EEE", "EEE"}, 0, 0},
-		{"no tab stops: a tab to the end", 6, 1, "\033[3g\tX",
-			[]string{"     X"}, 5, 0},
+		{5, 2, "sh/o:24", []string{"sh/o:", "24"}, 2, 1},
+		{5, 2, "sh/o\r\n24", []string{"sh/o", "24"}, 2, 1},
+		{8, 2, "sh/o\n24", []string{"sh/o", "    24"}, 6, 1},
+		{8, 1, "sh/o:24\b5", []string{"sh/o:25"}, 7, 0},
+		{12, 1, "sh/o\t24", []string{"sh/o    24"}, 10, 0},
+		{8, 2, "sh/o:23\r\nsh/o:24\r\nsh/o:25",
+			[]string{"sh/o:24", "sh/o:25"}, 7, 1},
+		{5, 3, "\033[2;3H24", []string{"", "  24", ""}, 4, 1},
+		{5, 2, "sh/o\r\n24\033[2J", []string{"", ""}, 2, 1},
+		{8, 3, "sh/o:23\r\nsh/o:24\r\nsh/o:25\033[2;5H\033[1J",
+			[]string{"", "     24", "sh/o:25"}, 4, 1},
+		{8, 1, "sh/o:24\033[5G\033[K", []string{"sh/o"}, 4, 0},
+		{8, 1, "sh/o:24\033[5G\033[1K", []string{"     24"}, 4, 0},
+		{8, 1, "sh/o:24\033[1G\033[2@", []string{"  sh/o:2"}, 0, 0},
+		{8, 1, "sh/o:24\033[1G\033[3P", []string{"o:24"}, 0, 0},
+		{8, 1, "sh/o:24\033[3G\033[2X", []string{"sh  :24"}, 2, 0},
+		{3, 4, "23\r\n24\r\n25\r\n26\033[2;3r\033[2H\033[L",
+			[]string{"23", "", "24", "26"}, 0, 1},
+		{3, 4, "23\r\n24\r\n25\r\n26\033[2;3r\033[2H\033[M",
+			[]string{"23", "25", "", "26"}, 0, 1},
+		{5, 3, "sh/o\r\n24\033[H\033M", []string{"", "sh/o", "24"},
+			0, 0},
+		{5, 4, "\033[2;3r\033[?6h\033[H24", []string{"", "24", "", ""},
+			2, 1},
+		{5, 1, "中\r\033[Po", []string{"o"}, 1, 0},
+		{8, 2, "sh/o:24\033[?1049hed\033[?1049l",
+			[]string{"sh/o:24", ""}, 7, 0},
+		{8, 1, "o:24\033[1G\033[4hsh/", []string{"sh/o:24"}, 3, 0},
+		{4, 1, "\033[?7lsh/o:24", []string{"sh/4"}, 3, 0},
+		{4, 1, "中o", []string{"中o"}, 3, 0},
+		{3, 2, "sh中", []string{"sh", "中"}, 2, 1},
+		{5, 1, "\033(0qx\033(Bq", []string{"─│q"}, 3, 0},
+		{6, 1, "─\033[3b", []string{"────"}, 4, 0},
+		{3, 2, "\033#8", []string{"EEE", "EEE"}, 0, 0},
+		{6, 1, "\033[3g\to", []string{"     o"}, 5, 0},
+		{5, 1, "\033]0;sh/o\a24", []string{"24"}, 2, 0},
+		{5, 1, "\033]2;sh/o\033\\24", []string{"24"}, 2, 0},
+		{5, 1, "\033Pq#0\033\\24", []string{"24"}, 2, 0},
+		{5, 1, "\033ksh/o\033\\24", []string{"24"}, 2, 0},
 	} {
 		tm := New(c.cols, c.rows, io.Discard)
 		tm.Write([]byte(c.in))
-		if got := lines(tm); !slices.Equal(got, c.want) {
-			t.Errorf("%s: the screen is %q, not %q", c.name, got,
-				c.want)
-		}
-		if x, y := tm.Cursor(); x != c.x || y != c.y {
-			t.Errorf("%s: the cursor is at %d,%d, not %d,%d",
-				c.name, x, y, c.x, c.y)
+		got := lines(tm)
+		x, y := tm.Cursor()
+		if !slices.Equal(got, c.want) || x != c.x || y != c.y {
+			t.Errorf("%q on %dx%d: %q at %d,%d, want %q at %d,%d",
+				c.in, c.cols, c.rows, got, x, y, c.want, c.x,
+				c.y)
 		}
 	}
 }
 
-// TestCut: a rune or a sequence the end of a Write cuts goes on with the
-// next.
+// A sequence or a rune a Write cuts goes on with the next.
 func TestCut(t *testing.T) {
-	tm := New(5, 1, io.Discard)
-	e := []byte("é")
-	for _, p := range [][]byte{e[:1], e[1:], []byte("\033["),
-		[]byte("3G"), []byte("X")} {
-		tm.Write(p)
+	tm := New(8, 1, io.Discard)
+	for _, p := range []string{"\033[1;1H\033[", "Ksh/o\xe2",
+		"\x80\xa6"} {
+		tm.Write([]byte(p))
 	}
-	if got := lines(tm); got[0] != "é X" {
-		t.Errorf("written in parts, the line is %q", got[0])
+	x, y := tm.Cursor()
+	got := fmt.Sprintf("%q at %d,%d", lines(tm), x, y)
+	if want := `["sh/o…"] at 5,0`; got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
-// TestReplies: what a program asks the terminal, it answers as st does.
+// What a program asks the terminal, it answers as st does.
 func TestReplies(t *testing.T) {
 	for _, c := range []struct{ ask, answer string }{
 		{"\033[c", "\033[?6c"},
@@ -141,33 +117,28 @@ func TestReplies(t *testing.T) {
 	}
 }
 
-// TestString: a string, an OSC's, a DCS's or the old title's, is taken
-// up to its end, BEL or ST, and leaves nothing on the screen.
-func TestString(t *testing.T) {
-	tm := New(5, 1, io.Discard)
-	tm.Write([]byte("\033]0;one\aa\033]2;two\033\\b\033Pq#0\033\\c" +
-		"\033kold\033\\d"))
-	if got := lines(tm); got[0] != "abcd" {
-		t.Errorf("strings leave %q on the screen", got[0])
+// SGR sets what the runes after it are written with.
+func TestAttrs(t *testing.T) {
+	tm := New(8, 1, io.Discard)
+	bar := truecolor | 28<<16 | 42<<8 | 61
+	for x, c := range []struct {
+		in   string
+		want Cell
+	}{
+		{"\033[1;31ms", Cell{'s', Bold, 1, Back}},
+		{"\033[0mh", Cell{'h', 0, Fore, Back}},
+		{"\033[38;5;196m/", Cell{'/', 0, 196, Back}},
+		{"\033[48;2;28;42;61mo", Cell{'o', 0, 196, bar}},
+	} {
+		tm.Write([]byte(c.in))
+		if got := tm.Line(0)[x]; got != c.want {
+			t.Errorf("%q writes %v, not %v", c.in, got, c.want)
+		}
 	}
 }
 
-// TestAttrs: SGR sets what runes are written with, and a colour named by
-// its index or its red, green and blue is that colour.
-func TestAttrs(t *testing.T) {
-	tm := New(5, 1, io.Discard)
-	tm.Write([]byte("\033[1;31mX\033[0mY\033[38;5;196mA" +
-		"\033[48;2;1;2;3mB"))
-	rgb := truecolor | 1<<16 | 2<<8 | 3
-	want := []Cell{
-		{'X', Bold, 1, Back},
-		{'Y', 0, Fore, Back},
-		{'A', 0, 196, Back},
-		{'B', 0, 196, rgb},
-	}
-	if got := tm.Line(0)[:4]; !slices.Equal(got, want) {
-		t.Errorf("the cells are %v, not %v", got, want)
-	}
+// A colour is its index's, or its own red, green and blue, or the host's.
+func TestColors(t *testing.T) {
 	for _, c := range []struct {
 		c       Color
 		r, g, b uint8
@@ -176,87 +147,101 @@ func TestAttrs(t *testing.T) {
 		{196, 0xff, 0, 0, true},
 		{232, 0x08, 0x08, 0x08, true},
 		{255, 0xee, 0xee, 0xee, true},
-		{rgb, 1, 2, 3, true},
+		{truecolor | 106<<16 | 162<<8 | 242, 106, 162, 242, true},
 		{1, 0, 0, 0, false},
 		{Fore, 0, 0, 0, false},
 	} {
 		r, g, b, ok := c.c.Rgb()
 		if r != c.r || g != c.g || b != c.b || ok != c.ok {
-			t.Errorf("colour %d is %d,%d,%d %v", c.c, r, g, b, ok)
+			t.Errorf("colour %d is %d,%d,%d %v, want %d,%d,%d %v",
+				c.c, r, g, b, ok, c.r, c.g, c.b, c.ok)
 		}
 	}
 }
 
-// TestModes: what a program sets for its host to see, the cursor hidden
-// and its shape, the screen reversed and the mouse taken, a host sees.
+// What a program sets for its host to see, the host sees.
 func TestModes(t *testing.T) {
 	tm := New(5, 1, io.Discard)
+	hidden := func() any { return tm.Hidden() }
+	reversed := func() any { return tm.Reversed() }
+	mousing := func(m Mod) func() any {
+		return func() any { return tm.Mousing(m) }
+	}
+	shape := func() any { return tm.Shape() }
 	for _, c := range []struct {
-		in   string
-		ok   func() bool
-		want bool
+		set  string
+		got  func() any
+		want any
 	}{
-		{"\033[?25l", tm.Hidden, true},
-		{"\033[?25h", tm.Hidden, false},
-		{"\033[?5h", tm.Reversed, true},
-		{"\033[?1000h", func() bool { return tm.Mousing(0) }, true},
-		{"", func() bool { return tm.Mousing(Shift) }, false},
-		{"\033[?1000l", func() bool { return tm.Mousing(0) }, false},
+		{"\033[?25l", hidden, true},
+		{"\033[?25h", hidden, false},
+		{"\033[?5h", reversed, true},
+		{"\033[?1000h", mousing(0), true},
+		{"", mousing(Shift), false},
+		{"\033[?1000l", mousing(0), false},
+		{"\033[5 q", shape, 5},
 	} {
-		tm.Write([]byte(c.in))
-		if c.ok() != c.want {
-			t.Errorf("after %q, %v, not %v", c.in, c.ok(), c.want)
+		tm.Write([]byte(c.set))
+		if got := c.got(); got != c.want {
+			t.Errorf("after %q, %v, not %v", c.set, got, c.want)
 		}
 	}
-	tm.Write([]byte("\033[5 q"))
-	if tm.Shape() != 5 {
-		t.Errorf("DECSCUSR 5 gives shape %d", tm.Shape())
-	}
 }
 
-// TestResize: a screen made shorter loses the lines above the cursor's,
-// a wider one is blank past the old end, and its tab stops go on there.
+// A screen cut short loses lines above the cursor; one widened tabs on.
 func TestResize(t *testing.T) {
-	tm := New(3, 3, io.Discard)
-	tm.Write([]byte("a\r\nb\r\nc"))
-	tm.Resize(3, 2)
-	if got := lines(tm); !slices.Equal(got, []string{"b", "c"}) {
-		t.Errorf("two rows from three leave %q", got)
-	}
-	if x, y := tm.Cursor(); x != 1 || y != 1 {
-		t.Errorf("and the cursor at %d,%d", x, y)
-	}
-	tm = New(8, 1, io.Discard)
-	tm.Resize(20, 1)
-	tm.Write([]byte("\tX"))
-	if got := lines(tm); got[0] != "        X" {
-		t.Errorf("grown, a tab stops at %q", got[0])
+	for _, c := range []struct {
+		from, to      [2]int // columns and rows
+		before, after string
+		want          []string
+		x, y          int
+	}{
+		{[2]int{8, 3}, [2]int{8, 2}, "sh/o:23\r\nsh/o:24\r\nsh/o:25",
+			"", []string{"sh/o:24", "sh/o:25"}, 7, 1},
+		{[2]int{8, 1}, [2]int{20, 1}, "", "\t24",
+			[]string{"        24"}, 10, 0},
+	} {
+		tm := New(c.from[0], c.from[1], io.Discard)
+		tm.Write([]byte(c.before))
+		tm.Resize(c.to[0], c.to[1])
+		tm.Write([]byte(c.after))
+		got := lines(tm)
+		x, y := tm.Cursor()
+		if !slices.Equal(got, c.want) || x != c.x || y != c.y {
+			t.Errorf("%v to %v: %q at %d,%d, want %q at %d,%d",
+				c.from, c.to, got, x, y, c.want, c.x, c.y)
+		}
 	}
 }
 
-// TestReset: RIS resets the terminal's modes, insert's among them, and
-// keeps those st keeps in its window, the cursor keys' among them.
+// RIS resets the terminal's insert mode and keeps the window's cursor keys.
 func TestReset(t *testing.T) {
 	var in bytes.Buffer
-	tm := New(5, 1, &in)
-	tm.Write([]byte("\033[?1h\033[4hab\033c"))
-	tm.Key(Up, 0)
-	if in.String() != "\033OA" {
-		t.Errorf("after RIS up sends %q", in.String())
+	tm := New(8, 1, &in)
+	write := func(s string) func() {
+		return func() { tm.Write([]byte(s)) }
 	}
-	if got := lines(tm); got[0] != "" {
-		t.Errorf("and the screen holds %q", got[0])
-	}
-	tm.Write([]byte("ab\rc"))
-	if got := lines(tm); got[0] != "cb" {
-		t.Errorf("insert mode outlived RIS: %q", got[0])
+	for _, c := range []struct {
+		do         func()
+		sent, line string
+	}{
+		{write("\033[?1h\033[4hsh/o\033c"), "", ""},
+		{func() { tm.Key(Up, 0) }, "\033OA", ""},
+		{write("o:24\rsh/"), "", "sh/4"},
+	} {
+		in.Reset()
+		c.do()
+		if in.String() != c.sent || lines(tm)[0] != c.line {
+			t.Errorf("sent %q, the line %q; want %q, %q",
+				in.String(), lines(tm)[0], c.sent, c.line)
+		}
 	}
 }
 
-// TestSmall: a terminal is at least a cell, though asked for none.
+// A terminal is at least a cell, though asked for none.
 func TestSmall(t *testing.T) {
 	tm := New(0, 0, io.Discard)
-	tm.Write([]byte("ab"))
+	tm.Write([]byte("sh/o:24"))
 	if cols, rows := tm.Size(); cols != 1 || rows != 1 {
 		t.Errorf("asked for 0 by 0, it is %d by %d", cols, rows)
 	}

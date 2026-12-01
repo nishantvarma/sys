@@ -5,17 +5,14 @@ import (
 	"testing"
 )
 
-// sent is what a terminal sends the program as do runs: a Key, a Type,
-// a Paste, a press of the mouse.
+// sent is what the program is sent as do runs.
 func sent(in *bytes.Buffer, do func()) string {
 	in.Reset()
 	do()
 	return in.String()
 }
 
-// TestKeys: a key sends what st's table has it send, in the modes the
-// program set, a rune typed with ctrl its control code and with alt
-// ESC before it, and nothing while the keyboard is locked.
+// A key sends what st's table has it send, in the modes the program set.
 func TestKeys(t *testing.T) {
 	var in bytes.Buffer
 	tm := New(10, 2, &in)
@@ -46,10 +43,10 @@ func TestKeys(t *testing.T) {
 		{"", key(Enter, Alt), "\033\r"},
 		{"", key(Insert, 0), "\033[4h"},
 		{"", key(Delete, 0), "\033[P"},
-		{"", typed('a', 0), "a"},
-		{"", typed('a', Ctrl), "\x01"},
+		{"", typed('c', 0), "c"},
+		{"", typed('c', Ctrl), "\x03"},
 		{"", typed(' ', Ctrl), "\x00"},
-		{"", typed('x', Alt), "\033x"},
+		{"", typed('t', Alt), "\033t"},
 		{"", typed('é', Alt), "é"},
 		{"\033[?1h\033=", key(Up, 0), "\033OA"},
 		{"", key(Home, 0), "\033[1~"},
@@ -57,9 +54,9 @@ func TestKeys(t *testing.T) {
 		{"", key(Delete, 0), "\033[3~"},
 		{"", key(End, Ctrl), "\033[1;5F"},
 		{"\033[2h", key(Up, 0), ""},
-		{"", typed('a', 0), ""},
+		{"", typed('c', 0), ""},
 		{"\033[2l\033[20h", key(Enter, 0), "\r\n"},
-		{"\033[20l\033[?1034h", typed('x', Alt), "ø"},
+		{"\033[20l\033[?1034h", typed('t', Alt), "ô"},
 	} {
 		tm.Write([]byte(c.set))
 		if got := sent(&in, c.do); got != c.want {
@@ -69,41 +66,46 @@ func TestKeys(t *testing.T) {
 	}
 }
 
-// TestPaste: a paste goes as typed returns, fenced once the program
-// asks for a fenced paste.
+// A paste goes as typed, its newlines returns, fenced once asked.
 func TestPaste(t *testing.T) {
 	var in bytes.Buffer
 	tm := New(10, 2, &in)
-	paste := func() { tm.Paste("a\nb") }
-	if got := sent(&in, paste); got != "a\rb" {
-		t.Errorf("a paste sends %q", got)
-	}
-	tm.Write([]byte("\033[?2004h"))
-	if got := sent(&in, paste); got != "\033[200~a\rb\033[201~" {
-		t.Errorf("a fenced paste sends %q", got)
+	paste := func() { tm.Paste("git log -p sh/o\n") }
+	for _, c := range []struct{ set, want string }{
+		{"", "git log -p sh/o\r"},
+		{"\033[?2004h", "\033[200~git log -p sh/o\r\033[201~"},
+	} {
+		tm.Write([]byte(c.set))
+		if got := sent(&in, paste); got != c.want {
+			t.Errorf("after %q a paste sends %q, not %q", c.set,
+				got, c.want)
+		}
 	}
 }
 
-// TestFocus: the eye gained and lost goes to a program that asked.
+// The eye gained and lost goes to a program that asked for it.
 func TestFocus(t *testing.T) {
 	var in bytes.Buffer
 	tm := New(10, 2, &in)
-	if got := sent(&in, func() { tm.Focus(true) }); got != "" {
-		t.Errorf("unasked, the eye sends %q", got)
-	}
-	tm.Write([]byte("\033[?1004h"))
-	if got := sent(&in, func() { tm.Focus(true) }); got != "\033[I" {
-		t.Errorf("the eye gained sends %q", got)
-	}
-	if got := sent(&in, func() { tm.Focus(false) }); got != "\033[O" {
-		t.Errorf("the eye lost sends %q", got)
+	for _, c := range []struct {
+		set  string
+		in   bool
+		want string
+	}{
+		{"", true, ""},
+		{"\033[?1004h", true, "\033[I"},
+		{"", false, "\033[O"},
+	} {
+		tm.Write([]byte(c.set))
+		got := sent(&in, func() { tm.Focus(c.in) })
+		if got != c.want {
+			t.Errorf("after %q the eye in %v sends %q, not %q",
+				c.set, c.in, got, c.want)
+		}
 	}
 }
 
-// TestMouse: a press, a release and a move go to a program that took
-// the mouse, as its modes ask, in X10's bytes or SGR's numbers, at a
-// cell of the screen; the wheel pages with shift alone, as st's
-// shortcuts match.
+// The mouse goes to a program that took it, in the form its modes ask.
 func TestMouse(t *testing.T) {
 	var in bytes.Buffer
 	tm := New(300, 300, &in)

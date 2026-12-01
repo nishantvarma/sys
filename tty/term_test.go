@@ -6,38 +6,31 @@ import (
 	"testing"
 )
 
-// A frame writes the rows that differ from the last one, the cursor
-// hidden first and put back after; none when nothing changed; all of
-// them again once the screen is forgotten, as a prompt or help makes it.
+// A frame writes the rows that differ from the last, all once forgotten.
 func TestFrame(t *testing.T) {
 	var out strings.Builder
 	tm := &Term{out: bufio.NewWriter(&out)}
-	frame := func(rows ...string) string {
-		out.Reset()
-		tm.Frame(rows, "@")
-		return out.String()
-	}
-	row := func(n int, s string) string {
-		return Goto(n, 1) + ClrEol + s
-	}
+	row := func(n int, s string) string { return Goto(n, 1) + ClrEol + s }
+	m := []string{"> m", "  o", "  outline"}
+	o := []string{"  m", "> o", "  outline"}
 	for _, c := range []struct {
-		rows   []string
 		forget bool
+		rows   []string
 		want   string
 	}{
-		{[]string{"a", "b", "c"}, false, row(1, "a") + row(2, "b") +
-			row(3, "c")},
-		{[]string{"a", "b", "c"}, false, ""},
-		{[]string{"a", "x", "c"}, false, row(2, "x")},
-		{[]string{"a", "x", "c"}, true, row(1, "a") + row(2, "x") +
-			row(3, "c")},
+		{false, m, row(1, m[0]) + row(2, m[1]) + row(3, m[2])},
+		{false, m, ""},
+		{false, o, row(1, o[0]) + row(2, o[1])},
+		{true, o, row(1, o[0]) + row(2, o[1]) + row(3, o[2])},
 	} {
 		if c.forget {
 			tm.Forget()
 		}
-		if got := frame(c.rows...); got != Civis+c.want+"@" {
-			t.Errorf("%q: wrote %q, want %q", c.rows, got,
-				Civis+c.want+"@")
+		out.Reset()
+		tm.Frame(c.rows, Cnorm)
+		if got := out.String(); got != Civis+c.want+Cnorm {
+			t.Errorf("%q, forget %v: wrote %q, want %q", c.rows,
+				c.forget, got, Civis+c.want+Cnorm)
 		}
 	}
 }

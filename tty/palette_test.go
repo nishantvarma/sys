@@ -6,9 +6,7 @@ import (
 	"testing"
 )
 
-// The palette's page colours are the page's own tokens in their dark
-// form, as the skeleton writes them: a token changed there and not here
-// shows. The ground is the terminal's own, and no token.
+// The palette is the page's tokens in their dark form.
 func TestPalette(t *testing.T) {
 	b, err := os.ReadFile("../medium/page.html")
 	if err != nil {
@@ -20,29 +18,36 @@ func TestPalette(t *testing.T) {
 	for _, m := range tok.FindAllStringSubmatch(string(b), -1) {
 		dark[m[1]] = m[2]
 	}
-	for token, ours := range map[string]string{"panel": Panel,
-		"fg": Fore, "dim": Soft, "line": Rule, "accent": Accent,
-		"plus": Plus, "minus": Minus} {
-		if dark[token] != ours {
-			t.Errorf("--%s: the page's %q, ours %q", token,
-				dark[token], ours)
+	for _, c := range []struct{ token, ours string }{
+		{"panel", Panel},
+		{"fg", Fore},
+		{"dim", Soft},
+		{"line", Rule},
+		{"accent", Accent},
+		{"plus", Plus},
+		{"minus", Minus},
+	} {
+		if dark[c.token] != c.ours {
+			t.Errorf("--%s: the page's %q, ours %q", c.token,
+				dark[c.token], c.ours)
 		}
 	}
 }
 
-// Paint says its colours as 24-bit SGR, and ends them with the text.
+// A look is one SGR, in 24-bit colour, ended with the text: no column.
 func TestPaint(t *testing.T) {
-	got := Paint("x", Accent, Bar, true)
-	want := "\x1b[0;1;38;2;106;162;242;48;2;28;42;61mx\x1b[0m"
-	if got != want {
-		t.Errorf("Paint: %q, want %q", got, want)
-	}
-	if w := Width(got); w != 1 {
-		t.Errorf("Paint's escapes take %d columns, want none", w-1)
-	}
-	got = Underline("x", Accent, Bar, false)
-	want = "\x1b[0;4;38;2;106;162;242;48;2;28;42;61mx\x1b[0m"
-	if got != want {
-		t.Errorf("Underline: %q, want %q", got, want)
+	const hit = "sh/o:24"
+	colours := "38;2;106;162;242;48;2;28;42;61m" // the accent on the bar
+	for _, c := range []struct{ got, want string }{
+		{Paint(hit, Accent, Bar, true),
+			"\x1b[0;1;" + colours + hit + "\x1b[0m"},
+		{Underline(hit, Accent, Bar, false),
+			"\x1b[0;4;" + colours + hit + "\x1b[0m"},
+		{Paint(hit, "", Ground, false), "\x1b[0m" + hit + "\x1b[0m"},
+	} {
+		if c.got != c.want || Width(c.got) != len(hit) {
+			t.Errorf("%q, %d columns; want %q, %d", c.got,
+				Width(c.got), c.want, len(hit))
+		}
 	}
 }

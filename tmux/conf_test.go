@@ -12,10 +12,8 @@ import (
 	"time"
 )
 
-// server is a tmux server of the test's own, conf sourced, and a way to
-// run its commands: one answer, trimmed. Its programs find no sys on
-// their path, so a hook that warps the pointer warps nothing.
-func server(t *testing.T) func(args ...string) string {
+// A window is laid out again when its panes change in number, no other.
+func TestLayout(t *testing.T) {
 	bin, err := exec.LookPath("tmux")
 	if err != nil {
 		t.Skip("no tmux")
@@ -24,6 +22,7 @@ func server(t *testing.T) func(args ...string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// its programs find no sys on their path: a hook's warp warps nothing
 	sock := fmt.Sprintf("sys-test-%d", os.Getpid())
 	tm := func(args ...string) string {
 		t.Helper()
@@ -41,90 +40,83 @@ func server(t *testing.T) func(args ...string) string {
 	tm("new-session", "-d", "-x", "200", "-y", "50", "sleep 100")
 	t.Cleanup(func() { tm("kill-server") })
 	tm("source-file", conf)
-	return tm
-}
-
-// settle waits, up to a second, until ok holds.
-func settle(ok func() bool) bool {
-	for end := time.Now().Add(time.Second); time.Now().Before(end); {
-		if ok() {
-			return true
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	return ok()
-}
-
-// TestLayout: a window is laid out again, main-vertical, when its own
-// panes change in number, a pane ending or killed in it, and no other
-// window is: a frame laid out by hand, its hook emptied as studio empties
-// it, keeps its layout as panes end and windows close elsewhere, and so
-// does a window resized by hand.
-func TestLayout(t *testing.T) {
-	tm := server(t)
 	layout := func(w string) string {
 		return tm("display", "-p", "-t", w, "#{window_layout}")
-	}
-	main := func(w string) func() bool { // main-vertical: side by side
-		return func() bool { return strings.Contains(layout(w), "{") }
 	}
 	window := func(args ...string) string {
 		return tm(append([]string{"new-window", "-P", "-F",
 			"#{window_id}"}, args...)...)
 	}
+	// the frame, laid out by hand as studio lays it, its hook emptied
 	frame := window("sleep 100")
 	tm("set-hook", "-w", "-t", frame, "window-layout-changed", "")
-	tm("split-window", "-d", "-v", "-t", frame, "-l", "30%", "sleep 100")
-	tm("split-window", "-d", "-h", "-t", frame+".0", "-l", "60%",
+	tm("split-window", "-d", "-v", "-t", frame, "-l", "38%", "sleep 100")
+	tm("split-window", "-d", "-h", "-t", frame+".0", "-l", "62%",
 		"sleep 100")
-	framed := layout(frame)
-
-	// a window of three panes stacked, the last ending after a while
-	// unless it is killed first; d, a window not looked at
-	stacked := func(d bool) (string, string) {
-		o := window("sleep 100")
-		if d {
+	// stacked is a new window of three panes stacked, the last to end
+	// soon, and that pane; looked, the window looked at, else the frame
+	stacked := func(looked bool) (string, string) {
+		w := window("sleep 100")
+		if !looked {
 			tm("select-window", "-t", frame)
 		}
-		tm("split-window", "-d", "-t", o, "sleep 100")
+		tm("split-window", "-d", "-t", w, "sleep 100")
 		p := tm("split-window", "-d", "-P", "-F", "#{pane_id}", "-t",
-			o, "sleep 0.3")
-		tm("select-layout", "-t", o, "even-vertical")
-		return o, p
+			w, "sleep 0.3")
+		tm("select-layout", "-t", w, "even-vertical")
+		return w, p
 	}
-	o, _ := stacked(true)
-	if !settle(main(o)) {
-		t.Errorf("a pane ended in a window not looked at: %s, not"+
-			" main-vertical", layout(o))
-	}
-	o, p := stacked(true)
-	tm("kill-pane", "-t", p)
-	if !settle(main(o)) {
-		t.Errorf("a pane killed in a window not looked at: %s, not"+
-			" main-vertical", layout(o))
-	}
-	o, _ = stacked(false)
-	if !settle(main(o)) {
-		t.Errorf("a pane ended in the window looked at: %s, not"+
-			" main-vertical", layout(o))
-	}
-	tm("resize-pane", "-t", o+".1", "-L", "30")
-	resized := layout(o)
-	tm("select-window", "-t", frame)
-	// a window ends whole, then a pane ends in another: once that other
-	// is laid out again both hooks have run, and neither may have touched
-	// the frame or the window resized by hand
-	window("-d", "sleep 0.1")
-	last, _ := stacked(true)
-	if !settle(main(last)) {
-		t.Fatalf("a pane ended in a window not looked at: %s, not"+
-			" main-vertical", layout(last))
-	}
-	if got := layout(frame); got != framed {
-		t.Errorf("the frame went from %s to %s", framed, got)
-	}
-	if got := layout(o); got != resized {
-		t.Errorf("a window resized by hand went from %s to %s",
-			resized, got)
+	var o string
+	kept := map[string]string{frame: layout(frame)}
+	for _, c := range []struct {
+		step string
+		do   func() string // the window acted in
+		laid bool          // laid out again, or else kept from here
+	}{
+		{"a pane ends in a window not looked at", func() string {
+			o, _ = stacked(false)
+			return o
+		}, true},
+		{"a pane is killed in a window not looked at", func() string {
+			var p string
+			o, p = stacked(false)
+			tm("kill-pane", "-t", p)
+			return o
+		}, true},
+		{"a pane ends in the window looked at", func() string {
+			o, _ = stacked(true)
+			return o
+		}, true},
+		{"that window is resized by hand", func() string {
+			tm("resize-pane", "-t", o+".1", "-L", "30")
+			tm("select-window", "-t", frame)
+			return o
+		}, false},
+		{"a window ends whole, then a pane in another", func() string {
+			window("-d", "sleep 0.1")
+			w, _ := stacked(false)
+			return w
+		}, true},
+	} {
+		w := c.do()
+		if !c.laid {
+			kept[w] = layout(w)
+		}
+		// main-vertical is side by side, a {, whatever the sizes
+		for end := time.Now().Add(time.Second); c.laid &&
+			!strings.Contains(layout(w), "{"); {
+			if time.Now().After(end) {
+				t.Errorf("%s: %s, not main-vertical", c.step,
+					layout(w))
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		for k, was := range kept {
+			if now := layout(k); now != was {
+				t.Errorf("%s: %s went from %s to %s",
+					c.step, k, was, now)
+			}
+		}
 	}
 }
