@@ -325,47 +325,76 @@ func (v *Term) layout() string {
 	return layouts[v.lay]
 }
 
-// listed is the body as the folder's rows: as many as fit in room lines,
-// the cursor's kept in the middle when it can be, and a count of the rows
-// that did not fit; an outline's parts with a blank line between those
-// that stand apart (apart).
+// listed is the body as the folder's rows: as many lines of them as fit
+// in room, the cursor's row kept in the middle when it can be, and a
+// count of the rows that did not fit; an outline's parts with a blank
+// line between those that stand apart (apart), and a leaf of a part
+// shown whole on the lines it is set on (inWhole), the cursor's lit.
 func (v *Term) listed(w, room int) []line {
-	rows, c := v.rows(), 0
+	rows := v.rows()
 	cur, parts := v.curRow(rows), v.isOutline()
-	var items []int // a row's index, or -1 for a blank line between parts
+	type item struct{ row, h int } // a row and its lines; -1, a blank
+	var items []item
+	c, ch, total := 0, 1, 0 // the cursor's first line, its lines, all
 	last := map[*outline.Node]*outline.Node{}
 	for i, r := range rows {
-		if p := last[v.up[r]]; parts && p != nil && apart(p, r) {
-			items = append(items, -1)
+		if p := last[v.up[r]]; parts && p != nil && v.apart(p, r) {
+			items, total = append(items, item{-1, 1}), total+1
 		}
 		last[v.up[r]] = r
-		if i == cur {
-			c = len(items)
+		h := 1
+		if v.inWhole(r) {
+			h = len(v.leaf(r, w))
 		}
-		items = append(items, i)
+		if i == cur {
+			c, ch = total, h
+		}
+		items, total = append(items, item{i, h}), total+h
 	}
 	n := room
-	if len(items) > n {
+	if total > n {
 		n--
 	}
 	n = max(0, n)
-	off := max(0, min(c-n/2, len(items)-n))
+	off := max(0, min(c-max(0, n-ch+1)/2, total-n))
 	at := v.factsAt(rows, w)
 	var lines []line
-	shown := 0
-	for _, i := range items[off:min(off+n, len(items))] {
-		if i < 0 {
-			lines = append(lines, blank(w))
+	shown, y := 0, 0
+	for _, it := range items {
+		top := y
+		if y += it.h; y <= off || top >= off+n {
 			continue
 		}
-		lines = append(lines, line{v.paint(i, rows[i], w, at),
-			[]spot{{x: 0, id: rows[i].ID}}})
-		shown++
+		ls := []line{blank(w)}
+		if it.row >= 0 {
+			ls = v.lined(it.row, rows[it.row], w, at)
+			shown++
+		}
+		from, to := max(0, off-top), min(it.h, off+n-top)
+		lines = append(lines, ls[from:to]...)
 	}
-	if len(items) > n && room > 0 {
+	if total > n && room > 0 {
 		lines = append(lines, more(len(rows)-shown, w))
 	}
 	return lines
+}
+
+// lined is row n as its lines, i its index, w wide: a leaf of a part
+// shown whole as it is set (leaf), lit at the cursor as a doc's part is
+// (lit); any other row on one line (paint).
+func (v *Term) lined(i int, n *outline.Node, w, at int) []line {
+	if !v.inWhole(n) {
+		return []line{{v.paint(i, n, w, at), []spot{{x: 0, id: n.ID}}}}
+	}
+	ls := v.leaf(n, w)
+	if n != v.cursor() {
+		return ls
+	}
+	out := make([]line, len(ls))
+	for j, l := range ls {
+		out[j] = lit(l)
+	}
+	return out
 }
 
 // factsAt is the column the facts of a folder's things stand at, w wide:
@@ -436,10 +465,11 @@ func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
 
 // facts is what the view says of a row at its right, faint: what the
 // program says of it, its tags; or of an outline's part what it hides,
-// its tally: a folded part's, and a code's, its lines but the first.
+// its tally: a folded part's, and a code's, its lines but the first,
+// till it is set whole.
 func (v *Term) facts(n *outline.Node) string {
 	if v.isOutline() {
-		if v.folded[n.ID] || n.Kind == "code" {
+		if v.folded[n.ID] || n.Kind == "code" && !v.inWhole(n) {
 			return tally(n)
 		}
 		return ""

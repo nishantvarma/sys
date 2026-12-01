@@ -27,9 +27,11 @@ The reader, by kind
 	           each entry, its NN- off, a folder's entries under it and
 	           a file's parts by its kind, unless its reader is a
 	           program, to a megabyte in all (`studio/4-lens/34-listed`)
-  The outline draws the tree's parts as rows that fold, each unfolded
-  down to the leaves till h folds it, and the render sets all of it as
-  nroff sets a page.
+  The outline draws the tree's parts as rows that fold, as the page's
+  nodes do, each unfolded to its parts' names, down to the leaves: l
+  shows a part more, its text too, set as the render sets it, h less,
+  and e, c, o and z fold them all (`studio/cheatsheet:/a lens/`); and
+  the render sets all of it as nroff sets a page.
   The lens says what each part is, and how is the view's
   (`design/view:/Kinds, never looks/`). A reader joins as a line, and a
   way to see a thing joins the lenses as one
@@ -58,8 +60,8 @@ The case, carried through: design/arch at fm's cursor
 	Tab         in ed runs l, and the outline shows in the slot's place,
 	            from the text as ed holds it, unsaved lines too
 	j, enter    the next part, said to cur, so ed's cursor goes to its
-	            line; l unfolds a part, h folds it, and enter opens it,
-	            the source showing there
+	            line; l shows a part more, its text too, h less, and
+	            enter opens it, the source showing there
 	Tab Tab     the render, then the diff; Tab again, the source
 
 Layout: the golden spiral, over the panel

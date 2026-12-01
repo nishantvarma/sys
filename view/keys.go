@@ -40,12 +40,13 @@ func (v *Term) Key() (outline.Key, bool) {
 // its top and its bottom. Elsewhere, t turns to the other layout, the
 // folder's rows or thumbs; a move goes down, up, to the last row or a page
 // on, and as thumbs right and left too; an outline's rows fold, right and
-// left as the page has them (fold); and where rows have no left or right,
-// the program hears them. The program hears where the cursor landed, and every
-// other key, a digit too, for a row's number takes the keys after it, and
-// only Key reads keys; false when there is nothing for it to hear. A mouse
-// report is a click, as Key reads one (mouse), so a host that reads the
-// terminal itself, as ed does, hands the view its clicks too.
+// left, and e, c, o and z, as the page has them (fold); and where rows
+// have no left or right, the program hears them. The program hears where
+// the cursor landed, and every other key, a digit too, for a row's number
+// takes the keys after it, and only Key reads keys; false when there is
+// nothing for it to hear. A mouse report is a click, as Key reads one
+// (mouse), so a host that reads the terminal itself, as ed does, hands the
+// view its clicks too.
 func (v *Term) Handle(k tty.Key) (outline.Key, bool) {
 	if k.Name == tty.KMouse || k.Name == tty.KMouseUp {
 		return v.mouse(k)
@@ -66,8 +67,7 @@ func (v *Term) Handle(k tty.Key) (outline.Key, bool) {
 		v.show(v.status)
 		return outline.Key{}, false
 	}
-	if v.isOutline() && v.layout() == "rows" &&
-		(name == tty.KRight || name == tty.KLeft) {
+	if v.isOutline() && v.layout() == "rows" && folds[name] {
 		if to, moved := v.fold(name); moved {
 			v.moveTo(to)
 			return outline.Key{Node: to}, true
@@ -122,6 +122,11 @@ func (v *Term) scroll(name string) bool {
 	v.show(v.status)
 	return true
 }
+
+// folds are the keys that fold an outline's rows, the page's: right and
+// left, e, c, o and z (fold).
+var folds = map[string]bool{tty.KRight: true, tty.KLeft: true, "e": true,
+	"c": true, "o": true, "z": true}
 
 // vi is vi's letters for the arrows, which the view reads as the arrows.
 var vi = map[string]string{"h": tty.KLeft, "j": tty.KDown, "k": tty.KUp,

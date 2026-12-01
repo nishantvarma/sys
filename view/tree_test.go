@@ -23,7 +23,15 @@ func spoken(t *testing.T, kind string, at int) *outline.Node {
 		"  to the view  draw, ask\n" +
 		"Who holds what\n" +
 		"  program  the data and the cursor\n" +
-		"  between  ideas, by name\n"
+		"  between  ideas, by name\n" +
+		"Kinds, never looks\n" +
+		"  a node says what it is, and never how it looks\n" +
+		"\n" +
+		"```\n" +
+		"type View interface {\n" +
+		"    Key() (Key, bool)\n" +
+		"}\n" +
+		"```\n"
 	parts, err := outline.Parts(strings.NewReader(src), "/n")
 	if err != nil {
 		t.Fatal(err)
@@ -64,14 +72,16 @@ func shown(v *Term) []string {
 // stands in a column with its fellows'; a blank line stands between
 // parts of two kinds, and around a part that holds rows; no row is
 // numbered; and a paragraph is no row, for it is said of a part, a cursor
-// in one at the top on the row before it.
+// in one at the top on the row before it, while the part is not whole.
 // ← folds an unfolded part and → unfolds it again, both the view's; →
-// on an unfolded one steps in, which the program hears; ← on a part
-// holding none goes to the part it is under and folds it; and as thumbs
-// → goes a card on, as it does in a folder.
+// again shows it whole, its first paragraph a row under it, said beside
+// it no more; → on a part shown whole steps in, which the program hears;
+// ← on a row goes to the part it is under and shows it less, its
+// paragraph said beside it again; and as thumbs → goes a card on, as it
+// does in a folder.
 func TestOutline(t *testing.T) {
 	v := New(nil, "")
-	v.In(0, 0, 60, 18)
+	v.In(0, 0, 60, 20)
 	v.Draw(spoken(t, "outline", 10), "hi", nil)
 	got := strings.Join(shown(v)[5:13], "\n")
 	want := strings.Join([]string{
@@ -88,7 +98,7 @@ func TestOutline(t *testing.T) {
 		t.Errorf("the outline:\n%s\nwant:\n%s", got, want)
 	}
 	p := New(nil, "")
-	p.In(0, 0, 60, 18)
+	p.In(0, 0, 60, 20)
 	p.Draw(spoken(t, "outline", 3), "hi", nil)
 	if l := shown(p)[5]; l != "▌   view: a program and its view" {
 		t.Errorf("a cursor in the paragraph is on %q", l)
@@ -123,22 +133,106 @@ func TestOutline(t *testing.T) {
 	}
 	if !strings.Contains(row("Messages"), "▾") ||
 		row("to the view  draw, ask") == "" {
-		t.Errorf("→ opened nothing:\n%s", strings.Join(shown(v), "\n"))
+		t.Errorf("→ unfolded nothing:\n%s",
+			strings.Join(shown(v), "\n"))
+	}
+	if ev, theirs := v.Handle(tty.Key{Name: tty.KRight}); theirs {
+		t.Errorf("→ on an unfolded part is the view's, not %v", ev)
+	}
+	said := "      plain data, a line each"
+	if strings.Contains(row("Messages"), "plain data") ||
+		row("plain data") != said {
+		t.Errorf("→ showed no part whole:\n%s",
+			strings.Join(shown(v), "\n"))
 	}
 	ev, _ := v.Handle(tty.Key{Name: tty.KRight})
-	if ev.Node != outline.At("/n", 7) {
-		t.Errorf("→ on an open part went to %q, not its first row",
+	if ev.Node != outline.At("/n", 6) {
+		t.Errorf("→ on a whole part went to %q, not its first row",
 			ev.Node)
 	}
 	ev, _ = v.Handle(tty.Key{Name: tty.KLeft})
-	if ev.Node != outline.At("/n", 5) || strings.Contains(
-		strings.Join(shown(v), "\n"), "to the view") {
-		t.Errorf("← on a row went to %q, and its part stays open",
-			ev.Node)
+	if ev.Node != outline.At("/n", 5) ||
+		!strings.Contains(row("Messages"), "plain data") ||
+		row("to the view") == "" {
+		t.Errorf("← on a row went to %q, its part still whole:\n%s",
+			ev.Node, strings.Join(shown(v), "\n"))
 	}
 	v.Handle(tty.Key{Rune: 't'})
 	if ev, _ := v.Handle(tty.Key{Name: tty.KRight}); ev.Node == "" {
 		t.Error("→ as thumbs folded, and went no card on")
+	}
+}
+
+// TestWhole: a part shown whole sets what it holds as the render sets
+// it. A part holding text alone shows ▸, its text folded, and → sets the
+// text under it, filled, soft, from its column, every line lit when the
+// cursor steps in. The page's keys fold every part, the program hearing
+// none: e shows every part whole, the note's own text and every line of
+// a code too; c folds every part, the cursor going to the part it was in,
+// which the program hears; o folds to the outline, every part's name, as
+// it starts; and z folds every part but the cursor's way and its own.
+func TestWhole(t *testing.T) {
+	v := New(nil, "")
+	v.In(0, 0, 36, 30)
+	v.Draw(spoken(t, "outline", 11), "hi", nil) // on Kinds, never looks
+	body := func() string { return strings.Join(shown(v)[5:], "\n") }
+	key := func(k tty.Key) outline.Key {
+		ev, _ := v.Handle(k)
+		return ev
+	}
+	if !strings.Contains(body(), "▌ ▸ Kinds, never looks\n") ||
+		strings.Contains(body(), "how it looks") {
+		t.Errorf("a part holding text shows it, or no ▸:\n%s", body())
+	}
+	if ev := key(tty.Key{Name: tty.KRight}); ev.Node != "" {
+		t.Errorf("→ that shows a part whole moved to %q", ev.Node)
+	}
+	want := "▌ ▾ Kinds, never looks\n" +
+		"      a node says what it is, and\n" +
+		"      never how it looks"
+	if !strings.Contains(body(), want) {
+		t.Errorf("→ set no text whole:\n%s\nwant:\n%s", body(), want)
+	}
+	ev := key(tty.Key{Name: tty.KRight})
+	if ev.Node != outline.At("/n", 12) {
+		t.Errorf("→ on a whole part went to %q, not its text", ev.Node)
+	}
+	want = "▌     a node says what it is, and\n▌     never how it looks"
+	soft := false
+	for _, l := range v.Lines() {
+		for _, r := range l {
+			soft = soft || r.Text == "node" &&
+				r.Color == tty.Soft && r.Ground == tty.Bar
+		}
+	}
+	if !strings.Contains(body(), want) || !soft {
+		t.Errorf("the text at the cursor not lit, soft:\n%s", body())
+	}
+	if ev := key(tty.Key{Rune: 'e'}); ev.Node != "" {
+		t.Errorf("e moved to %q", ev.Node)
+	}
+	for _, said := range []string{"    A program says what to show,",
+		"      plain data, a line each", "        Key() (Key, bool)"} {
+		if !strings.Contains(body(), said+"\n") {
+			t.Errorf("e showed no %q whole:\n%s", said, body())
+		}
+	}
+	if ev := key(tty.Key{Rune: 'c'}); ev.Node != outline.At("/n", 11) ||
+		!strings.Contains(body(), "▸ Messages") ||
+		!strings.Contains(body(), "▸ Who holds what") ||
+		strings.Contains(body(), "the data and the cursor") {
+		t.Errorf("c went to %q, folding not every part:\n%s", ev.Node,
+			body())
+	}
+	if key(tty.Key{Rune: 'o'}); !strings.Contains(body(), "to the view") ||
+		!strings.Contains(body(), "▸ Kinds") ||
+		strings.Contains(body(), "A program says") {
+		t.Errorf("o folded not to the outline:\n%s", body())
+	}
+	v.Draw(spoken(t, "outline", 10), "hi", nil) // on between
+	if key(tty.Key{Rune: 'z'}); !strings.Contains(body(), "▸ Messages") ||
+		!strings.Contains(body(), "▌     between") {
+		t.Errorf("z folded not the rest:\n%s", body())
 	}
 }
 
@@ -150,7 +244,7 @@ func TestOutline(t *testing.T) {
 // scroll leaves the doc's lines as they were, one count of those below.
 func TestDoc(t *testing.T) {
 	v := New(nil, "")
-	v.In(0, 0, 36, 24)
+	v.In(0, 0, 36, 36)
 	v.Draw(spoken(t, "doc", 10), "hi", nil)
 	lines := shown(v)
 	body := strings.Join(lines[5:22], "\n")
@@ -213,7 +307,7 @@ func TestDoc(t *testing.T) {
 	v.Handle(tty.Key{Rune: 'G'})
 	end := strings.Join(shown(v), "\n")
 	if strings.Contains(end, "view: a program") ||
-		!strings.Contains(end, "ideas, by name") {
+		!strings.Contains(end, "Key() (Key, bool)") {
 		t.Errorf("G scrolled not to the end:\n%s", end)
 	}
 }
@@ -311,7 +405,7 @@ func TestFoldBehind(t *testing.T) {
 // is of its kind.
 func TestDocHead(t *testing.T) {
 	v := New(nil, "")
-	v.In(0, 0, 36, 24)
+	v.In(0, 0, 36, 36)
 	v.Draw(spoken(t, "doc", 10), "hi", nil) // on between
 	if h := shown(v)[0]; !strings.Contains(h, ": between") {
 		t.Errorf("the head names no part: %q", h)

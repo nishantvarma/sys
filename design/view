@@ -35,10 +35,11 @@ Who holds what
            fm sends the folder it stands in, ed every line, its cursor
            and its selection as runs.
   view     how it shows: a folder as rows or as thumbs, t turning between
-           them, and an outline's parts folded or not. It moves the cursor
-           among what it shows, and tells the program where it landed;
-           going in and out of a folder is the program's, for it changes
-           what is shown.
+           them, and an outline's parts folded, unfolded or whole, by the
+           page's keys (`view/tree.go:/A part shows three ways/`). It moves
+           the cursor among what it shows, and tells the program where it
+           landed; going in and out of a folder is the program's, for it
+           changes what is shown.
   between  ideas, by name: down, in, rename. A key is one way to say one
            and a click another; ed passes its keys through, for an
            editor's keys are its language.
@@ -97,7 +98,8 @@ Kinds, never looks
   address underlined, a top head ruled off, and a declaration, which is
   code, on the panel's ground (tty.Panel), its doc, which is prose, hung
   under it; and an outline's rows its parts' names, each two columns in,
-  what is said of a part on the cursor's row alone, and what a folded
+  what is said of a part on the cursor's row alone till the part shows
+  whole, its text then set under it as the doc sets it, and what a folded
   part holds at its right. Both set parts apart as one rule says: a
   blank line between parts of two kinds and around a part that holds
   parts, while leaves of a kind stand together, as a table does.

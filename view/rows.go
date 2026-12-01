@@ -3,8 +3,8 @@ package view
 import "sys/outline"
 
 // rows are what the view lays out: the kids of the tree drawn last, a row
-// or a card each, and of an outline the rows each part holds, under it,
-// in turn, but a folded part's (branches); none before the first draw.
+// or a card each, and of an outline the rows each part shows under it, in
+// turn (under); none before the first draw.
 func (v *Term) rows() []*outline.Node {
 	if v.last == nil {
 		return nil
@@ -17,12 +17,10 @@ func (v *Term) rows() []*outline.Node {
 	walk = func(ns []*outline.Node) {
 		for _, n := range ns {
 			out = append(out, n)
-			if !v.folded[n.ID] {
-				walk(branches(n))
-			}
+			walk(v.under(n))
 		}
 	}
-	walk(branches(v.last))
+	walk(v.under(v.last))
 	return out
 }
 

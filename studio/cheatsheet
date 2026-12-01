@@ -33,9 +33,14 @@ l — the frame's verb, as vi's l steps right: the next tab (`sh/l`)
 a lens — the outline, the render, the diff (studio show)
   j k          move, arrows too; the row moved to is said to cur, and
                ed's cursor goes to its line
-  l h          the outline's part unfolded, and folded, as on the page:
-               l on one unfolded goes in, h on one folded goes up and
-               folds it
+  l h          the outline's part shown more, and less, as on the page:
+               l unfolds it, to its parts' names, then shows it whole,
+               its text too, then goes in; h shows it less, then goes
+               up and shows that less
+  e c          every part whole, the note's own text too; every part
+               folded
+  o z          fold to the outline, every part's name, as it starts;
+               fold the rest, all but where the cursor is
   enter        open what the row names; a right click does the same,
                and in the render opens the word it falls on
   t            the outline's rows, or its thumbs
