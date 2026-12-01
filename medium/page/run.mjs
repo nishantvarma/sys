@@ -1,7 +1,8 @@
-// checks pages built on page.html in headless chrome: folds, the bar, the
-// box, keys, hash reveal, print, narrow, dark. the oracle is each page's own
-// nodes, its <details id>, so any page can be checked, not only the skeleton.
-// usage: node run.mjs [page]... the page defaults to the page.html beside
+// checks a page built on page.html in headless chrome: its nodes, bar,
+// folds, keys, box, find, hash, scroll, print, dark and narrow. the oracle
+// is the page's own nodes, its <details id>, so any page is checked, not
+// only the skeleton: each want is made from them.
+// usage: node run.mjs [page]...; the page defaults to the page.html beside
 // this folder. screenshots land in $TMPDIR/page, named folder-page-what.
 import { launch } from '../shelf/cdp.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -14,13 +15,16 @@ if (!pages.length)
   pages.push(new URL('../page.html', import.meta.url).pathname);
 const shots = `${tmpdir()}/page`;
 const c = await launch(`${tmpdir()}/pageprofile`);
-const problems = [];
+const json = JSON.stringify;
 let failed = 0;
-const check = (ok, what, detail = '') => {
+// a rule holds when the page gives its want, whole; a failure says both
+const check = (what, got, want = true) => {
+  const ok = json(got) === json(want);
   if (!ok) failed++;
-  const why = ok || !detail ? '' : ` — ${detail}`;
+  const why = ok ? '' : ` — got ${json(got)}, want ${json(want)}`;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${why}`);
 };
+const problems = [];
 c.on(({ method, params }) => {
   const e = params.exceptionDetails;
   if (method === 'Runtime.exceptionThrown')
@@ -47,12 +51,17 @@ const media = (media, value = 'light') =>
     media,
     features: [{ name: 'prefers-color-scheme', value }],
   });
-const json = JSON.stringify;
-const until = async (expression, ms = 3000) => {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(30))
-    if (await c.evaluate(expression).catch(() => false)) return true;
-  return false;
+// what an expression gives once it gives want, or when the time is up
+const settle = async (expression, want, ms = 3000) => {
+  for (const end = Date.now() + ms; ; await sleep(30)) {
+    const got = await c.evaluate(expression).catch(e => e.message);
+    if (json(got) === json(want) || Date.now() > end) return got;
+  }
 };
+// a rule as the page has it once it settles: a key, a click or a hash is
+// answered a moment later
+const expect = async (what, expression, want) =>
+  check(what, await settle(expression, want), want);
 // a dialog closes on escape only when it comes with its key code
 const press = key =>
   c.send('Input.dispatchKeyEvent', {
@@ -60,71 +69,123 @@ const press = key =>
     key,
     windowsVirtualKeyCode: key === 'Escape' ? 27 : 0,
   });
-const focused = `document.querySelector('details.focus')`;
-const node = id => `document.getElementById(${json(id)})`;
 const nodes = `[...document.querySelectorAll('main details[id]')]`;
 const heading = d => `${d}.querySelector(':scope > summary > :first-child')`;
-const opened = `${nodes}.map(d => d.open)`;
+const focused = `document.querySelector('details.focus')`;
+const node = id => `document.getElementById(${json(id)})`;
+// a step: a key, or what a page is made to do, or a run of them
+const act = async step => {
+  for (const a of [step].flat())
+    await (typeof a === 'string' ? press(a) : a());
+};
+const run = expression => () => c.evaluate(`${expression}; 1`);
+const click = id => run(`${node(id)}.querySelector('summary').click()`);
+const scroll = y => run(`scrollTo(0, ${y})`);
+const hash = h => run(`location.hash = ${json(h)}`);
+// a hash, then the keys on the node it names
+const go = id => async () => {
+  await hash(id)();
+  await settle(`${focused}?.id`, id);
+};
+// the bar's buttons are the keys e and c, by their names
+const button = label =>
+  run(`[...document.querySelectorAll('.bar button')]
+    .find(b => b.ariaLabel === ${json(label)}).click()`);
 // the box is the dialog with an input; the keys, the one with a list of them
 const box = `document.querySelector('dialog:has(input)')`;
 const help = `document.querySelector('dialog:has(dl)')`;
 const rows = `[...${box}.querySelectorAll('li')]`;
-const selected = `${box}.querySelector('[aria-selected=true]')`;
+// what a step leaves: the hash, the node the keys are on, and each node
+// open or not
+const state = `({ hash: location.hash, at: ${focused}?.id,
+  open: ${nodes}.map(d => d.open) })`;
+// the keys page.html's engine binds, in its one table
+const keys = [
+  ...['j', 'k', '↓', '↑', '→', '←', 'l', 'h', 'enter', '/ t'],
+  ...['o', 'z', 'e', 'c', '?', 'esc'],
+];
 
-for (const page of pages) {
-  const name = `${basename(dirname(page))}-${basename(page, '.html')}`;
+for (const file of pages) {
+  const name = `${basename(dirname(file))}-${basename(file, '.html')}`;
   const shot = async what =>
     writeFile(
       `${shots}/${name}-${what}.png`,
       Buffer.from((await c.send('Page.captureScreenshot')).data, 'base64'),
     );
-  console.log(`-- ${page}`);
+  console.log(`-- ${file}`);
   await size(1440, 900);
   await media('');
   const before = problems.length;
-  await c.send('Page.navigate', { url: `file://${page}` });
-  check(
-    await until(`document.querySelector('.bar')
-    && document.readyState === 'complete'`),
+  await c.send('Page.navigate', { url: `file://${file}` });
+  await expect(
     'renders',
+    `!!document.querySelector('.bar') && document.readyState === 'complete'`,
+    true,
   );
   await shot('wide');
 
-  // what the author wrote, read from the file: the open attributes
+  // what the author wrote, read from the file: the ids and open attributes
   const tags = [
-    ...(await readFile(page, 'utf8')).matchAll(/<details\b([^>]*)>/g),
+    ...(await readFile(file, 'utf8')).matchAll(/<details\b([^>]*)>/g),
   ]
     .map(m => m[1])
     .filter(a => / id="/.test(a));
   const ids = tags.map(a => a.match(/ id="([^"]*)"/)[1]);
   const authored = tags.map(a => /(^|\s)open(\s|$)/.test(a));
   check(
-    json(await c.evaluate(`${nodes}.map(d => d.id)`)) === json(ids),
     'the page holds the nodes the file does, in order',
+    await c.evaluate(`${nodes}.map(d => d.id)`),
+    ids,
   );
   check(
-    json(await c.evaluate(opened)) === json(authored),
     'the page opens folded as the open attributes say',
+    await c.evaluate(`${nodes}.map(d => d.open)`),
+    authored,
   );
-  // the bar, step 17: a ghost icon for each key it holds, its name and key
-  // its title and what a screen reader hears. step 18: at the very top,
-  // before the title
-  const tools = await c.evaluate(`[...document.querySelectorAll('.bar button')]
-    .map(b => !!b.querySelector('svg') && b.title === b.ariaLabel
-      && b.ariaLabel)`);
+
+  // the model the wants are made from: the title, and each node's parent
+  // and heading
+  const [title, model] = await c.evaluate(`[
+    document.querySelector('h1').textContent,
+    ${nodes}.map(d => [d.id, d.parentElement.closest('details[id]')?.id,
+      ${heading('d')}.textContent])]`);
+  const up = Object.fromEntries(model.map(([id, parent]) => [id, parent]));
+  const said = Object.fromEntries(model.map(([id, , h]) => [id, h]));
+  // a node and each one above it, from the top down
+  const way = id => (id ? [...way(up[id]), id] : []);
+  const holds = id => ids.some(k => up[k] === id);
+  const opened = (...open) => ids.map(id => open.includes(id));
+  const none = opened(),
+    all = ids.map(() => true),
+    outline = ids.map(holds);
+  // the nodes the steps go to: the first, the tops, the first top holding
+  // a node and its first, and the deepest, under the most folds, its top
+  const [first] = ids,
+    tops = ids.filter(id => !up[id]),
+    parent = tops.find(holds),
+    kid = ids.find(id => parent && up[id] === parent),
+    deep = ids.reduce((a, d) => (way(d).length >= way(a).length ? d : a)),
+    [top] = way(deep);
+  const shown = (at, open, h = '') => ({ hash: h, at, open });
+
+  // the bar: at the very top, before the title, a ghost icon for each key
+  // it holds, its name and key its title and what a screen reader hears
   check(
-    json(tools) ===
-      json(['Expand all (e)', 'Collapse all (c)', 'These keys (?)']) &&
-      (await c.evaluate(`(b => b === document.body.firstElementChild
-        && b.getBoundingClientRect().top === 0)(
-        document.querySelector('.bar'))`)),
     'the bar sits at the very top, before the title: an icon each for e, ' +
       'c and ?, named',
-    json(tools),
+    await c.evaluate(`(b => ({ first: b === document.body.firstElementChild,
+      top: b.getBoundingClientRect().top,
+      tools: [...b.querySelectorAll('button')].map(t =>
+        !!t.querySelector('svg') && t.title === t.ariaLabel && t.ariaLabel)
+      }))(document.querySelector('.bar'))`),
+    {
+      first: true,
+      top: 0,
+      tools: ['Expand all (e)', 'Collapse all (c)', 'These keys (?)'],
+    },
   );
-  // a view starts at the top: grown, the page keeps its first node where
-  // it was
   check(
+    'a view starts at the top: grown, the page keeps its first node put',
     await c.evaluate(`(() => {
       const first = () => ${nodes}[0].getBoundingClientRect().top;
       const was = first();
@@ -132,363 +193,333 @@ for (const page of pages) {
       grown.style.blockSize = '3000px';
       const now = first();
       grown.remove();
-      return Math.abs(now - was) < 1; })()`),
-    'a view starts at the top: grown, the page keeps its first node put',
+      return now - was; })()`),
+    0,
   );
 
-  const first = ids[0];
-  const was = await c.evaluate(`${node(first)}.open`);
-  await c.evaluate(`${node(first)}.querySelector('summary').click(); 1`);
-  check(
-    await until(`${node(first)}.open === ${!was}`),
-    'a heading clicked folds',
-  );
-  await c.evaluate(`${node(first)}.querySelector('summary').click(); 1`);
-  check(
-    await until(`${node(first)}.open === ${was} && location.hash === ''`),
-    'and clicked again unfolds, and goes nowhere',
-  );
+  // the keys and clicks, a step a row: what is done, the rule it shows,
+  // then the node the keys are on and the nodes open after it
+  const flip = (open, id) => open.map((o, i) => (ids[i] === id ? !o : o));
+  const steps = [
+    [click(first), 'a heading clicked folds', first, flip(authored, first)],
+    [
+      click(first),
+      'and clicked again unfolds, and goes nowhere',
+      first,
+      authored,
+    ],
+    [[scroll(0), 'c'], 'c folds every node', first, none],
+    ['k', 'the keys start on the first node', first, none],
+    ['j', 'j moves to the next heading shown', tops[1] ?? first, none],
+    ['k', 'k moves back', first, none],
+  ];
+  for (const [step, what, at, open] of steps) {
+    await act(step);
+    await expect(what, state, shown(at, open));
+  }
 
-  // keys. parent is the first top node with a node in it, deep the
-  // deepest node, where the folds above it are the most
-  const tops = await c.evaluate(`${nodes}
-    .filter(d => !d.parentElement.closest('details[id]')).map(d => d.id)`);
-  const [parent, kid] = await c.evaluate(`(p => [p?.id,
-    p?.querySelector('details[id]').id])(${json(tops)}.map(id =>
-      document.getElementById(id))
-    .find(d => d.querySelector('details[id]')))`);
-  const deep = await c.evaluate(`(all => {
-    const depth = d => all.filter(a => a !== d && a.contains(d)).length;
-    return all.reduce((a, d) => depth(d) >= depth(a) ? d : a).id;
-  })(${nodes})`);
-  await c.evaluate(`scrollTo(0, 0); 1`);
-  await press('c');
-  check(await until(`${opened}.every(o => !o)`), 'c folds every node');
-  await press('k');
-  check(
-    await until(`${focused}?.id === ${json(first)}`),
-    'the keys start on the first node',
-  );
-  await press('j');
-  check(
-    await until(`${focused}.id === ${json(tops[1] ?? tops[0])}`),
-    'j moves to the next heading shown',
-    await c.evaluate(`${focused}.id`),
-  );
-  await press('k');
-  check(await until(`${focused}.id === ${json(first)}`), 'k moves back');
-  // the trail: the title, then each node down to the one being read
-  check(
-    await until(`(t => t.startsWith(document.querySelector('h1').textContent)
-      && t.endsWith(${focused}.firstElementChild.firstElementChild
-        .textContent))(document.querySelector('.crumb').textContent)`),
-    'the bar holds the trail to the node being read',
-    await c.evaluate(`document.querySelector('.crumb').textContent`),
-  );
-  // tiles: one open is the page, the grid out of sight; esc comes back
+  // tiles: one open is the page, the grid out of sight; esc comes back. a
+  // step a row, as above, and how many tiles are in sight after it
   if (await c.evaluate(`!!document.querySelector('main.tiles')`)) {
-    const seen = `[...document.querySelectorAll('main > .tile')]
-      .filter(t => t.getClientRects().length).length`;
-    await press('l');
-    check(await until(`${seen} === 1`), 'tiles: l goes in, the grid is out');
-    // j walks the page: into the node's nodes where it has them
-    if (await c.evaluate(`!!${focused}.querySelector('details[id]')`)) {
-      const firstKid = await c.evaluate(
-        `${focused}.querySelector('details[id]').id`,
-      );
-      await press('j');
-      check(
-        await until(`${focused}.id === ${json(firstKid)} && ${seen} === 1`),
-        "tiles: j steps into the node's nodes",
-      );
-      await press('h');
+    const inner = ids.find(id => up[id] === first),
+      leaf = tops.find(id => !holds(id)),
+      next = tops[tops.indexOf(leaf) + 1] ?? leaf;
+    const tiled = [
+      ['l', 'tiles: l goes in, the grid is out', first, opened(first), 1],
+      ...(inner
+        ? [
+            [
+              'j',
+              "tiles: j steps into the node's nodes",
+              inner,
+              opened(first),
+              1,
+            ],
+          ]
+        : []),
+      [
+        'Escape',
+        'tiles: esc comes back to the grid',
+        first,
+        none,
+        tops.length,
+      ],
+      // from a leaf page, j comes out and moves on
+      ...(leaf
+        ? [
+            [
+              [go(leaf), 'l', 'j'],
+              'tiles: j on a leaf page comes out and moves on',
+              next,
+              none,
+              tops.length,
+              `#${leaf}`,
+            ],
+          ]
+        : []),
+    ];
+    const seen = `({ ...${state}, tiles: [...document.querySelectorAll(
+      'main > .tile')].filter(t => t.getClientRects().length).length })`;
+    for (const [step, what, at, open, tiles, h] of tiled) {
+      await act(step);
+      const want = { ...shown(at, open, h), tiles };
+      await expect(what, seen, want);
     }
-    await press('Escape');
-    check(
-      await until(`${seen} === ${tops.length}`),
-      'tiles: esc comes back to the grid',
-    );
-    // from a leaf page, j comes out and moves on
-    const leaf = await c.evaluate(`(${json(tops)}
-      .map(id => document.getElementById(id))
-      .find(d => !d.querySelector('details[id]')))?.id`);
-    if (leaf) {
-      await c.evaluate(`location.hash = ${json(leaf)}; 1`);
-      await until(`${focused}.id === ${json(leaf)}`);
-      await press('l');
-      await press('j');
-      check(
-        await until(`${seen} === ${tops.length} && !${focused}.open`),
-        'tiles: j on a leaf page comes out and moves on',
-      );
-      // back to the first node: the checks below count on it. the hash may
-      // already name it, so fire the event by hand too
-      await c.evaluate(`location.hash = ${json('#' + first)};
-        dispatchEvent(new HashChangeEvent('hashchange')); 1`);
-      await until(`${focused}.id === ${json(first)}`);
-    }
+    // back to the first node, the hash cleared: the steps below start
+    // there. the hash may already name it, so the event is fired by hand
+    await c.evaluate(`location.hash = ${json(first)};
+      dispatchEvent(new HashChangeEvent('hashchange')); 1`);
+    await settle(`${focused}?.id`, first);
+    await c.evaluate(`history.replaceState(null, '', location.pathname); 1`);
   }
-  if (tops[1]) {
-    await press('j');
-    await press('h');
-    check(
-      await until(`${focused}.id === ${json(first)}`),
-      'h on a folded top node goes to the row before',
-    );
-  }
-  if (parent) {
-    await c.evaluate(`${node(parent)}.querySelector('summary').click(); 1`);
-    await press('h');
-    check(
-      await until(`${focused}.id === ${json(parent)}
-      && !${node(parent)}.open`),
-      'h folds the node',
-    );
-    await press('l');
-    check(await until(`${node(parent)}.open`), 'l unfolds a folded node');
-    await press('l');
-    check(
-      await until(`${focused}.id === ${json(kid)}`),
-      'l on an unfolded node steps into it',
-    );
-    await press('h');
-    check(
-      await until(`${focused}.id === ${json(parent)}
-      && !${node(parent)}.open`),
-      'h on a folded node goes to its parent and folds it',
-    );
-  }
-  await press('o');
-  check(
-    await until(`${nodes}.every(d =>
-      d.open === !!d.querySelector('details[id]'))`),
-    'o folds to the outline: a node is open where it holds nodes',
-  );
-  await press('e');
-  check(await until(`${opened}.every(o => o)`), 'e unfolds every node');
-  await c.evaluate(`${node(deep)}.querySelector('summary').click();
-    ${node(deep)}.querySelector('summary').click(); 1`);
-  await press('z');
-  check(
-    await until(`[...document.querySelectorAll('main details[open]')]
-    .every(d => d.contains(${focused}) || ${focused}.contains(d))
-    && ${focused}.id === ${json(deep)}`),
-    'z folds every node but the current, its parents and its own',
-  );
-  await press('c');
-  check(
-    await until(`${opened}.every(o => !o)
-    && !${focused}.parentElement.closest('details[id]')`),
-    'a fold that hides the keys takes them',
-  );
-  // the bar's buttons are the keys e and c; o is a key alone. a button
-  // missing clicks nothing: the check after it then fails, as it should
-  const button = label => `[...document.querySelectorAll('.bar button')]
-    .find(b => b.ariaLabel === ${json(label)})?.click(); 1`;
-  await c.evaluate(button('Expand all (e)'));
-  check(await until(`${opened}.every(o => o)`), 'expand all unfolds all');
-  await press('o');
-  check(
-    await until(`${nodes}.every(d =>
-      d.open === !!d.querySelector('details[id]'))`),
-    'o folds to the outline',
-  );
-  await c.evaluate(button('Collapse all (c)'));
-  check(await until(`${opened}.every(o => !o)`), 'collapse all folds all');
 
+  const folds = [
+    ...(tops[1]
+      ? [
+          [
+            ['j', 'h'],
+            'h on a folded top node goes to the row before',
+            first,
+            none,
+          ],
+        ]
+      : []),
+    ...(parent
+      ? [
+          [[click(parent), 'h'], 'h folds the node', parent, none],
+          ['l', 'l unfolds a folded node', parent, opened(parent)],
+          ['l', 'l on an unfolded node steps into it', kid, opened(parent)],
+          [
+            'h',
+            'h on a folded node goes to its parent and folds it',
+            parent,
+            none,
+          ],
+        ]
+      : []),
+    [
+      'o',
+      'o folds to the outline: a node is open where it holds nodes',
+      parent ?? first,
+      outline,
+    ],
+    ['e', 'e unfolds every node', parent ?? first, all],
+    [
+      [click(deep), click(deep), 'z'],
+      'z folds every node but the current, its parents and its own',
+      deep,
+      opened(...way(deep)),
+    ],
+    ['c', 'a fold that hides the keys takes them', top, none],
+    [button('Expand all (e)'), 'expand all unfolds all', top, all],
+    ['o', 'o folds to the outline', top, outline],
+    [button('Collapse all (c)'), 'collapse all folds all', top, none],
+  ];
+  for (const [step, what, at, open] of folds) {
+    await act(step);
+    await expect(what, state, shown(at, open));
+  }
+
+  // ? lists the one table of keys, and shows each of the bar's icons
+  // beside its key
   await press('?');
-  check(
-    await until(`${help}.open && ['j', 'k', 'h', 'l', 'enter', '/', 't',
-      'o', 'z', 'e', 'c', '?', 'esc'].every(k => [...${help}
-      .querySelectorAll('kbd')].some(b => b.textContent.split(' ')
-      .includes(k)))`),
+  await expect(
     '? lists the keys',
+    `${help}.open && [...${help}.querySelectorAll('kbd')]
+      .map(k => k.textContent)`,
+    keys,
   );
-  // and names the bar's icons: each beside its key
+  const icon = e => `${e}?.querySelector('path')?.getAttribute('d')`;
   check(
-    await c.evaluate(`[...document.querySelectorAll('.bar button')]
-      .every(b => (d => !!d && [...${help}.querySelectorAll('dt')].some(dt =>
-        dt.querySelector('path')?.getAttribute('d') === d
-        && b.ariaLabel?.endsWith('(' + dt.querySelector('kbd').textContent
-          + ')')))(b.querySelector('path')?.getAttribute('d')))`),
     "? shows each of the bar's icons beside its key",
+    await c.evaluate(`[...document.querySelectorAll('.bar button')]
+      .map(b => [b.ariaLabel, ${icon(`[...${help}.querySelectorAll('dt')]
+        .find(dt => b.ariaLabel.endsWith(
+          '(' + dt.querySelector('kbd').textContent + ')'))`)}])`),
+    await c.evaluate(`[...document.querySelectorAll('.bar button')]
+      .map(b => [b.ariaLabel, ${icon('b')}])`),
   );
   await press('?');
-  check(await until(`!${help}.open`), 'and ? again closes it');
+  await expect('and ? again closes it', `${help}.open`, false);
 
-  // the box. empty, it is the outline, the node being read selected; esc
-  // leaves the page as it was
-  const state = `JSON.stringify([${opened}, ${focused}.id, scrollY])`;
-  const left = await c.evaluate(state);
+  // the box. empty, it is the outline, the node being read selected and
+  // current, by the page's own keys; → selects the next; esc leaves the
+  // page as it was
+  const [left, read] = await c.evaluate(`[[${state}, scrollY],
+    ${focused}.id]`);
   await press('t');
-  check(
-    await until(`${box}.open
-      && ${rows}.map(li => li.firstElementChild.textContent).join('|')
-      === ${nodes}.map(d => ${heading('d')}.textContent).join('|')`),
+  await expect(
     't opens the box: every heading, in order',
+    `${box}.open && ${rows}.map(li => li.firstElementChild.textContent)`,
+    ids.map(id => said[id]),
   );
-  check(
-    await c.evaluate(`${selected}?.firstElementChild.textContent
-      === ${heading(focused)}.textContent
-      && ${selected}.ariaCurrent === 'true'`),
-    'the box opens on the node being read',
-  );
-  const at = await c.evaluate(`${rows}.indexOf(${selected})`);
+  const picked = `[${rows}.findIndex(li => li.ariaSelected === 'true'),
+    ${rows}.findIndex(li => li.ariaCurrent === 'true')]`;
+  const at = ids.indexOf(read),
+    after = Math.min(at + 1, ids.length - 1);
+  check('the box opens on the node being read', await c.evaluate(picked), [
+    at,
+    at,
+  ]);
   await press('ArrowRight');
-  check(
-    await until(`${rows}.indexOf(${selected})
-      === ${Math.min(at + 1, ids.length - 1)}`),
-    'and → selects the next heading',
-  );
+  await expect('and → selects the next heading', picked, [after, at]);
   await press('Escape');
-  check(
-    await until(`!${box}.open && ${state} === ${json(left)}
-      && !${box}.contains(document.activeElement)`),
-    'esc leaves the page as it was',
-  );
+  const closed = `({ open: ${box}.open, page: [${state}, scrollY],
+    inside: ${box}.contains(document.activeElement) })`;
+  await expect('esc leaves the page as it was', closed, {
+    open: false,
+    page: left,
+    inside: false,
+  });
 
   // find, and the hash. the box selects the first heading that matches,
   // which need not be deep's own. the hash names it already, folded: a pick
   // then fires no hashchange and the browser opens nothing, so the way to
   // it is the engine's to open
-  const says = await c.evaluate(`${heading(node(deep))}.textContent`);
-  const words = json(says.toLowerCase().split(/\s+/));
-  const matches = h => `${words}.every(w => ${h}.toLowerCase().includes(w))`;
-  const hit = await c.evaluate(`${nodes}.find(d =>
-    ${matches(`${heading('d')}.textContent`)}).id`);
-  await c.evaluate(`location.hash = ${json(`#${hit}`)}; 1`);
-  await until(`${focused}.id === ${json(hit)}`);
-  await press('c');
-  await press('/');
+  const says = said[deep];
+  const words = says.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = ids.filter(id =>
+    words.every(w => said[id].toLowerCase().includes(w)),
+  );
+  const [hit] = hits;
+  await act([go(hit), 'c', '/']);
   await c.send('Input.insertText', { text: says });
-  check(
-    await until(`${selected} === ${rows}[0] && ${rows}.length
-      && ${rows}.every(li =>
-        ${matches('li.firstElementChild.textContent')})`),
+  const found = `({ rows: ${rows}.map(li => li.firstElementChild.textContent),
+    selected: ${rows}.findIndex(li => li.ariaSelected === 'true') })`;
+  await expect(
     'typed, the box lists the headings that match, the first selected',
-    says,
+    found,
+    { rows: hits.map(id => said[id]), selected: 0 },
   );
-  await press('Enter');
-  check(
-    await until(`location.hash === ${json(`#${hit}`)}
-    && ${focused}.id === ${json(hit)}
-    && [...document.querySelectorAll('details')].filter(d =>
-      d.contains(${node(hit)})).every(d => d.open)`),
-    'enter on a find opens the way to it and puts the keys on it',
-  );
-  // the hash on deep's top node, folded, then enter on it. the keys are
-  // read only once they settle: a fold moves them from its toggle event,
-  // which is queued, and the scroll after it can move them again
-  const top = await c.evaluate(`${json(tops)}.find(id =>
-    document.getElementById(id).contains(${node(deep)}))`);
-  await c.evaluate(`location.hash = ${json(`#${top}`)}; 1`);
-  check(
-    await until(`${focused}.id === ${json(top)} && ${node(top)}.open`),
-    'a hash puts the keys on its node',
-  );
-  await press('c');
-  await press('Enter');
-  // in view as the engine's inview says: scroll is whole pixels and a
-  // node need not be, so a node scrolled to the top can sit at -0.2
-  check(
-    await until(`location.hash === ${json(`#${top}`)}
-    && ${node(top)}.open && (r => r.bottom > 0 && r.top < innerHeight)(
-      ${node(top)}.firstElementChild.getBoundingClientRect())`),
-    'enter on the hash already shown opens it again, in view',
-  );
-  await press('c');
-  await c.evaluate(`location.hash = ''; 1`);
-  await c.evaluate(`location.hash = ${json(`#${deep}`)}; 1`);
-  check(
-    await until(`[...document.querySelectorAll('details')].filter(d =>
-    d.contains(${node(deep)})).every(d => d.open)`),
-    'a hash reveals its target through closed folds',
-  );
-  await c.send('Page.navigate', { url: `file://${page}#${deep}` });
-  check(
-    await until(`document.querySelector('.bar') && ${node(deep)}.open
-    && ${focused}?.id === ${json(deep)}`),
-    'and so does a page opened at it',
-  );
+  // a step a row: what is done, the rule, and the want, read whole once it
+  // settles: a fold moves the keys from its toggle event, which is queued,
+  // and the scroll after it can move them again. in view, as the engine's
+  // inview says: scroll is whole pixels and a node need not be, so a node
+  // scrolled to the top can sit at -0.2
+  const inview = `({ ...${state}, seen: (r => r.bottom > 0
+    && r.top < innerHeight)(${focused}.firstElementChild
+      .getBoundingClientRect()) })`;
+  const hashes = [
+    [
+      'Enter',
+      'enter on a find opens the way to it and puts the keys on it',
+      shown(hit, opened(...way(hit)), `#${hit}`),
+    ],
+    [
+      hash(top),
+      'a hash puts the keys on its node',
+      shown(top, opened(...way(hit), top), `#${top}`),
+    ],
+    [
+      ['c', 'Enter'],
+      'enter on the hash already shown opens it again, in view',
+      { ...shown(top, opened(top), `#${top}`), seen: true },
+      inview,
+    ],
+    [
+      ['c', hash(''), hash(deep)],
+      'a hash reveals its target through closed folds',
+      shown(deep, opened(...way(deep)), `#${deep}`),
+    ],
+    [
+      [],
+      'the bar holds the trail to the node being read: the title, then ' +
+        'each node down to it',
+      [title, ...way(deep).map(id => said[id])].join(' › '),
+      `document.querySelector('.crumb').textContent`,
+    ],
+    [
+      async () => {
+        await c.send('Page.navigate', { url: 'about:blank' });
+        await c.send('Page.navigate', { url: `file://${file}#${deep}` });
+      },
+      'and so does a page opened at it',
+      shown(
+        deep,
+        ids.map((id, i) => authored[i] || way(deep).includes(id)),
+        `#${deep}`,
+      ),
+    ],
+  ];
+  for (const [step, what, want, read = state] of hashes) {
+    await act(step);
+    await expect(what, read, want);
+  }
   await shot('hash');
 
   // a scroll away takes the keys to what is read. short, so it can
   await size(1440, 240);
-  await press('e');
-  await c.evaluate(`${node(deep)}.scrollIntoView(); 1`);
+  await act(['e', run(`${node(deep)}.scrollIntoView()`)]);
   await sleep(100);
-  await c.evaluate(`scrollTo(0, 0); 1`);
-  check(
-    await until(`${focused}.id === ${json(first)}`),
+  await act(scroll(0));
+  await expect(
     'the keys follow a scroll that leaves them',
+    state,
+    shown(first, all, `#${deep}`),
   );
-  // and a scroll moves only the text: the bar stays at the very top, the
-  // first node goes up by the scroll. wide and narrow
+  // and a scroll moves only the text, wide and narrow: the bar's top, then
+  // scrolled 100 the bar's top, whether it scrolled, and how far the first
+  // node went past the scroll
   const place = `[document.querySelector('.bar').getBoundingClientRect().top,
     ${nodes}[0].getBoundingClientRect().top, scrollY]`;
-  const held = [];
   for (const width of [1440, 390]) {
     await size(width, 240);
-    await c.evaluate(`scrollTo(0, 0); 1`);
-    const still = await c.evaluate(place);
-    await c.evaluate(`scrollTo(0, 100); 1`);
-    const moved = await c.evaluate(place);
-    held.push([width, still, moved]);
+    await act(scroll(0));
+    const [bar, was] = await c.evaluate(place);
+    await act(scroll(100));
+    const [still, now, by] = await c.evaluate(place);
+    check(
+      `${width} wide: a scroll moves only the text, the bar at the very top`,
+      [bar, still, by > 0, Math.round(was - by - now)],
+      [0, 0, true, 0],
+    );
   }
-  check(
-    held.every(
-      ([, still, moved]) =>
-        still[0] === 0 &&
-        moved[0] === 0 &&
-        moved[2] > 0 &&
-        Math.abs(still[1] - moved[2] - moved[1]) < 1,
-    ),
-    'a scroll moves only the text: the bar stays at the very top',
-    json(held),
-  );
   await size(1440, 900);
 
   await press('c');
   await c.send('Page.printToPDF');
-  check(await until(`${opened}.every(o => o)`), 'print unfolds every node');
+  await expect('print unfolds every node', `${nodes}.map(d => d.open)`, all);
   await media('print');
   check(
-    await c.evaluate(`getComputedStyle(document.querySelector('.bar'))
-    .display === 'none'`),
     'print leaves the bar out',
+    await c.evaluate(`getComputedStyle(document.querySelector('.bar'))
+      .display`),
+    'none',
   );
 
   await media('', 'dark');
   check(
-    await c.evaluate(`getComputedStyle(document.body).backgroundColor
-    .match(/\\d+/g).slice(0, 3).every(v => v < 64)`),
     'dark: the page is dark',
+    await c.evaluate(`getComputedStyle(document.body).backgroundColor
+      .match(/\\d+/g).slice(0, 3).map(v => v < 64)`),
+    [true, true, true],
   );
-  await c.evaluate(`scrollTo(0, 0); 1`);
+  await act(scroll(0));
   await shot('dark');
   await media('');
   await size(390, 844);
   await press('e');
-  await until(`${opened}.every(o => o)`);
+  await settle(`${nodes}.map(d => d.open)`, all);
   check(
-    await c.evaluate(`document.documentElement.scrollWidth <= innerWidth`),
     'narrow, every node open: no sideways scroll',
-    await c.evaluate(`document.documentElement.scrollWidth`),
+    await c.evaluate(`document.documentElement.scrollWidth
+      - document.documentElement.clientWidth`),
+    0,
   );
-  await press('c');
-  await press('k');
-  await c.evaluate(`scrollTo(0, 0); 1`);
+  await act(['c', 'k', scroll(0)]);
   await shot('narrow');
   await press('j');
-  check(
-    await until(`${focused}.id === ${json(tops[1] ?? tops[0])}`),
+  await expect(
     'narrow: the keys move over the headings',
+    state,
+    shown(tops[1] ?? first, none, `#${deep}`),
   );
 
-  // the box on the page 40 nodes longer, built before the engine reads
+  // the box on the page 160 nodes longer, built before the engine reads
   // them, in a document of its own: a hash alone would keep this one. it
   // opens on the node being read scrolled into sight and no further, at
-  // the list's end, not in its middle
+  // the list's end, not in its middle: the row's text, whether its top is
+  // in the list, and how far its bottom is from the list's
   await size(1440, 900);
   await c.send('Page.navigate', { url: 'about:blank' });
   const longer = await c.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -500,27 +531,23 @@ for (const page of pages) {
             '</h2></summary><div><p>Text.</p></div></details>');
     });`,
   });
-  await c.send('Page.navigate', { url: `file://${page}#more150` });
-  await until(`${focused}?.id === 'more150'`);
+  await c.send('Page.navigate', { url: `file://${file}#more150` });
+  await settle(`${focused}?.id`, 'more150');
   await press('t');
-  await until(`${box}.open`);
+  await settle(`${box}.open`, true);
   const sight = await c.evaluate(`(([ol, li]) => [
-    ${selected}.firstElementChild.textContent,
-    Math.round(li.top - ol.top), Math.round(ol.bottom - li.bottom)])(
-    [${box}.querySelector('ol'), ${selected}]
+    ${box}.querySelector('[aria-selected=true]').firstElementChild
+      .textContent, li.top >= ol.top, Math.round(ol.bottom - li.bottom)])(
+    [${box}.querySelector('ol'), ${box}.querySelector('[aria-selected=true]')]
       .map(e => e.getBoundingClientRect()))`);
   await press('Escape');
   await c.send('Page.removeScriptToEvaluateOnNewDocument', longer);
   check(
-    sight[0] === 'More 150' && sight[1] >= 0 && Math.abs(sight[2]) <= 1,
     'the box opens on the node being read, scrolled into sight, no further',
-    json(sight),
+    sight,
+    ['More 150', true, 0],
   );
-  check(
-    problems.length === before,
-    'no errors or exceptions',
-    problems.slice(before).join('\n     '),
-  );
+  check('no errors or exceptions', problems.slice(before), []);
 }
 console.log(`shots in ${shots}`);
 await c.close();
