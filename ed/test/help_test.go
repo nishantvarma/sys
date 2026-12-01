@@ -1,21 +1,26 @@
 package test
 
 import (
+	"reflect"
 	"slices"
-	"strings"
 	"testing"
+
+	"sys/outline"
 )
 
-// Off the terminal, in a window, ? shows ed's keys as rows, which a
-// window's view lays out, and esc closes them, back to the text.
+// Off the terminal ? shows ed's keys as rows, and esc closes them.
 func TestWindowedHelp(t *testing.T) {
-	_, press := ed(t, "alpha\n")
-	s := keys(press, "?")
-	saves := func(l string) bool { return strings.HasSuffix(l, "  save") }
-	if s.kind != "help" || !slices.ContainsFunc(s.lines, saves) {
-		t.Fatalf("? drew %q %q, not ed's keys", s.kind, s.lines)
+	_, press := ed(t, ragged[:1])
+	// one row: the rest are the key table's, `ed/3-mode/03-normalkeys.go`
+	row, foot := "s      save", "ed — keys: esc closes  help"
+	s := press(outline.Key{Name: "?"})
+	if s.kind != "help" || !slices.Contains(s.lines, row) || s.sel != "" ||
+		s.foot != foot {
+		t.Fatalf("?: %q, want help, a row %q, %q", s, row, foot)
 	}
-	if s = keys(press, "ESC"); s.kind != "text" || s.lines[0] != "alpha" {
-		t.Errorf("esc left %q %q, not the text", s.kind, s.lines)
+	got := press(outline.Key{Name: "ESC"})
+	want := shown{"text", ragged[:1], "", "normal"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("esc: %q, want %q", got, want)
 	}
 }

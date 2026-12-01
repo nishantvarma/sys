@@ -6,16 +6,34 @@ package test
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
 	"sys/outline"
+)
+
+// ragged is the first paragraph of the canonical note, its lines run short
+// and long (`outline/testdata/ragged`), and filled is what = makes of it
+// (`outline/testdata/filled`): each test edits it, or the least of it.
+var (
+	ragged = []string{"Its lines ran short",
+		"for they were wrapped by hand, and an edit has left them" +
+			" uneven, long or short;",
+		"reflow fills the paragraph again, first fit, to the measure."}
+	filled = []string{
+		"Its lines ran short for they were wrapped by hand, and an" +
+			" edit has left",
+		"them uneven, long or short; reflow fills the paragraph" +
+			" again, first fit,",
+		"to the measure."}
 )
 
 // built is ed made from this tree, as ./build makes it: tangled, then
@@ -37,28 +55,32 @@ func built(t *testing.T) string {
 	return filepath.Join(dir, "ed")
 }
 
-// shown is what ed drew last: its lines, its mode, and its word; and the
-// kind of tree it drew, a text or its keys.
+// shown is what ed drew last: the kind of tree, a text or its keys; its
+// lines; the text selected, a break as \n; and its foot, the bottom line,
+// its word and then its state, the mode and + while unsaved.
 type shown struct {
-	lines      []string
-	mode, said string
-	kind       string
+	kind  string
+	lines []string
+	sel   string
+	foot  string
 }
 
-// ed is ed -s on a file holding text, env the last of its environment,
-// and a way to send it a key: it answers with what ed shows next. A key
-// on a line names it from 1.
-func ed(t *testing.T, text string, env ...string) (string,
+// ed is ed -s on a file holding lines, env the last of its environment,
+// and a way to send it a key (on).
+func ed(t *testing.T, lines []string, env ...string) (string,
 	func(outline.Key) shown) {
 	file := filepath.Join(t.TempDir(), "note")
-	os.WriteFile(file, []byte(text), 0o644)
+	os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 	return file, on(t, file, env...)
 }
 
-// on is ed -s on the file at path, as it is, and a way to send it a key.
+// on is ed -s on the file as it is, outside a frame unless env says one,
+// and a way to send it a key, which answers with what ed shows next. A
+// key on a line names it from 1, as :1.
 func on(t *testing.T, file string, env ...string) func(outline.Key) shown {
 	c := exec.Command(built(t), "-s", file)
-	c.Env = append(os.Environ(), "HOME="+t.TempDir(), "TMUX_PANE=")
+	c.Env = append(os.Environ(), "HOME="+t.TempDir(), "TMUX_PANE=",
+		"STUDIO=")
 	c.Env = append(c.Env, env...)
 	in, _ := c.StdinPipe()
 	out, _ := c.StdoutPipe()
@@ -79,16 +101,24 @@ func on(t *testing.T, file string, env ...string) func(outline.Key) shown {
 		if err := dec.Decode(&m); err != nil {
 			t.Fatal(err)
 		}
-		var s shown
-		for _, k := range m.Draw.Tree.Kids {
-			s.lines = append(s.lines, k.Text)
+		s := shown{kind: m.Draw.Tree.Kind}
+		for _, l := range m.Draw.Tree.Kids {
+			s.lines = append(s.lines, l.Text)
+			for _, r := range l.Runs {
+				if r.Sel {
+					s.sel += r.Text
+				}
+			}
 		}
-		s.mode, s.said = m.Draw.State[0], m.Draw.Status
-		s.kind = m.Draw.Tree.Kind
+		s.foot = strings.TrimSpace(m.Draw.Status + "  " +
+			strings.Join(m.Draw.State, " "))
 		return s
 	}
 	next()
 	return func(k outline.Key) shown {
+		if k.Node != "" {
+			k.Node = file + k.Node
+		}
 		enc.Encode(map[string]outline.Key{"key": k})
 		return next()
 	}
@@ -104,143 +134,207 @@ func keys(press func(outline.Key) shown, ks ...string) shown {
 	return s
 }
 
-// A drag selects from where the press put the cursor to where it goes,
-// stopping at a line's last rune when it goes past the end, as in any
-// editor, and leaves ed in the mode it was in: in normal the selection is
-// the verbs', so c types over it and the line break stays, and . does the
-// same to the next selection, as after one made by keys.
+// read is the text of the file at p, empty when there is none.
+func read(p string) string {
+	b, _ := os.ReadFile(p)
+	return string(b)
+}
+
+// settled is whether ok comes to hold within a few seconds.
+func settled(ok func() bool) bool {
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); {
+		if ok() {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return ok()
+}
+
+// A drag selects to the line's last rune, in normal, where c and . take it.
 func TestDrag(t *testing.T) {
-	file, press := ed(t, "hello world\nsecond line\n")
-	line := file + ":1"
-	press(outline.Key{Node: line, At: 7})
-	s := press(outline.Key{Name: "DRAG", Node: line, At: 30})
-	if s.mode != "normal" {
-		t.Errorf("a drag left ed in %s, not normal", s.mode)
-	}
-	s = keys(press, "c", "X", "ESC")
-	if got := strings.Join(s.lines, "|"); got != "hello X|second line" {
-		t.Errorf("changed a drag past the end: %q", got)
-	}
-	press(outline.Key{Node: file + ":2", At: 1})
-	press(outline.Key{Name: "DRAG", Node: file + ":2", At: 6})
-	s = keys(press, ".")
-	if got := strings.Join(s.lines, "|"); got != "hello X|X line" {
-		t.Errorf(". after a change to a drag: %q", got)
-	}
-}
-
-// The first undo after a drag undoes the change before it: a drag takes
-// no snapshot of its own, the first edit after it does. So does an i.
-func TestUndoAfterDrag(t *testing.T) {
-	file, press := ed(t, "abc\n")
-	keys(press, "d")
-	press(outline.Key{Node: file + ":1", At: 1})
-	press(outline.Key{Name: "DRAG", Node: file + ":1", At: 2})
-	if s := keys(press, "C-z"); s.lines[0] != "abc" {
-		t.Errorf("ctrl-z after a drag: %q, want abc", s.lines[0])
-	}
-	keys(press, "ESC", "i", "ESC")
-	if s := keys(press, "u"); s.said != "nothing to undo" {
-		t.Errorf("an i that typed nothing left an undo: %q", s.said)
-	}
-}
-
-// Inside insert, ctrl-z and ctrl-y step through history one change at a
-// time: what is typed after a redo is a change of its own.
-func TestUndoInInsert(t *testing.T) {
-	_, press := ed(t, "alpha\n")
-	for _, c := range []struct{ key, want string }{
-		{"i", "alpha"}, {"X", "Xalpha"}, {"C-z", "alpha"},
-		{"C-y", "Xalpha"}, {"Y", "XYalpha"}, {"C-z", "Xalpha"},
+	_, press := ed(t, ragged[:2])
+	cut := []string{"Its lines ", ragged[1]}
+	x := []string{"Its lines X", ragged[1]}
+	xx := []string{x[0], "X" + ragged[1][3:]}
+	for _, c := range []struct {
+		key, line string
+		at        int
+		lines     []string
+		sel, foot string
+	}{
+		{"", ":1", 11, ragged[:2], "", "normal"},
+		{"DRAG", ":1", 30, ragged[:2], "ran short", "normal"},
+		{"c", "", 0, cut, "", "insert +"},
+		{"X", "", 0, x, "", "insert +"},
+		{"ESC", "", 0, x, "", "normal +"},
+		{"", ":2", 1, x, "", "normal +"},
+		{"DRAG", ":2", 3, x, "for", "normal +"},
+		{".", "", 0, xx, "", "normal +"},
 	} {
-		if s := keys(press, c.key); s.lines[0] != c.want {
-			t.Errorf("%s: %q, want %q", c.key, s.lines[0], c.want)
+		got := press(outline.Key{Name: c.key, Node: c.line, At: c.at})
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s %s %d: %q, want %q", c.key, c.line, c.at,
+				got, want)
+		}
+	}
+}
+
+// The first undo after a drag undoes the edit before it, as after an empty i.
+func TestUndoAfterDrag(t *testing.T) {
+	_, press := ed(t, ragged[:1])
+	d := []string{"ts lines ran short"}
+	for _, c := range []struct {
+		key, line string
+		at        int
+		lines     []string
+		sel, foot string
+	}{
+		{"d", "", 0, d, "", "normal +"},
+		{"", ":1", 1, d, "", "normal +"},
+		{"DRAG", ":1", 2, d, "ts", "normal +"},
+		{"C-z", "", 0, ragged[:1], "", "normal +"},
+		{"i", "", 0, ragged[:1], "", "insert +"},
+		{"ESC", "", 0, ragged[:1], "", "normal +"},
+		{"u", "", 0, ragged[:1], "", "nothing to undo  normal +"},
+	} {
+		got := press(outline.Key{Name: c.key, Node: c.line, At: c.at})
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s %s %d: %q, want %q", c.key, c.line, c.at,
+				got, want)
+		}
+	}
+}
+
+// In insert, ctrl-z and ctrl-y step a change at a time, a redo's own too.
+func TestUndoInInsert(t *testing.T) {
+	_, press := ed(t, ragged[:1])
+	x := []string{"X" + ragged[0]}
+	for _, c := range []struct {
+		key   string
+		lines []string
+		foot  string
+	}{
+		{"i", ragged[:1], "insert"},
+		{"X", x, "insert +"},
+		{"C-z", ragged[:1], "insert +"},
+		{"C-y", x, "insert +"},
+		{"Y", []string{"XY" + ragged[0]}, "insert +"},
+		{"C-z", x, "insert +"},
+	} {
+		got := press(outline.Key{Name: c.key})
+		want := shown{"text", c.lines, "", c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", c.key, got, want)
 		}
 	}
 }
 
 // . types no insert a drag was part of: the mouse's part of it is no key.
 func TestRepeatSkipsDrag(t *testing.T) {
-	file, press := ed(t, "one\ntwo\nthree\n")
-	keys(press, "i", "a", "b")
-	press(outline.Key{Node: file + ":2", At: 1})
-	press(outline.Key{Name: "DRAG", Node: file + ":2", At: 3})
-	keys(press, "Z", "ESC")
-	press(outline.Key{Node: file + ":3", At: 1})
-	if s := keys(press, "."); s.lines[2] != "three" {
-		t.Errorf(". after an insert with a drag in it: %q", s.lines[2])
+	_, press := ed(t, ragged)
+	x := []string{"X" + ragged[0], ragged[1], ragged[2]}
+	xx := []string{x[0], "X" + ragged[1][3:], ragged[2]}
+	for _, c := range []struct {
+		key, line string
+		at        int
+		lines     []string
+		sel, foot string
+	}{
+		{"i", "", 0, ragged, "", "insert"},
+		{"X", "", 0, x, "", "insert +"},
+		{"", ":2", 1, x, "", "insert +"},
+		{"DRAG", ":2", 3, x, "for", "insert +"},
+		{"X", "", 0, xx, "", "insert +"},
+		{"ESC", "", 0, xx, "", "normal +"},
+		{"", ":3", 1, xx, "", "normal +"},
+		{".", "", 0, xx, "", "nothing to repeat  normal +"},
+	} {
+		got := press(outline.Key{Name: c.key, Node: c.line, At: c.at})
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s %s %d: %q, want %q", c.key, c.line, c.at,
+				got, want)
+		}
 	}
 }
 
-// A middle click pastes where it falls, past a line's end too, in normal
-// as in insert.
+// A middle click pastes where it falls, past a line's end too, in either mode.
 func TestPasteWhereItFalls(t *testing.T) {
-	file, press := ed(t, "hello world\n")
-	s := press(outline.Key{Name: "PASTE", Node: file + ":1", At: 30,
-		Text: "ZZ"})
-	if s.lines[0] != "hello worldZZ" {
-		t.Errorf("pasted past the end: %q", s.lines[0])
+	pasted := []string{ragged[0] + " by hand"}
+	for _, c := range []struct {
+		keys []string // pressed first
+		foot string
+	}{
+		{nil, "normal +"},
+		{[]string{"i"}, "insert +"},
+	} {
+		_, press := ed(t, ragged[:1])
+		keys(press, c.keys...)
+		got := press(outline.Key{Name: "PASTE", Node: ":1", At: 30,
+			Text: " by hand"})
+		want := shown{"text", pasted, "", c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %q, want %q", c.keys, got, want)
+		}
 	}
 }
 
-// ragged is the first paragraph of the canonical note, its lines run short
-// and long (`outline/testdata/ragged`), and filled is what = makes of it
-// (`outline/testdata/filled`).
-var (
-	ragged = []string{"Its lines ran short",
-		"for they were wrapped by hand, and an edit has left them" +
-			" uneven, long or short;",
-		"reflow fills the paragraph again, first fit, to the measure."}
-	filled = []string{
-		"Its lines ran short for they were wrapped by hand, and an" +
-			" edit has left",
-		"them uneven, long or short; reflow fills the paragraph" +
-			" again, first fit,",
-		"to the measure."}
-)
-
-// TestReflow: = refills the paragraph the caret is in, as the note reads
-// it, and leaves its lines selected, so that = again says they are filled
-// already; one u brings the lines back. In a program only a comment is
-// prose: = on its code says there is nothing there, and on its comment
-// refills it behind its mark.
+// = refills the paragraph the caret is in and leaves its lines selected.
 func TestReflow(t *testing.T) {
-	_, press := ed(t, strings.Join(ragged, "\n")+"\n")
-	if s := keys(press, "j", "="); !slices.Equal(s.lines, filled) {
-		t.Errorf("= on the paragraph:\n%s",
-			strings.Join(s.lines, "\n"))
+	_, press := ed(t, ragged)
+	all := strings.Join(filled, "\n") + "\n"
+	for _, c := range []struct {
+		keys      []string
+		lines     []string
+		sel, foot string
+	}{
+		{[]string{"j", "="}, filled, all, "normal +"},
+		{[]string{"="}, filled, all, "filled already  normal +"},
+		{[]string{"u"}, ragged, "", "normal +"},
+	} {
+		got := keys(press, c.keys...)
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", c.keys, got, want)
+		}
 	}
-	if s := keys(press, "="); s.said != "filled already" {
-		t.Errorf("= again: %q", s.said)
-	}
-	if s := keys(press, "u"); !slices.Equal(s.lines, ragged) {
-		t.Errorf("u after =:\n%s", strings.Join(s.lines, "\n"))
-	}
+}
 
-	file := filepath.Join(t.TempDir(), "p.go")
-	os.WriteFile(file, []byte("package p\n\n"+
-		"// Reflow refills a paragraph, its lines\n// run short,\n"+
-		"// and keeps the lines its parts start on.\n"+
-		"func Reflow() {}\n"), 0o644)
-	press = on(t, file)
-	if s := keys(press, "="); s.said != "nothing here to refill" {
-		t.Errorf("= on code: %q", s.said)
-	}
-	s := keys(press, "j", "j", "=")
-	want := []string{"package p", "",
+// In a program = refills a comment, behind its mark, and no code.
+func TestReflowComment(t *testing.T) {
+	// the least of `outline/testdata/program`
+	program := []string{"package p", "",
+		"// Reflow refills a paragraph, its lines", "// run short,",
+		"// and keeps the lines its parts start on.",
+		"func Reflow() {}"}
+	refilled := []string{"package p", "",
 		"// Reflow refills a paragraph, its lines run short, and" +
 			" keeps the lines its",
 		"// parts start on.", "func Reflow() {}"}
-	if !slices.Equal(s.lines, want) {
-		t.Errorf("= on the comment:\n%s", strings.Join(s.lines, "\n"))
+	file := filepath.Join(t.TempDir(), "p.go")
+	os.WriteFile(file, []byte(strings.Join(program, "\n")+"\n"), 0o644)
+	press := on(t, file)
+	comment := strings.Join(refilled[2:4], "\n") + "\n"
+	for _, c := range []struct {
+		keys      []string
+		lines     []string
+		sel, foot string
+	}{
+		{[]string{"="}, program, "", "nothing here to refill  normal"},
+		{[]string{"j", "j", "="}, refilled, comment, "normal +"},
+	} {
+		got := keys(press, c.keys...)
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", c.keys, got, want)
+		}
 	}
 }
 
-// In a frame's slot q ends nothing, for it is fm's; and ed names its file
-// in the window's unsaved file while it holds it unsaved, for fm's q to
-// ask about, and puts the text it holds in the window's text file, for
-// the lens to read: from an edit until a save, and until ed ends as its
-// view goes. What an ed killed unsaved left goes as ed starts.
+// In a frame ed marks its work unsaved from an edit until a save or its end.
 func TestFrame(t *testing.T) {
 	home := t.TempDir()
 	mark := filepath.Join(home, ".config", "sys", "unsaved", "none")
@@ -249,119 +343,96 @@ func TestFrame(t *testing.T) {
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte("/left/by/a/killed/ed\n"), 0o644)
 	}
-	named := func() string {
-		b, _ := os.ReadFile(mark)
-		return strings.TrimSpace(string(b))
-	}
-	held := func() string {
-		b, _ := os.ReadFile(text)
-		return string(b)
-	}
 	t.Run("slot", func(t *testing.T) {
-		file, press := ed(t, "abc\n", "HOME="+home, "STUDIO=ed")
-		if s := keys(press, "q"); s.said != "q in fm ends the frame" {
-			t.Errorf("q in a slot says %q", s.said)
+		file, press := ed(t, ragged[:1], "HOME="+home, "STUDIO=ed")
+		named := file + "\n"
+		for _, c := range []struct{ key, foot, mark, text string }{
+			{"q", "q in fm ends the frame  normal", "", ""},
+			{"d", "normal +", named, "ts lines ran short\n"},
+			{"d", "normal +", named, "s lines ran short\n"},
+			{"s", "wrote " + file + "  normal", "", ""},
+			{"d", "normal +", named, " lines ran short\n"},
+		} {
+			foot := keys(press, c.key).foot
+			if foot != c.foot || read(mark) != c.mark ||
+				read(text) != c.text {
+				t.Errorf("%s: %q %q %q, want %q %q %q", c.key,
+					foot, read(mark), read(text),
+					c.foot, c.mark, c.text)
+			}
 		}
-		if got := named() + held(); got != "" {
-			t.Errorf("ed started, and the files hold %q", got)
-		}
-		keys(press, "i", "x", "ESC")
-		if got := named(); got != file {
-			t.Errorf("an edit: the file names %q, not %s",
-				got, file)
-		}
-		if got := held(); got != "xabc\n" {
-			t.Errorf("an edit: the text file holds %q", got)
-		}
-		keys(press, "i", "y", "ESC")
-		if got := held(); got != "yxabc\n" {
-			t.Errorf("another: the text file holds %q", got)
-		}
-		keys(press, "s")
-		if got := named() + held(); got != "" {
-			t.Errorf("saved, and the files hold %q", got)
-		}
-		keys(press, "i", "y", "ESC") // left unsaved as the view goes
 	})
-	if got := named() + held(); got != "" {
-		t.Errorf("ed ended, and the files hold %q", got)
+	if read(mark)+read(text) != "" {
+		t.Errorf("ed ended: %q %q, want none", read(mark), read(text))
 	}
 }
 
-// A save puts the file whole, written beside it and renamed over it, and
-// leaves nothing else beside it: a link stays a link, the file it names
-// changing, and the file keeps its mode; a file with a second name is
-// written in place, so the other name reads the new text too.
+// A save renames a new file over a link's target, but rewrites a hard link's.
 func TestSave(t *testing.T) {
-	dir := t.TempDir()
-	note := filepath.Join(dir, "note")
-	os.WriteFile(note, []byte("a\n"), 0o750)
-	link := filepath.Join(dir, "link")
-	os.Symlink("note", link)
-	was, _ := os.Stat(note)
-	keys(on(t, link), "i", "x", "ESC", "s")
-	if now, _ := os.Stat(note); os.SameFile(was, now) {
-		t.Error("a save wrote over the file in place")
-	}
-	if fi, err := os.Lstat(link); err != nil ||
-		fi.Mode()&os.ModeSymlink == 0 {
-		t.Errorf("a save through a link left no link: %v", err)
-	}
-	if b, _ := os.ReadFile(note); string(b) != "xa\n" {
-		t.Errorf("a save through a link: the file holds %q", b)
-	}
-	if fi, _ := os.Stat(note); fi.Mode().Perm() != 0o750 {
-		t.Errorf("a save made the file %v, not 0750", fi.Mode())
-	}
-	other := filepath.Join(dir, "other")
-	os.Link(note, other)
-	keys(on(t, note), "i", "y", "ESC", "s")
-	if b, _ := os.ReadFile(other); string(b) != "yxa\n" {
-		t.Errorf("a save over a hard link: its other name holds %q",
-			b)
-	}
-	if names, _ := filepath.Glob(filepath.Join(dir, "*")); len(names) !=
-		3 {
-		t.Errorf("a save left %v", names)
-	}
-	if hidden, _ := filepath.Glob(filepath.Join(dir, ".*")); len(hidden) >
-		0 {
-		t.Errorf("a save left %v beside the file", hidden)
+	perm := fs.FileMode(0o750)
+	for _, c := range []struct {
+		link    func(oldname, newname string) error
+		inPlace bool
+		holds   string // the folder, as ls -AF lists it
+	}{
+		{os.Symlink, false, "note other@"},
+		{os.Link, true, "note other"},
+	} {
+		dir := t.TempDir()
+		note := filepath.Join(dir, "note")
+		other := filepath.Join(dir, "other")
+		os.WriteFile(note, []byte(ragged[0]+"\n"), perm)
+		c.link(note, other)
+		was, _ := os.Stat(note)
+		keys(on(t, other), "i", "X", "ESC", "s")
+		now, _ := os.Stat(note)
+		ents, _ := os.ReadDir(dir)
+		var names []string
+		for _, e := range ents {
+			if e.Type()&fs.ModeSymlink != 0 {
+				names = append(names, e.Name()+"@")
+			} else {
+				names = append(names, e.Name())
+			}
+		}
+		holds, want := strings.Join(names, " "), "X"+ragged[0]+"\n"
+		inPlace, mode := os.SameFile(was, now), now.Mode().Perm()
+		if inPlace != c.inPlace || holds != c.holds || mode != perm ||
+			read(note) != want || read(other) != want {
+			t.Errorf("%t %q %v %q %q, want %t %q %v %q", inPlace,
+				holds, mode, read(note), read(other),
+				c.inPlace, c.holds, perm, want)
+		}
 	}
 }
 
-// In a frame Tab runs l, told the slot ed runs in, which turns the
-// frame's tabs, and types nothing; ed knows no tabs itself. Outside a
-// frame there are none, and ed says so.
+// In a frame Tab runs l, told the slot, typing nothing; outside, ed says so.
 func TestTab(t *testing.T) {
 	bin, ran := t.TempDir(), filepath.Join(t.TempDir(), "ran")
 	os.WriteFile(filepath.Join(bin, "l"),
 		[]byte("#!/bin/sh\necho \"$STUDIO\" >"+ran+"\n"), 0o755)
 	path := "PATH=" + bin + ":" + os.Getenv("PATH")
-	_, press := ed(t, "abc\n", path, "STUDIO=view")
-	if s := keys(press, "TAB"); s.lines[0] != "abc" {
-		t.Errorf("Tab typed: %q", s.lines[0])
-	}
-	told := func() bool {
-		b, _ := os.ReadFile(ran)
-		return string(b) == "view\n"
-	}
-	if !settled(told) {
-		b, _ := os.ReadFile(ran)
-		t.Errorf("Tab in a frame ran l told %q, not its slot", b)
-	}
-	_, press = ed(t, "abc\n", path)
-	if s := keys(press, "TAB"); s.said != "no tabs outside a frame" {
-		t.Errorf("Tab outside a frame says %q", s.said)
+	for _, c := range []struct{ slot, foot, told string }{
+		{"view", "normal", "view\n"},
+		{"", "no tabs outside a frame  normal", ""},
+	} {
+		os.Remove(ran)
+		_, press := ed(t, ragged[:1], path, "STUDIO="+c.slot)
+		got := keys(press, "TAB")
+		want := shown{"text", ragged[:1], "", c.foot}
+		settled(func() bool { return read(ran) == c.told })
+		if !reflect.DeepEqual(got, want) || read(ran) != c.told {
+			t.Errorf("%q: %q, l told %q; want %q, %q", c.slot, got,
+				read(ran), want, c.told)
+		}
 	}
 }
 
-// A hang-up, as the frame's end gives ed's pane, takes ed's marks of work
-// unsaved with it, the window's unsaved file and its text.
+// A hang-up, as the frame's end gives ed's pane, takes its marks with it.
 func TestHangup(t *testing.T) {
 	home := t.TempDir()
 	file := filepath.Join(t.TempDir(), "note")
-	os.WriteFile(file, []byte("abc\n"), 0o644)
+	os.WriteFile(file, []byte(ragged[0]+"\n"), 0o644)
 	c := exec.Command(built(t), "-s", file)
 	c.Env = append(os.Environ(), "HOME="+home, "TMUX_PANE=",
 		"STUDIO=view")
@@ -378,31 +449,21 @@ func TestHangup(t *testing.T) {
 		}
 	}()
 	enc := json.NewEncoder(in)
-	for _, k := range []string{"i", "x", "ESC"} {
-		enc.Encode(map[string]outline.Key{"key": {Name: k}})
-	}
-	unsaved := filepath.Join(home, ".config", "sys", "unsaved", "none")
+	enc.Encode(map[string]outline.Key{"key": {Name: "d"}})
+	mark := filepath.Join(home, ".config", "sys", "unsaved", "none")
 	text := filepath.Join(home, ".config", "sys", "text", "none")
-	there := func(f string) func() bool {
-		return func() bool { _, err := os.Stat(f); return err == nil }
-	}
-	if !settled(there(unsaved)) || !settled(there(text)) {
-		t.Fatal("ed holds work unsaved, and marks none of it")
+	named, held := file+"\n", "ts lines ran short\n"
+	if !settled(func() bool {
+		return read(mark) == named && read(text) == held
+	}) {
+		t.Fatalf("an edit: %q %q, want %q %q", read(mark), read(text),
+			named, held)
 	}
 	c.Process.Signal(syscall.SIGHUP)
 	c.Wait()
-	if there(unsaved)() || there(text)() {
-		t.Error("ed hung up, and its marks of work unsaved stay")
-	}
-}
-
-// settled is whether ok comes to hold within a few seconds.
-func settled(ok func() bool) bool {
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); {
-		if ok() {
-			return true
+	for _, p := range []string{mark, text} {
+		if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("hung up, %s stays: %v", p, err)
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
-	return ok()
 }
