@@ -1,11 +1,7 @@
-// every reply from a program must wake the window, or it is not drawn until
-// something else does
 package main
 
 import (
 	"image"
-	"os"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,49 +12,28 @@ import (
 	"gioui.org/unit"
 )
 
-// the window as it runs: it draws only when woken or given input
+// Each reply from a program wakes the window, which draws only when woken.
 func TestWake(t *testing.T) {
-	dir := t.TempDir()
-	for _, f := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
-		os.WriteFile(dir+"/"+f, []byte(f+"\n"), 0o644)
-	}
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("PATH", programs(t)+":"+os.Getenv("PATH"))
-	s, err := start(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		for _, p := range s.panes {
-			if p.cmd != nil {
-				p.cmd.Process.Kill()
-			}
-		}
-	}()
-	v, err := newWindow(s, true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := folder(t)
+	stand(t, nil)
+	s, v := framed(t, dir)
 	woken := make(chan struct{}, 1)
-	var wakes atomic.Int32
 	v.listen(func() {
-		wakes.Add(1)
 		select {
 		case woken <- struct{}{}:
 		default:
 		}
 	})
-	var router input.Router
+	var r input.Router
 	var ops op.Ops
 	frame := func() {
 		ops.Reset()
-		v.draw(layout.Context{Ops: &ops, Source: router.Source(),
+		v.draw(layout.Context{Ops: &ops, Source: r.Source(),
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
-			Constraints: layout.Exact(image.Pt(1360, 800))})
-		router.Frame(&ops)
+			Constraints: layout.Exact(image.Pt(1500, 800))})
+		r.Frame(&ops)
 	}
-	// idle draws each time it is woken, until no wake comes for a while
-	idle := func() {
+	idle := func() { // a frame a wake, till none comes for a while
 		for {
 			select {
 			case <-woken:
@@ -71,23 +46,16 @@ func TestWake(t *testing.T) {
 	frame()
 	frame()
 	idle()
-	fm, ed := &s.panes["fm"].app, &s.panes["view"].app
-	for _, want := range []string{"b.txt", "c.txt", "d.txt"} {
-		before := wakes.Load()
-		router.Queue(key.EditEvent{Text: "j"})
-		frame() // the key's own frame, and no more unless woken
+	for _, c := range []struct{ key, want string }{
+		{"j", "arch.txt arch.txt"},
+		{"j", "messages messages"},
+		{"k", "arch.txt arch.txt"},
+	} {
+		r.Queue(key.EditEvent{Text: c.key})
+		frame() // the key's own
 		idle()
-		got := cursor(fm)
-		t.Logf(
-			"j: %d wakes, fm shows %q, ed shows %q, "+
-				"news unseen %d",
-			wakes.Load()-before,
-			got,
-			head(ed)[len(head(ed))-min(5, len(head(ed))):],
-			len(v.news),
-		)
-		if got != want || head(ed) != dir+"/"+want {
-			t.Errorf("after j: want %s on screen in both", want)
+		if got := follows(s, dir); got != c.want {
+			t.Errorf("%s: %q, want %q", c.key, got, c.want)
 		}
 	}
 }

@@ -1,105 +1,44 @@
-// the window mode: a real fm -s at the other end of the pipe, keys through
-// gio's input router
 package main
 
 import (
 	"image"
-	"io"
-	"os"
-	"os/exec"
 	"testing"
-	"time"
 
-	"gioui.org/io/input"
+	"gioui.org/io/event"
 	"gioui.org/io/key"
-	"gioui.org/layout"
-	"gioui.org/op"
-	"gioui.org/unit"
 )
 
+// fm, at the other end of the window's pipe, takes its keys from gio.
 func TestPiped(t *testing.T) {
-	dir := t.TempDir()
-	os.MkdirAll(dir+"/alpha/inner", 0o755)
-	os.Mkdir(dir+"/beta", 0o755)
-	bin := programs(t)
-	c := exec.Command(bin+"/fm", "-s", dir)
-	c.Env = []string{
-		"HOME=" + t.TempDir(),
-		"PATH=" + bin + ":" + os.Getenv("PATH"),
+	dir := folder(t)
+	stand(t, nil)
+	v := alone(t, "fm", "-s", dir)
+	r, until, _ := drive(v, image.Pt(760, 560))
+	p := v.s.order[0]
+	where := func() string { // fm's folder and its row, and a prompt
+		s := head(&p.app, dir) + "/" + cursor(&p.app)
+		if p.asking {
+			s += " asks " + p.prompt
+		}
+		return s
 	}
-	toFm, _ := c.StdinPipe()
-	fromFm, _ := c.StdoutPipe()
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { c.Process.Kill(); c.Wait() }()
-	var out io.Writer = toFm
-	s := piped(fromFm, out)
-	v, err := newWindow(s, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var router input.Router
-	var ops op.Ops
-	settle := func() {
-		for quiet := 0; quiet < 10; quiet++ {
-			if len(v.news) > 0 {
-				quiet = 0
-			}
-			ops.Reset()
-			v.draw(
-				layout.Context{
-					Ops:    &ops,
-					Source: router.Source(),
-					Metric: unit.Metric{
-						PxPerDp: 1,
-						PxPerSp: 1,
-					},
-					Constraints: layout.Exact(
-						image.Pt(760, 560),
-					),
-				},
-			)
-			router.Frame(&ops)
-			time.Sleep(20 * time.Millisecond)
+	for _, c := range []struct {
+		what string
+		key  event.Event
+		want string
+	}{
+		{"fm drawn", nil, "./page"},
+		{"j", key.EditEvent{Text: "j"}, "./arch.txt"},
+		{"up", press(key.NameUpArrow, 0), "./page"},
+		{"return", press(key.NameReturn, 0), "page/.."},
+		{"/", key.EditEvent{Text: "/"}, "page/.. asks /"},
+		{"esc", press(key.NameEscape, 0), "page/.."},
+	} {
+		if c.key != nil {
+			r.Queue(c.key)
+		}
+		if !until(func() bool { return where() == c.want }) {
+			t.Fatalf("%s: %q, want %q", c.what, where(), c.want)
 		}
 	}
-	p := s.order[0]
-	at := func(what, folder, cur string) {
-		t.Helper()
-		got := cursor(&p.app)
-		if head(&p.app) != folder || got != cur {
-			t.Fatalf(
-				"%s: at %q %q, want %q %q",
-				what,
-				head(&p.app),
-				got,
-				folder,
-				cur,
-			)
-		}
-		t.Logf("ok %s", what)
-	}
-	press := func(n key.Name) {
-		router.Queue(key.Event{Name: n, State: key.Press})
-		settle()
-	}
-	typed := func(s string) {
-		router.Queue(key.EditEvent{Text: s})
-		settle()
-	}
-	settle()
-	at("start", dir, "alpha")
-	typed("j")
-	at("j", dir, "beta")
-	press(key.NameUpArrow)
-	at("up", dir, "alpha")
-	press(key.NameReturn)
-	at("enter", dir+"/alpha", "inner")
-	typed("/")
-	if !p.asking {
-		t.Fatalf("/: no prompt, status %q", p.status)
-	}
-	press(key.NameEscape)
-	at("prompt opened and cancelled", dir+"/alpha", "inner")
 }

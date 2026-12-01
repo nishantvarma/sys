@@ -1,4 +1,3 @@
-// where a key's time goes, on a real tree: LAG=dir go test -run Lag -v
 package main
 
 import (
@@ -16,57 +15,38 @@ import (
 	"gioui.org/unit"
 )
 
+// Where a key's time goes, on a folder of LAG's: go test -run Lag -v.
 func TestLag(t *testing.T) {
 	dir := os.Getenv("LAG")
 	if dir == "" {
 		t.Skip("set LAG to a folder")
 	}
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("PATH", programs(t)+":"+os.Getenv("PATH"))
-	s, err := start(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		for _, p := range s.panes {
-			if p.cmd != nil {
-				p.cmd.Process.Kill()
-			}
-		}
-	}()
-	v, err := newWindow(s, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gpu, err := headless.NewWindow(1360, 800)
+	stand(t, nil)
+	s, v := framed(t, dir)
+	size := image.Pt(1360, 800)
+	gpu, err := headless.NewWindow(size.X, size.Y)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer gpu.Release()
-	var router input.Router
+	var r input.Router
 	var ops op.Ops
 	var build, render []time.Duration
 	frame := func(timed bool) {
 		a := time.Now()
 		ops.Reset()
-		v.draw(layout.Context{Ops: &ops, Source: router.Source(),
+		v.draw(layout.Context{Ops: &ops, Source: r.Source(),
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
-			Constraints: layout.Exact(image.Pt(1360, 800))})
-		router.Frame(&ops)
+			Constraints: layout.Exact(size)})
+		r.Frame(&ops)
 		b := time.Now()
 		gpu.Frame(&ops)
 		if timed {
-			build, render = append(
-				build,
-				b.Sub(a),
-			), append(
-				render,
-				time.Since(b),
-			)
+			build = append(build, b.Sub(a))
+			render = append(render, time.Since(b))
 		}
 	}
-	// take handles news as it comes, until none for quiet
-	take := func(quiet time.Duration, each func(news)) {
+	take := func(quiet time.Duration, each func(news)) { // news, till none
 		for {
 			select {
 			case e := <-s.events:
@@ -81,43 +61,48 @@ func TestLag(t *testing.T) {
 	take(500*time.Millisecond, func(news) {})
 	frame(false)
 	fm, ed := s.panes["fm"], s.panes["view"]
+	file := func() string { // ed's, while it is one of dir's
+		if ed.isText() && strings.HasPrefix(ed.tree.Text, dir) {
+			return ed.tree.Text
+		}
+		return ""
+	}
 	var fmT, edT []time.Duration
 	for i := 0; fm.tree != nil && i < len(fm.tree.Kids)-1; i++ {
-		was := head(&ed.app)
-		t0 := time.Now()
+		was, t0 := file(), time.Now()
 		var gotFm, gotEd time.Duration
 		fm.pressed("j")
 		take(300*time.Millisecond, func(e news) {
-			if e.m != nil && e.m.Draw != nil {
-				if e.p == fm && gotFm == 0 {
-					gotFm = time.Since(t0)
-				}
-				moved := head(&ed.app) != was
-				if e.p == ed && gotEd == 0 && moved {
-					gotEd = time.Since(t0)
-				}
+			if e.m == nil || e.m.Draw == nil {
+				return
+			}
+			if e.p == fm && gotFm == 0 {
+				gotFm = time.Since(t0)
+			}
+			if e.p == ed && gotEd == 0 && file() != was {
+				gotEd = time.Since(t0)
 			}
 		})
 		fmT = append(fmT, gotFm)
-		if gotEd > 0 && strings.HasPrefix(head(&ed.app), dir) {
+		if gotEd > 0 && file() != "" {
 			edT = append(edT, gotEd)
 		}
 		frame(true)
 	}
-	say := func(what string, d []time.Duration) {
-		slices.Sort(d)
-		if len(d) > 0 {
-			t.Logf(
-				"%-34s median %8v  worst %8v  (%d)",
-				what,
-				d[len(d)/2].Round(100*time.Microsecond),
-				d[len(d)-1].Round(100*time.Microsecond),
-				len(d),
-			)
+	for _, c := range []struct {
+		what string
+		d    []time.Duration
+	}{
+		{"j to fm's redraw arriving", fmT},
+		{"j to ed showing the new file", edT},
+		{"gio: build a frame (cpu)", build},
+		{"gio: render it, offscreen", render},
+	} {
+		slices.Sort(c.d)
+		if n := len(c.d); n > 0 {
+			t.Logf("%-34s median %8v  worst %8v  (%d)", c.what,
+				c.d[n/2].Round(100*time.Microsecond),
+				c.d[n-1].Round(100*time.Microsecond), n)
 		}
 	}
-	say("j to fm's redraw arriving", fmT)
-	say("j to ed showing the new file", edT)
-	say("gio: build a frame (cpu)", build)
-	say("gio: render it, offscreen", render)
 }
