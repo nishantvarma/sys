@@ -9,63 +9,79 @@ import (
 	"testing"
 )
 
-// TestLog: the log keeps a line a place, under the verb that ran on it
-// (`sh/c:/one line per place/`): a select, c with no verb, moves a place's
-// line to the newest and keeps its verb, so a script o ran stays o, and
-// an act says its own; m leads with where you are, under its own line's
-// verb, and walks that line once, so 1 is one back. w's curation, places,
-// keeps a place, a file, at its newest mention, under the newest verb
-// that ran on it, and lets a place gone go. c, m and places are rc, and
-// the test skips without it.
+// logged is the log under home as a line, a place, under the verb that
+// ran on it, each (`sh/c:/one line per place/`).
+func logged(home string) string {
+	b, _ := os.ReadFile(filepath.Join(home, ".config", "sys", "log"))
+	return "log: " + strings.ReplaceAll(strings.TrimSpace(string(b)), "\n",
+		" | ") + "\n"
+}
+
+// TestLog: the log keeps a place once, under the last verb that ran on it.
 func TestLog(t *testing.T) {
 	if _, err := exec.LookPath("9"); err != nil {
 		t.Skip("no 9")
 	}
 	home, bin, work := t.TempDir(), t.TempDir(), t.TempDir()
 	scripts(t, bin, "c", "m", "places")
-	note := filepath.Join(work, "note")
-	script := filepath.Join(work, "sync")
-	os.WriteFile(note, nil, 0o644)
-	os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755)
+	plant(t, work, map[string]string{"note": note,
+		"build": "#!/bin/sh\n", "gone": ""})
 	// in no tmux, so that cur is the window none's
 	env := append(slices.DeleteFunc(os.Environ(), func(v string) bool {
 		return strings.HasPrefix(v, "TMUX")
 	}), "HOME="+home, "PATH="+bin+":"+os.Getenv("PATH"))
-	say := func(args ...string) string {
-		t.Helper()
-		c := exec.Command(filepath.Join(bin, args[0]), args[1:]...)
+	for _, s := range []struct {
+		run  []string
+		want string // what it says, then the log
+	}{
+		{[]string{"c", "-v", "o", "build"}, `build
+log: o build
+`},
+		{[]string{"c", "note"}, `note
+log: o build | c note
+`},
+		{[]string{"c", "build"}, `build
+log: c note | o build
+`},
+		{[]string{"m"}, `o build
+c note
+log: c note | o build
+`},
+		{[]string{"m", "1"}, `note
+log: c note | o build
+`},
+		{[]string{"c", "-v", "e", "build"}, `build
+log: c note | e build
+`},
+		{[]string{"c", "-v", "e", "note:3"}, `note
+log: c note | e build | e note:3
+`},
+		{[]string{"c", "note:5"}, `note
+log: c note | e build | e note:3 | c note:5
+`},
+		{[]string{"c", "-v", "e", "gone"}, `gone
+log: c note | e build | e note:3 | c note:5 | e gone
+`},
+		{[]string{"rm", "gone"},
+			`log: c note | e build | e note:3 | c note:5 | e gone
+`},
+		{[]string{"places"}, `log: e build | e note:5
+`},
+	} {
+		name := s.run[0]
+		if _, err := os.Stat(filepath.Join(bin, name)); err == nil {
+			name = filepath.Join(bin, name)
+		}
+		c := exec.Command(name, s.run[1:]...)
 		c.Env, c.Dir = env, work
 		out, err := c.CombinedOutput()
 		if err != nil {
-			t.Fatalf("%s: %v: %s", strings.Join(args, " "), err,
-				out)
+			t.Fatalf("%s: %v: %s", s.run, err, out)
 		}
-		return string(out)
-	}
-	say("c", "-v", "o", script)
-	say("c", note)
-	say("c", script)
-	want := "c " + note + "\no " + script + "\n"
-	if got := logged(home); got != want {
-		t.Errorf("a select after o logged %q, not %q", got, want)
-	}
-	if got, want := say("m"), "o "+script+"\nc "+note+"\n"; got != want {
-		t.Errorf("m said %q, not %q", got, want)
-	}
-	if got := say("m", "1"); got != note+"\n" {
-		t.Errorf("m 1 said %q, not one back, %s", got, note)
-	}
-	say("c", "-v", "e", script)
-	want = "c " + note + "\ne " + script + "\n"
-	if got := logged(home); got != want {
-		t.Errorf("an act after o logged %q, not %q", got, want)
-	}
-	gone := filepath.Join(work, "gone")
-	os.WriteFile(logOf(home), []byte("o "+script+"\ne "+note+":3\n"+
-		"c "+note+":7\ne "+gone+"\n"), 0o644)
-	say("places")
-	want = "o " + script + "\ne " + note + ":7\n"
-	if got := logged(home); got != want {
-		t.Errorf("places kept %q, not %q", got, want)
+		got := strings.ReplaceAll(string(out)+logged(home), work+"/",
+			"")
+		if got != s.want {
+			t.Errorf("%s: got\n%swant\n%s", s.run, got, s.want)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -17,67 +18,99 @@ type placed struct {
 	Kids   []placed
 	Tabs   []placed
 	Panel  bool
+	Face   bool
 }
 
-// spun is a tree of slots as a line: a split by its weight and its
-// slots, the other way from its parent's, in brackets, a slot by its name
-// and weight.
-func spun(ps []placed) string {
-	var out []string
+// spun is slots as text, a slot a line, two spaces a level: its weight,
+// its name and what runs in it, as a frame says them, and its part in the
+// frame; under it the slots it is split into, or its tabs.
+func spun(ps []placed, depth int) string {
+	s := ""
 	for _, p := range ps {
-		if len(p.Kids) > 0 {
-			split := "[" + spun(p.Kids) + "]" + itoa(p.Weight)
-			out = append(out, strings.TrimSpace(p.Name+" ")+split)
-			continue
+		line := strconv.Itoa(p.Weight) + " " + p.Name
+		if p.Run != "" {
+			line += "  " + p.Run
 		}
-		out = append(out, p.Name+itoa(p.Weight))
+		if p.Panel {
+			line += " [panel]"
+		}
+		if p.Face {
+			line += " [face]"
+		}
+		pad := strings.Repeat("  ", depth)
+		s += pad + strings.TrimSpace(line) + "\n"
+		s += spun(p.Kids, depth+1)
+		for _, tb := range p.Tabs {
+			s += pad + "  " + tb.Name + "  " + tb.Run + "\n"
+		}
 	}
-	return strings.Join(out, " ")
+	return s
 }
 
-func itoa(n int) string {
-	b, _ := json.Marshal(n)
-	return string(b)
-}
-
-// TestLayout: the first slot that keeps a shell is the frame's panel,
-// across the bottom, 38% high; the rest take room above it in the order
-// they come, a golden spiral: the first 62% at the right, each next 62% of
-// what is left, down and across in turn, the rest toward the bottom left;
-// the lines under a slot are its tabs; and a share on a slot's line is an
-// error, for the order gives the room.
+// TestLayout: the first shell is the panel, the rest a golden spiral above.
 func TestLayout(t *testing.T) {
-	studio := built(t)
-	slots := func(frame string) ([]placed, string) {
-		note := filepath.Join(t.TempDir(), "frame")
-		os.WriteFile(note, []byte(frame), 0o644)
-		c := exec.Command(studio, "slots", note)
-		out, err := c.CombinedOutput()
-		if err != nil {
-			return nil, string(out)
-		}
+	studio, dir := built(t), t.TempDir()
+	for _, c := range []struct{ frame, want string }{
+		{`studio
+fm  fm -f
+`, `100 fm  fm -f [face]
+`},
+		{`studio
+fm  fm -f
+shell
+`, `62 fm  fm -f [face]
+38 shell [panel]
+`},
+		{`studio
+view  ed -f
+fm  fm -f
+shell
+`, `62
+  38 fm  fm -f [face]
+  62 view  ed -f
+38 shell [panel]
+`},
+		{`studio
+source  ed -f
+shell
+outline  studio show outline
+build
+`, `62
+  38
+    62 outline  studio show outline
+    38 build
+  62 source  ed -f
+38 shell [panel]
+`},
+		{`studio
+view
+  source  ed -f
+  outline  studio show outline
+fm  fm -f
+`, `100
+  38 fm  fm -f [face]
+  62 view  ed -f
+    source  ed -f
+    outline  studio show outline
+`},
+		{`studio
+fm  62%  fm -f
+shell
+`, "frame:2: fm: a slot takes its room by its place in the order," +
+			" not by a share\n"},
+	} {
+		os.WriteFile(filepath.Join(dir, "frame"), []byte(c.frame),
+			0o644)
+		cmd := exec.Command(studio, "slots", "frame")
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		got := strings.ReplaceAll(string(out), dir+"/", "")
 		var ps []placed
-		if err := json.Unmarshal(out, &ps); err != nil {
-			t.Fatal(err)
+		if err == nil && json.Unmarshal(out, &ps) == nil {
+			got = spun(ps, 0)
 		}
-		return ps, ""
-	}
-	ps, why := slots("f\na  x\nb  y\nc\nd\n")
-	if why != "" {
-		t.Fatal(why)
-	}
-	if got := spun(ps); got != "[[b62 d38]38 a62]62 c38" ||
-		!ps[1].Panel {
-		t.Errorf("four slots: %s, the panel %v", got, ps[1].Panel)
-	}
-	ps, _ = slots("f\nview\n  one  x\n  two  y\nfm  fm\n")
-	if got := spun(ps); got != "[fm38 view62]100" ||
-		len(ps[0].Kids[1].Tabs) != 2 || ps[0].Kids[1].Run != "x" {
-		t.Errorf("a slot of tabs: %s, its tabs %v", got,
-			ps[0].Kids[1].Tabs)
-	}
-	if _, why := slots("f\na  40%  x\nb\n"); !strings.Contains(why,
-		"not by a share") {
-		t.Errorf("a share was taken: %q", why)
+		if got != c.want {
+			t.Errorf("%sgot\n%swant\n%s", c.frame, got, c.want)
+		}
 	}
 }
