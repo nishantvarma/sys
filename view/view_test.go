@@ -3,7 +3,6 @@ package view
 import (
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -11,28 +10,32 @@ import (
 	"sys/tty"
 )
 
-// sgr is a colour said in the terminal's words, for reading a screen
-// without its colours (plain).
-var sgr = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-
-// plain is what a drawing says, without its colours.
-func plain(s string) string { return sgr.ReplaceAllString(s, "") }
-
-// tree is a folder a with a folder b, the cursor on it, and a file c.
-func tree() *outline.Node {
-	return &outline.Node{ID: "/a", Text: "a", Kids: []*outline.Node{
-		{ID: "/a/b", Text: "b", Kind: "dir", Cur: true},
-		{ID: "/a/c", Text: "c", Kind: "file"},
-	}}
+// folder is the folder case, as fm sends one: sys's top level, the cursor
+// on its entry cur.
+func folder(cur int) *outline.Node {
+	n := &outline.Node{ID: "/sys", Text: "sys"}
+	for i, name := range []string{"design", "ed", "fm", "studio", "view",
+		"README"} {
+		n.Kids = append(n.Kids, &outline.Node{ID: "/sys/" + name,
+			Text: name, Kind: "dir", Cur: i == cur})
+	}
+	n.Kids[5].Kind = "file"
+	return n
 }
 
-// pair is a note drawn as a picture: two lanes, a box in each, and a
-// message down between them that carries a word.
-func pair() *outline.Node {
-	src := "t\nup\n  a\n    → b  go\nlow\n  b\n"
+// figure is the picture case: fm, in the program's lane, says draw to
+// term, in the view's.
+func figure() *outline.Node {
+	src := "messages\nprogram\n  fm\n    → term  draw\nview\n  term\n"
 	return &outline.Node{ID: "n", Kind: "picture",
 		Kids: outline.Text(strings.NewReader(src), "n")}
 }
+
+// sgr is a colour in the terminal's words; plain is a drawing without its
+// colours.
+var sgr = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func plain(s string) string { return sgr.ReplaceAllString(s, "") }
 
 // region is a view of n alone in a region w by h at the terminal's top
 // left, drawn: what it wrote, and the view.
@@ -43,127 +46,131 @@ func region(n *outline.Node, w, h int) (string, *Term) {
 	return v.drawn("hi"), v
 }
 
-// placed is the rows a region's drawing puts at their corners.
-var placed = regexp.MustCompile(`\x1b\[(\d+);(\d+)H`)
+// placed is a region's drawing as its rows: where each is put, and its
+// text between bars.
+func placed(out string) []string {
+	var rows []string
+	for _, r := range strings.Split(out, "\x1b[")[1:] {
+		at, text, ok := strings.Cut(r, "H")
+		if ok && strings.Contains(at, ";") {
+			rows = append(rows, at+"|"+plain(text)+"|")
+		} else if len(rows) > 0 { // a colour, inside the row
+			last := len(rows) - 1
+			rows[last] = rows[last][:len(rows[last])-1] +
+				plain("\x1b["+r) + "|"
+		}
+	}
+	return rows
+}
 
-// A region is drawn in its place and nowhere else: each of its h rows
-// starts at its own corner and is padded to its width, the header first
-// and the bottom line last.
+// TestRegion: a region is drawn in its place alone, each row at its own
+// corner, padded to its width.
 func TestRegion(t *testing.T) {
 	v := New(nil, "")
 	v.In(10, 2, 20, 6)
-	v.last = tree()
-	out := v.drawn("hi")
-	locs := placed.FindAllStringSubmatchIndex(out, -1)
-	if len(locs) != 6 {
-		t.Fatalf("%d rows placed, want 6", len(locs))
+	v.last = folder(0)
+	want := []string{
+		"3;11| /sys / design      |",
+		"4;11|▌ 1  design/        |",
+		"5;11|  2  ed/            |",
+		"6;11|  3  fm/            |",
+		"7;11| +3                 |",
+		"8;11| hi             1/6 |",
 	}
-	for i, l := range locs {
-		row, col := out[l[2]:l[3]], out[l[4]:l[5]]
-		if row != strconv.Itoa(3+i) || col != "11" {
-			t.Errorf("row %d at %s;%s, want %d;11", i, row, col,
-				3+i)
-		}
-		end := len(out)
-		if i+1 < len(locs) {
-			end = locs[i+1][0]
-		}
-		if w := tty.Width(out[l[1]:end]); w != 20 {
-			t.Errorf("row %d is %d wide, want 20", i, w)
-		}
-	}
-	for _, want := range []string{"/a / b", "b/", "c", "hi", "1/2"} {
-		if !strings.Contains(plain(out), want) {
-			t.Errorf("no %q in the region", want)
-		}
-	}
-	if strings.Contains(out, tty.ClrEol) {
-		t.Error("a region clears to the end of the terminal's line")
+	if got := placed(v.drawn("hi")); !equal(got, want) {
+		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"),
+			strings.Join(want, "\n"))
 	}
 }
 
-// A region too small for the tree draws no more rows than it has: one
-// row is the bottom line alone, and none draws nothing; a narrow one's
-// count of rows unseen is cut to its width.
+// equal is whether two lists of lines are the same.
+func equal(a, b []string) bool {
+	return strings.Join(a, "\n") == strings.Join(b, "\n")
+}
+
+// TestSmall: a region draws no more rows than it has, the bottom line
+// first to stay, each cut to its width.
 func TestSmall(t *testing.T) {
-	for h := 0; h <= 3; h++ {
-		out, _ := region(tree(), 20, h)
-		if n := len(placed.FindAllString(out, -1)); n != h {
-			t.Errorf("%d rows high: %d rows placed", h, n)
-		}
-	}
-	out, _ := region(tree(), 2, 3)
-	for _, l := range placed.Split(out, -1)[1:] {
-		if w := tty.Width(l); w > 2 {
-			t.Errorf("2 wide: a row is %d wide: %q", w, l)
+	for _, c := range []struct {
+		w, h int
+		want []string
+	}{
+		{20, 0, nil},
+		{20, 1, []string{"1;1| hi             1/6 |"}},
+		{20, 2, []string{"1;1| /sys / design      |",
+			"2;1| hi             1/6 |"}},
+		{20, 3, []string{"1;1| /sys / design      |",
+			"2;1| +6                 |",
+			"3;1| hi             1/6 |"}},
+		{2, 3, []string{"1;1| …|", "2;1| …|", "3;1|1…|"}},
+	} {
+		out, _ := region(folder(0), c.w, c.h)
+		if got := placed(out); !equal(got, c.want) {
+			t.Errorf("%d by %d: %q, want %q", c.w, c.h, got,
+				c.want)
 		}
 	}
 }
 
-// A name holding control characters is drawn with ? for each: it cannot
-// move the cursor or clear the screen.
+// TestPrintable: a control character in a name is drawn as ?, moving
+// nothing.
 func TestPrintable(t *testing.T) {
-	n := tree()
-	n.Kids[1].Text = "x\x1b[2Jy"
-	out, _ := region(n, 30, 6)
-	if strings.Contains(out, "\x1b[2J") || !strings.Contains(out,
-		"x?[2Jy") {
-		t.Errorf("the name is drawn raw: %q", out)
+	n := folder(0)
+	n.Kids[5].Text = "READ\x1b[2JME"
+	_, v := region(n, 30, 13)
+	if got := shown(v)[10]; got != "  6  READ?[2JME" {
+		t.Errorf("got %q", got)
 	}
 }
 
-// The bar names each tab, the one shown lit, and a press on a name names
-// that tab.
+// TestBar: the bar names each tab in a chip, the one shown lit, and says
+// where each chip stands.
 func TestBar(t *testing.T) {
-	names := []string{"source", "outline", "render"}
-	runs, at := Bar(names, 1, 60)
+	runs, at := Bar([]string{"source", "outline", "render"}, 1, 60)
 	text := ""
 	for _, r := range runs {
 		text += r.Text
 	}
-	if len([]rune(text)) != 60 ||
-		!strings.HasPrefix(text, "  source  outline  render ") {
-		t.Errorf("bar: %q", text)
+	want := "  source  outline  render " + strings.Repeat(" ", 34)
+	if text != want {
+		t.Errorf("bar %q, want %q", text, want)
 	}
-	for _, r := range runs {
-		if r.Text == " outline " && (r.Ground != tty.Rule || !r.Bold) {
-			t.Errorf("the tab shown is not lit: %+v", r)
-		}
+	lit := Run{Text: " outline ", Color: tty.Fore, Ground: tty.Rule,
+		Bold: true}
+	if runs[2] != lit {
+		t.Errorf("the tab shown: %+v, want %+v", runs[2], lit)
 	}
-	if len(at) != 3 || at[2].Name != "render" || at[2].From != 18 {
-		t.Errorf("chips: %+v", at)
+	chips := []Chip{{1, 9, "source"}, {9, 18, "outline"},
+		{18, 26, "render"}}
+	if fmt.Sprint(at) != fmt.Sprint(chips) {
+		t.Errorf("chips %v, want %v", at, chips)
 	}
 }
 
-// A move moves the view's own cursor too, so that a burst of keys, which
-// a program draws only after the last, goes on from the move before: j j
-// is two rows down, not one twice. The tree the program sent stays as it
-// sent it, a message the view reads and never writes.
+// TestBurst: a move moves the view's own cursor, so j j is two rows on;
+// the program's tree is never written.
 func TestBurst(t *testing.T) {
-	n := &outline.Node{ID: "/a", Kids: []*outline.Node{
-		{ID: "/a/b", Text: "b", Cur: true}, {ID: "/a/c", Text: "c"},
-		{ID: "/a/d", Text: "d"}}}
+	n := folder(0)
 	_, v := region(n, 20, 8)
 	v.Handle(tty.Key{Rune: 'j'})
-	if ev, _ := v.Handle(tty.Key{Rune: 'j'}); ev.Node != "/a/d" {
-		t.Errorf("j j landed on %q, not /a/d", ev.Node)
+	if ev, _ := v.Handle(tty.Key{Rune: 'j'}); ev.Node != "/sys/fm" {
+		t.Errorf("j j: %q, want /sys/fm", ev.Node)
 	}
 	if !n.Kids[0].Cur || n.Kids[2].Cur {
 		t.Error("a move wrote the cursor into the program's tree")
 	}
 }
 
-// A key given to the view moves its cursor and hands the program only
-// where it landed; t is the view's own, and the program hears nothing; a
-// digit, and any key not the view's, is the program's.
+// TestHandle: a key moves the view's cursor and hands the program where
+// it landed; t is the view's; any other key the program's.
 func TestHandle(t *testing.T) {
-	_, v := region(tree(), 20, 6)
+	_, v := region(folder(0), 20, 6)
 	for _, c := range []struct {
 		key        rune
 		name, node string
 		theirs     bool
 	}{
-		{'j', "", "/a/c", true},
+		{'j', "", "/sys/ed", true},
 		{'t', "", "", false},
 		{'2', "2", "", true},
 		{'x', "x", "", true},
@@ -176,11 +183,10 @@ func TestHandle(t *testing.T) {
 	}
 }
 
-// In a picture only scrolling is the view's: j a line down, g to the top,
-// G to the bottom, where drawing stops it at the last page; t, a digit,
-// and a move's left and right are the program's.
+// TestScroll: in a picture j g G scroll it, G to its last page; t, a
+// digit and ← are the program's.
 func TestScroll(t *testing.T) {
-	_, v := region(pair(), 20, 6)
+	_, v := region(figure(), 20, 6)
 	for _, c := range []struct {
 		key    tty.Key
 		top    int
@@ -191,75 +197,74 @@ func TestScroll(t *testing.T) {
 		{tty.Key{Rune: '3'}, 1, true},
 		{tty.Key{Name: tty.KLeft}, 1, true},
 		{tty.Key{Rune: 'g'}, 0, false},
+		{tty.Key{Rune: 'G'}, 9, false}, // 13 lines, 4 shown
 	} {
 		ev, ok := v.Handle(c.key)
+		v.drawn("")
 		if ok != c.theirs || v.top != c.top ||
 			ok && ev.Name != c.key.Token() {
 			t.Errorf("%s: %+v %v top %d, want top %d",
 				c.key.Token(), ev, ok, v.top, c.top)
 		}
 	}
-	v.Handle(tty.Key{Rune: 'G'})
-	v.drawn("")
-	if v.top != 9 {
-		t.Errorf("G drew at top %d, want 9: 13 lines, 4 shown", v.top)
-	}
 	if v.lay != 0 {
 		t.Errorf("t in a picture turned the layout to %d", v.lay)
 	}
 }
 
-// A picture scrolled down stays where it is while its tree is drawn again,
-// and starts at its top when the tree is another.
+// TestTop: a picture scrolled stays where it is when drawn again, and
+// starts at its top when the tree is another.
 func TestTop(t *testing.T) {
-	_, v := region(pair(), 20, 6)
+	_, v := region(figure(), 20, 6)
 	v.Handle(tty.Key{Rune: 'j'})
-	v.Draw(pair(), "", nil)
-	if v.top != 1 {
-		t.Errorf("drawn again: top %d, want 1", v.top)
-	}
-	other := pair()
+	other := figure()
 	other.ID = "m"
-	v.Draw(other, "", nil)
-	if v.top != 0 {
-		t.Errorf("another tree: top %d, want 0", v.top)
+	for _, c := range []struct {
+		tree *outline.Node
+		top  int
+	}{
+		{figure(), 1},
+		{other, 0},
+	} {
+		if v.Draw(c.tree, "", nil); v.top != c.top {
+			t.Errorf("%s: top %d, want %d", c.tree.ID, v.top,
+				c.top)
+		}
 	}
 }
 
-// A cell names the node drawn there: on the head, the last part of the
-// path the cursor's and each part before it its folder; as a list, a
-// row's anywhere on its line; as thumbs, a card's, not its margin or the
-// gap after it; as a picture, its part or its message's word; nothing in
-// the chrome, below the rows, or off the view.
+// TestAt: a cell names what is drawn there: a part of the head's path, a
+// row anywhere on its line, a card but its margin and gap, a picture's
+// box and a message's word; nothing else.
 func TestAt(t *testing.T) {
-	_, list := region(tree(), 40, 12)
+	_, list := region(folder(0), 40, 12)
 	thumbs := New(nil, "")
 	thumbs.In(0, 0, 60, 12)
-	thumbs.last, thumbs.lay = tree(), 1
+	thumbs.last, thumbs.lay = folder(0), 1
 	thumbs.drawn("")
-	_, fig := region(pair(), 20, 22)
+	_, fig := region(figure(), 20, 22)
 	for _, c := range []struct {
 		v    *Term
 		x, y int
 		want string
 	}{
-		{list, 0, 0, "/a"},
-		{list, 3, 0, "/a"},
-		{list, 6, 0, "/a/b"},
+		{list, 0, 0, "/sys"},
+		{list, 3, 0, "/sys"},
+		{list, 8, 0, "/sys/design"},
 		{list, 3, 3, ""},
-		{list, 3, 5, "/a/b"},
-		{list, 39, 6, "/a/c"},
-		{list, 3, 7, ""},
+		{list, 3, 5, "/sys/design"},
+		{list, 39, 6, "/sys/ed"},
+		{list, 3, 11, ""},
 		{list, 3, 30, ""},
 		{thumbs, 0, 5, ""},
-		{thumbs, 1, 5, "/a/b"},
-		{thumbs, 22, 6, "/a/b"},
+		{thumbs, 1, 5, "/sys/design"},
+		{thumbs, 22, 6, "/sys/design"},
 		{thumbs, 23, 6, ""},
-		{thumbs, 25, 5, "/a/c"},
+		{thumbs, 25, 5, "/sys/ed"},
 		{fig, 0, 0, "n"},
-		{fig, 9, 5, "n:3"},
-		{fig, 11, 9, "n:4"},
-		{fig, 9, 8, ""},
+		{fig, 12, 5, "n:3"},
+		{fig, 17, 9, "n:4"},
+		{fig, 15, 8, ""},
 	} {
 		if got := c.v.At(c.x, c.y); got != c.want {
 			t.Errorf("%d,%d: %q, want %q", c.x, c.y, got, c.want)
@@ -267,56 +272,60 @@ func TestAt(t *testing.T) {
 	}
 }
 
-// The two layouts of tree, each drawn in a region 40 by 12 and read
-// without its colours: the head says where the cursor is, from home, or,
-// as thumbs, the folder the cards are, and the keys; a rule; the layouts,
-// the one in use lit; then the folder, its rows numbered; or thumbs, a
-// card a thing, its kind's word under its name. The cursor's row, or
-// card, is on the bar, with the accent's edge.
+// TestLayouts: the folder as rows, numbered, and as thumbs, a card a
+// thing; the layout in use lit and the cursor's on the bar.
 func TestLayouts(t *testing.T) {
-	top := []string{
-		" b                            t  layout",
-		strings.Repeat("─", 40),
-		"",
-		" rows  thumbs",
-		"",
-	}
-	rows := []string{"▌ 1  b/", "  2  c", "", "", "", ""}
-	cards := []string{" ▌b/", "  folder", "", "  c", "  file", ""}
-	home := append([]string{" ~                            t  layout"},
-		top[1:5]...)
-	for lay, want := range [][]string{
-		append(top[:5:5], rows...),
-		append(home, cards...),
-	} {
-		v := New(nil, "/a")
-		v.In(0, 0, 40, 12)
-		v.last, v.lay = tree(), lay
-		v.drawn("")
-		var got []string
-		for _, l := range v.drew {
-			text := strings.TrimRight(plain(l.text()), " ")
-			got = append(got, text)
+	for lay, want := range []string{`
+ design                       t  layout
+────────────────────────────────────────
+
+ rows  thumbs
+
+▌ 1  design/
+  2  ed/
+  3  fm/
+  4  studio/
+  5  view/
+  6  README
+
+                                    1/6`, `
+ ~                            t  layout
+────────────────────────────────────────
+
+ rows  thumbs
+
+ ▌design/
+  folder
+
+  ed/
+  folder
+ +4
+
+                                    1/6`} {
+		v := New(nil, "/sys")
+		v.In(0, 0, 40, 13)
+		v.last, v.lay = folder(0), lay
+		if got := screen(v); got != want {
+			t.Errorf("%s:%s\nwant:%s", layouts[lay], got, want)
 		}
-		if g, w := strings.Join(got, "\n"), strings.Join(want,
-			"\n"); g != w {
-			t.Errorf("%s:\n%s\nwant:\n%s", layouts[lay], g, w)
+		name, other := layouts[lay], layouts[1-lay]
+		for _, r := range []Run{
+			{Text: name, Color: tty.Accent, Bold: true},
+			{Text: other, Color: tty.Quiet},
+		} {
+			if got := run(v, 3, r.Text); got != r {
+				t.Errorf("%s: %+v, want %+v", name, got, r)
+			}
 		}
-		lit := tty.Paint(v.layout(), tty.Accent, tty.Ground, true)
-		if !strings.Contains(v.drew[3].text(), lit) {
-			t.Errorf("%s: the layout in use is not lit",
-				layouts[lay])
-		}
-		if !strings.Contains(v.drew[5].text(), "48;2;28;42;61") {
-			t.Errorf("%s: the cursor is not on the bar",
-				layouts[lay])
+		if bg := run(v, 5, "design").Ground; bg != tty.Bar {
+			t.Errorf("%s: the cursor on %q, not the bar", name, bg)
 		}
 	}
 }
 
-// A folder's facts stand in one column: from 46, past the longest name
-// that has them while there is room, else left enough to fit, the name
-// cut short before them; not at all where no name would fit beside them.
+// TestFacts: a folder's facts stand in one column: from 46, past the
+// longest name that has them, else left enough to fit, the name then cut;
+// none where no name would fit beside them.
 func TestFacts(t *testing.T) {
 	long := strings.Repeat("n", 50)
 	for _, c := range []struct {
@@ -325,190 +334,173 @@ func TestFacts(t *testing.T) {
 		at    int
 		whole bool
 	}{
-		{60, "c", 46, true},   // from column 46
-		{40, "c", 31, true},   // left enough to fit
-		{90, long, 57, true},  // past the longest name, which stays
-		{60, long, 51, false}, // the name cut short before them
-		{20, "c", -1, true},   // too narrow: the name alone
+		{60, "ed", 46, true},
+		{40, "ed", 31, true},
+		{90, long, 58, true}, // past its name and its mark
+		{60, long, 51, false},
+		{20, "ed", -1, true},
 	} {
-		v := New(nil, "/a")
-		v.In(0, 0, c.w, 12)
-		v.last = tree()
-		v.last.Kids[1].Text = c.name
-		v.last.Kids[1].Tags = []string{"640   1h"}
-		v.drawn("")
-		got := plain(v.drew[6].text())
+		n := folder(0)
+		n.Kids[1].Text, n.Kids[1].Tags = c.name, []string{"640   1h"}
+		_, v := region(n, c.w, 13)
+		got := shown(v)[6]
 		at := strings.Index(got, "640   1h")
 		if at >= 0 {
 			at = tty.Width(got[:at]) // a column, not a byte
 		}
-		if at != c.at {
-			t.Errorf("%d wide, a name of %d: facts at %d in %q",
-				c.w, len(c.name), at, got)
-		}
-		if strings.Contains(got, c.name) != c.whole {
-			t.Errorf("%d wide, a name of %d: whole is %v in %q",
-				c.w, len(c.name), !c.whole, got)
+		if at != c.at || strings.Contains(got, c.name) != c.whole {
+			t.Errorf("%d wide, %d long: facts at %d in %q", c.w,
+				len(c.name), at, got)
 		}
 	}
 }
 
-// A host that is no terminal gets the screen as runs: as many lines as
-// its region is high, the bottom line last, saying what the terminal's
-// would, and the cursor's row on the bar.
+// TestLines: a host that is no terminal gets the screen as runs, the
+// bottom line last, the cursor's row on the bar.
 func TestLines(t *testing.T) {
-	v := New(nil, "/a")
-	v.In(0, 0, 40, 12)
-	v.Draw(tree(), "hi", nil)
-	lines := v.Lines()
-	if len(lines) != 12 {
-		t.Fatalf("%d lines, want 12", len(lines))
+	v := New(nil, "/sys")
+	v.In(0, 0, 40, 13)
+	v.Draw(folder(0), "hi", nil)
+	want := `
+ design                       t  layout
+────────────────────────────────────────
+
+ rows  thumbs
+
+▌ 1  design/
+  2  ed/
+  3  fm/
+  4  studio/
+  5  view/
+  6  README
+
+ hi                                 1/6`
+	if got := screen(v); got != want {
+		t.Errorf("got:%s\nwant:%s", got, want)
 	}
-	say := func(rs []Run) string {
-		var b strings.Builder
-		for _, r := range rs {
-			b.WriteString(r.Text)
-		}
-		return strings.TrimRight(b.String(), " ")
-	}
-	for i, want := range map[int]string{
-		0:  " b" + strings.Repeat(" ", 28) + "t  layout",
-		5:  "▌ 1  b/",
-		11: " hi" + strings.Repeat(" ", 33) + "1/2",
-	} {
-		if got := say(lines[i]); got != want {
-			t.Errorf("line %d: %q, want %q", i, got, want)
-		}
-	}
-	if bg := lines[5][0].Ground; bg != tty.Bar {
-		t.Errorf("the cursor's row is on %q, not the bar", bg)
+	if bg := v.Lines()[5][0].Ground; bg != tty.Bar {
+		t.Errorf("the cursor's row on %q, not the bar", bg)
 	}
 }
 
-// vi's h j k l are the arrows: as thumbs, l and h go a card on and back;
-// as rows, which have no left or right, the program hears h as left and l
-// as right, to go out and in.
+// TestVi: h j k l are the arrows: as thumbs l and h go a card on and
+// back; as rows the program hears them as → and ←.
 func TestVi(t *testing.T) {
 	thumbs := New(nil, "")
 	thumbs.In(0, 0, 60, 12)
-	thumbs.last, thumbs.lay = tree(), 1
+	thumbs.last, thumbs.lay = folder(0), 1
 	thumbs.drawn("")
-	if ev, _ := thumbs.Handle(tty.Key{Name: "l"}); ev.Node != "/a/c" {
-		t.Errorf("thumbs: l goes to %q, not /a/c", ev.Node)
-	}
-	thumbs.last.Kids[0].Cur, thumbs.last.Kids[1].Cur = false, true
-	if ev, _ := thumbs.Handle(tty.Key{Name: "h"}); ev.Node != "/a/b" {
-		t.Errorf("thumbs: h goes to %q, not /a/b", ev.Node)
-	}
-	_, list := region(tree(), 40, 12)
-	for k, want := range map[string]string{"h": tty.KLeft,
-		"l": tty.KRight} {
-		if ev, _ := list.Handle(tty.Key{Name: k}); ev.Name != want {
-			t.Errorf("rows: %s is heard as %q", k, ev.Name)
+	_, rows := region(folder(0), 40, 12)
+	for _, c := range []struct {
+		v          *Term
+		key        string
+		name, node string
+	}{
+		{thumbs, "l", "", "/sys/ed"},
+		{thumbs, "h", "", "/sys/design"},
+		{rows, "h", tty.KLeft, ""},
+		{rows, "l", tty.KRight, ""},
+	} {
+		ev, _ := c.v.Handle(tty.Key{Name: c.key})
+		if ev.Name != c.name || ev.Node != c.node {
+			t.Errorf("%s: %+v, want %q %q", c.key, ev, c.name,
+				c.node)
 		}
 	}
 }
 
-// A left press names what it falls on, at a cell the terminal counts from
-// 1 and the view, in its region, from its own corner; a second soon after
-// on the same cell, as a right press does, is enter on it, the program's
-// open, but on the head's path a right press goes there as a left one
-// does; a middle press hands it to the shell and says nothing to the
-// program; the wheel moves the cursor. A left press on the head's chip,
-// t, turns the layout, and so does one on the other layout's name. Each
-// comes through Handle, as a host that reads the terminal hands it on.
+// TestMouse: a left press names what it falls on, a second soon after on
+// its cell is enter, as a right press is, but on the head's path; a
+// middle press hands it to the shell; the wheel moves; a press on t or
+// on the other layout's name turns the layout.
 func TestMouse(t *testing.T) {
 	t.Setenv("PATH", "") // no p to send anything with
 	v := New(nil, "")
 	v.In(0, 2, 40, 12)
-	v.last = tree()
+	v.last = folder(0)
 	v.drawn("")
 	at := func(b, x, y int) tty.Key {
 		return tty.Key{Name: tty.KMouse, Button: b, X: x, Y: y}
 	}
+	move := func(id string) outline.Key { return outline.Key{Node: id} }
+	enter := func(id string) outline.Key {
+		return outline.Key{Name: tty.KEnter, Node: id}
+	}
 	for i, c := range []struct {
-		k          tty.Key
-		said       bool
-		name, node string
+		k      tty.Key
+		said   bool
+		ev     outline.Key
+		layout string
 	}{
-		{at(tty.MLeft, 4, 9), true, "", "/a/c"},
-		{at(tty.MLeft, 4, 9), true, tty.KEnter, "/a/c"},
-		{at(tty.MRight, 4, 8), true, tty.KEnter, "/a/b"},
-		{at(tty.MRight, 3, 3), true, "", "/a"},
-		{at(tty.MMiddle, 4, 9), false, "", ""},
-		{at(tty.MWheelDown, 0, 0), true, "", "/a/c"},
+		{at(tty.MLeft, 4, 9), true, move("/sys/ed"), "rows"},
+		{at(tty.MLeft, 4, 9), true, enter("/sys/ed"), "rows"},
+		{at(tty.MRight, 4, 8), true, enter("/sys/design"), "rows"},
+		{at(tty.MRight, 3, 3), true, move("/sys"), "rows"},
+		{at(tty.MMiddle, 4, 9), false, move(""), "rows"},
+		{at(tty.MWheelDown, 0, 0), true, move("/sys/ed"), "rows"},
+		{at(tty.MLeft, 31, 3), false, move(""), "thumbs"}, // on t
+		{at(tty.MLeft, 3, 6), false, move(""), "rows"},    // on rows
 	} {
 		ev, said := v.Handle(c.k)
-		if said != c.said || ev.Name != c.name || ev.Node != c.node {
-			t.Errorf("%d: %v %q on %q, want %v %q on %q", i, said,
-				ev.Name, ev.Node, c.said, c.name, c.node)
+		v.drawn("")
+		if said != c.said || ev != c.ev || v.layout() != c.layout {
+			t.Errorf("%d: %v %+v %s; want %v %+v %s", i, said, ev,
+				v.layout(), c.said, c.ev, c.layout)
 		}
-	}
-	// the chip stands at the head's right: " t  layout", 10 wide
-	if _, said := v.Handle(at(tty.MLeft, 31, 3)); said ||
-		v.layout() != "thumbs" {
-		t.Errorf("a press on the t chip left the layout %s",
-			v.layout())
-	}
-	v.drawn("")
-	if _, said := v.Handle(at(tty.MLeft, 3, 6)); said ||
-		v.layout() != "rows" {
-		t.Errorf("a press on rows left the layout %s", v.layout())
 	}
 }
 
-// TestBehind: a program down a pipe draws each move as it hears it, late.
-// A draw on a row the view's own moves went through keeps the cursor
-// where they went; one on their last row, or on another, is the
-// program's.
+// TestBehind: a program down a pipe draws each move late; a draw on a row
+// the view's moves went through keeps the cursor where they went, one on
+// their last, or on another, is the program's.
 func TestBehind(t *testing.T) {
-	on := func(cur int) *outline.Node { // six rows, the cursor on cur
-		n := &outline.Node{ID: "/a", Text: "a"}
-		for i := range 6 {
-			id := fmt.Sprintf("/a/%d", i)
-			n.Kids = append(n.Kids, &outline.Node{ID: id,
-				Text: strconv.Itoa(i), Cur: i == cur})
-		}
-		return n
-	}
 	v := New(nil, "")
 	v.In(0, 0, 40, 20)
-	v.Draw(on(0), "", nil)
+	v.Draw(folder(0), "", nil)
 	for range 3 {
 		v.Handle(tty.Key{Name: tty.KDown})
 	}
-	for _, c := range []struct{ drawn, want int }{
-		{1, 3}, // the program has heard the first move alone
-		{2, 3},
-		{3, 3}, // and now all three
-		{5, 5}, // a move of its own
+	for _, c := range []struct {
+		drawn int
+		want  string
+	}{
+		{1, "/sys/studio"}, // the program has heard the first move
+		{2, "/sys/studio"},
+		{3, "/sys/studio"}, // and all three
+		{5, "/sys/README"}, // a move of its own
 	} {
-		v.Draw(on(c.drawn), "", nil)
-		if got := v.cursor().ID; got != fmt.Sprintf("/a/%d", c.want) {
-			t.Errorf("drawn on %d, the cursor is on %s, not /a/%d",
-				c.drawn, got, c.want)
+		v.Draw(folder(c.drawn), "", nil)
+		if got := v.cursor().ID; got != c.want {
+			t.Errorf("drawn on %d: %s, want %s", c.drawn, got,
+				c.want)
 		}
 	}
 }
 
 // TestPlace: on a row that names no place, a diff's removed line, the head
-// names the thing the tree is of, the file; on a line kept, that line.
+// names the file; on a line kept, that line.
 func TestPlace(t *testing.T) {
-	n := &outline.Node{ID: "/a/f", Text: "/a/f", Kids: []*outline.Node{
-		{ID: "/a/f:1", Kind: "same", Text: " a"},
-		{ID: "diff#2", Kind: "del", Text: "-b", Cur: true}}}
+	n := &outline.Node{ID: "/sys/design/view", Text: "/sys/design/view",
+		Kids: []*outline.Node{
+			{ID: "/sys/design/view:1", Kind: "same",
+				Text: " view: a program and its view"},
+			{ID: "diff#2", Kind: "del", Text: "-cells, not nodes",
+				Cur: true}}}
 	v := New(nil, "")
 	v.In(0, 0, 40, 12)
 	v.Draw(n, "", nil)
-	head := func() string { // the head's place, its chip let go
-		h := strings.TrimSuffix(shown(v)[0], "t  layout")
-		return strings.TrimSpace(h)
-	}
-	if h := head(); h != "/a / f" {
-		t.Errorf("on a removed line the head is %q, not the file", h)
-	}
-	v.Handle(tty.Key{Name: tty.KUp})
-	if h := head(); h != "/a / f :  a" {
-		t.Errorf("on a kept line the head is %q, not its line", h)
+	for _, c := range []struct {
+		key  string
+		want string
+	}{
+		{"", " /sys / design / view         t  layout"},
+		{tty.KUp, " … / view :  view: a program an…"},
+	} {
+		if c.key != "" {
+			v.Handle(tty.Key{Name: c.key})
+		}
+		if got := shown(v)[0]; got != c.want {
+			t.Errorf("%q: head %q, want %q", c.key, got, c.want)
+		}
 	}
 }
