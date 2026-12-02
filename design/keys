@@ -9,11 +9,17 @@ editor has, and the view hands it on by name, as it hands on a click.
 	pgup pgdn   a page
 	shift       on any of these: the anchor stays, and the selection
 	            grows or shrinks to where the caret goes
-	delete      what is after the caret, or what is selected
+	backspace   the rune before the caret, and delete the one after, or
+	delete      what is selected; with ctrl a word
 	ctrl-a      all
 	ctrl-x c v  cut, copy, paste, through X's clipboard
 	ctrl-z y    undo, redo
 	ctrl-s      save
+
+A word is a run of letters, digits and _, or of other marks, blanks
+between (`tty/line.go:/func Class/`). Ctrl's step goes a word along the
+line and stops at its start and end, crossing the break only from there,
+as a plain editor's does.
 
 The case, carried through: the caret at the start of Its lines ran short.
 
@@ -27,7 +33,9 @@ The name is the message
   A view names a key and what is held with it: C- for ctrl and S- for
   shift, ctrl first, C-S-RIGHT (`tty/term.go:/func Held/`). tty reads
   them from the bytes a terminal sends, as xterm sends them, which st
-  does once a program asks, as ed does (`tty/screen.go:/KeysOn/`); gio
+  does once a program asks, as ed does (`tty/screen.go:/KeysOn/`), and
+  backspace is the terminal's erase, as stty says it, the other of ^H
+  and ^? being ctrl and backspace (`tty/term.go:/func erases/`); gio
   reads them from its window's events (`gio/main.go:/func keyName/`).
   A program binds the names and never the bytes, so a key reaches it
   alike from a terminal, a window or a test, and a name it has no use
@@ -39,10 +47,16 @@ The caret sits between runes
   on runes instead, its caret holding one, and there the same keys mean
   the same ideas in its terms: shift-right holds the caret's rune and the
   next. ed's insert is a plain editor's (`design/ed:/in insert the ends/`),
-  and its normal reads every key here too.
+  and its normal reads these keys too, but backspace, which is insert's.
+
+A prompt's line is a text too
+  ed's / and :, and fm's asks, edit their line by these keys, on the
+  terminal and in gio's window alike, through one function
+  (`tty/line.go:/func Edit/`): the arrows, home and end, ctrl's words,
+  backspace and delete, a paste, ctrl-v's too. A line holds no
+  selection, so shift, ctrl-a, ctrl-x and c, and ctrl-z and y are a
+  text's.
 
 Not here
-  ctrl and backspace, a word back: a terminal sends it as ^H, which is
-  backspace itself where a terminal's backspace is ^H. st has no ctrl and
-  home, and sends home. A prompt's line, ed's / and :, hears these names
-  but acts on the arrows alone, as yet.
+  ctrl and home in st: st has no row for it in its config.h, and sends
+  home.

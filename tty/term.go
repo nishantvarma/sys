@@ -102,6 +102,7 @@ type Term struct {
 	focus bool     // focus reporting asked for, so Suspend lends it out
 	mouse bool     // mouse reporting asked for, lent out the same way
 	frame []string // the rows Frame wrote last; nil when none are known
+	backH bool     // backspace sends ^H (erases), so ^? is ctrl's
 }
 
 // New puts stdin in raw mode and returns the driver.
@@ -115,9 +116,21 @@ func New() (*Term, error) {
 		fd:    fd,
 		state: state,
 		out:   bufio.NewWriter(os.Stdout),
+		backH: erases(fd) == 0x08,
 	}
 	t.watchResize()
 	return t, nil
+}
+
+// erases is the byte the terminal at fd sends for backspace, its erase as
+// stty says it: ^? on most, ^H on a few. A terminal sends the other of the
+// two for ctrl and backspace, as st and xterm do, and tmux passes both on.
+func erases(fd int) byte {
+	tio, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+	if err != nil {
+		return 0x7f
+	}
+	return tio.Cc[unix.VERASE]
 }
 
 // watchResize forwards SIGWINCH onto a self-pipe so ReadKey can poll for a
@@ -282,7 +295,7 @@ func (t *Term) ReadKey() (Key, bool) {
 			data := make([]byte, len(t.rest)+n)
 			copy(data, t.rest)
 			copy(data[len(t.rest):], buf[:n])
-			keys, rest := parseKeys(data)
+			keys, rest := parseKeys(data, t.backH)
 			t.rest, t.queue = rest, append(t.queue, keys...)
 		}
 		if err != nil && len(t.queue) == 0 {
@@ -356,7 +369,9 @@ func mouseKey(button, x, y int, up bool) Key {
 	return Key{Name: name, X: x, Y: y, Button: button}
 }
 
-func parseKeys(b []byte) ([]Key, []byte) {
+// parseKeys decodes the keys in b, and hands back a sequence it holds
+// unfinished. backH: backspace is ^H, and ^? ctrl and backspace (erases).
+func parseKeys(b []byte, backH bool) ([]Key, []byte) {
 	var ks []Key
 	for i := 0; i < len(b); {
 		c := b[i]
@@ -375,7 +390,11 @@ func parseKeys(b []byte) ([]Key, []byte) {
 			ks = append(ks, Key{Name: KTab})
 			i++
 		case c == 0x7f || c == 0x08:
-			ks = append(ks, Key{Name: KBack})
+			name := KBack
+			if (c == 0x08) != backH {
+				name = "C-" + KBack
+			}
+			ks = append(ks, Key{Name: name})
 			i++
 		case c == 0x03:
 			ks = append(ks, Key{Name: KInt})
@@ -503,10 +522,14 @@ var moves = map[string]bool{KUp: true, KDown: true, KLeft: true,
 // Held is a key's name with ctrl or shift held, as every view names it:
 // C- and S- before it, ctrl first, C-S-LEFT. tty reads the modifiers
 // from what a terminal sends, gio from its window's events. They are
-// named on the keys that move, and delete; any other modifier, and one on
-// any other key, reads as none, as a terminal sends shift and return as
-// return.
+// named on the keys that move, and delete, and ctrl on backspace, which a
+// terminal sends as a byte of its own (erases); any other modifier, and
+// one on any other key, reads as none, as a terminal sends shift and
+// return as return.
 func Held(name string, ctrl, shift bool) string {
+	if name == KBack && ctrl {
+		return "C-" + KBack
+	}
 	if !moves[name] {
 		return name
 	}

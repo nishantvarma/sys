@@ -36,10 +36,60 @@ func TestParseKeys(t *testing.T) {
 		{"\x1b[1;2H\x1b[5;2~\x1b[3~", []Key{{Name: "S-HOME"},
 			{Name: "S-PGUP"}, {Name: KDel}}, ""},
 	} {
-		got, rest := parseKeys([]byte(c.in))
+		got, rest := parseKeys([]byte(c.in), false)
 		if !reflect.DeepEqual(got, c.want) || string(rest) != c.rest {
 			t.Errorf("%q: %+v rest %q, want %+v rest %q", c.in,
 				got, rest, c.want, c.rest)
+		}
+	}
+}
+
+// Backspace is the terminal's erase, ^? on most and ^H on a few, and the
+// other of the two is ctrl and backspace.
+func TestBackspace(t *testing.T) {
+	for _, c := range []struct {
+		backH bool
+		want  []Key
+	}{
+		{false, []Key{{Name: KBack}, {Name: "C-" + KBack}}},
+		{true, []Key{{Name: "C-" + KBack}, {Name: KBack}}},
+	} {
+		got, _ := parseKeys([]byte("\x7f\x08"), c.backH)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("^H backspace %t: %+v, want %+v", c.backH,
+				got, c.want)
+		}
+	}
+}
+
+// A line takes a plain editor's keys: the caret, here ▏, goes a rune, a
+// word or to an end, and a rune, a word or a paste goes in or out at it.
+func TestEdit(t *testing.T) {
+	line, pos := []rune("Its lines ran short"), 19
+	for _, c := range []struct {
+		k     Key
+		want  string
+		edits bool
+	}{
+		{Key{Name: KHome}, "▏Its lines ran short", true},
+		{Key{Name: "C-" + KRight}, "Its ▏lines ran short", true},
+		{Key{Name: "C-" + KDel}, "Its ▏ran short", true},
+		{Key{Name: KEnd}, "Its ran short▏", true},
+		{Key{Name: "C-" + KBack}, "Its ran ▏", true},
+		{Key{Name: KLeft}, "Its ran▏ ", true},
+		{Key{Name: KDel}, "Its ran▏", true},
+		{Key{Name: KBack}, "Its ra▏", true},
+		{Key{Name: KPaste, Text: "n\nshort"}, "Its ran short▏", true},
+		{Key{Name: "C-" + KLeft}, "Its ran ▏short", true},
+		{Key{Rune: 'x'}, "Its ran x▏short", true},
+		{Key{Name: KShiftLeft}, "Its ran x▏short", false},
+	} {
+		var edits bool
+		line, pos, edits = Edit(line, pos, c.k)
+		got := string(line[:pos]) + "▏" + string(line[pos:])
+		if got != c.want || edits != c.edits {
+			t.Errorf("%s: %q %t, want %q %t", c.k.Token(), got,
+				edits, c.want, c.edits)
 		}
 	}
 }

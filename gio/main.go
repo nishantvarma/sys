@@ -206,8 +206,7 @@ func (v *window) slot(gtx layout.Context, name string, area image.Rectangle,
 		lines = p.list()
 	}
 	if p.asking && len(lines) > 0 {
-		lines[len(lines)-1] = (&strip{}).add(
-			" "+p.prompt+p.answer+"▏", "", "", false)
+		lines[len(lines)-1] = (&strip{}).add(p.asked(), "", "", false)
 	}
 	for y, l := range lines {
 		v.line(gtx, l, area.Min.Add(image.Pt(0, y*h)), cw)
@@ -469,10 +468,11 @@ func (v *window) input(gtx layout.Context) {
 	}
 }
 
-// paste hands what the clipboard held to the pane with the eye: ed as
-// one key, a terminal as st pastes (vt.Paste)
+// paste hands what the clipboard held to the pane with the eye: a prompt
+// it asks into its answer, ed as one key, a terminal as st pastes
+// (vt.Paste)
 func paste(p *pane, e transfer.DataEvent) {
-	if !p.isText() && p.term == nil {
+	if !p.asking && !p.isText() && p.term == nil {
 		return
 	}
 	r := e.Open()
@@ -480,6 +480,8 @@ func paste(p *pane, e transfer.DataEvent) {
 	b, err := io.ReadAll(r)
 	switch {
 	case err != nil:
+	case p.asking:
+		p.edit(tty.Key{Name: tty.KPaste, Text: string(b)})
 	case p.term != nil:
 		p.term.Paste(string(b))
 	default:

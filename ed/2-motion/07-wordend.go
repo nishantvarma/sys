@@ -5,7 +5,7 @@ func wordEnd(b *buffer, p pos) pos {
 		return p
 	}
 	p = n
-	for classAt(b, p) == clSpace {
+	for classAt(b, p) == tty.Blank {
 		n := fwd(b, p)
 		if n == p {
 			return p

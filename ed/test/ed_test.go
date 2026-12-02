@@ -324,6 +324,34 @@ func TestPlainKeys(t *testing.T) {
 	}
 }
 
+// In insert ctrl and an arrow, backspace or delete go a word along the line,
+// and from its start or end across its break.
+func TestWords(t *testing.T) {
+	_, press := ed(t, ragged[:2])
+	cut := []string{"lines ran short", ragged[1]}
+	short := []string{"lines ran ", ragged[1]}
+	joined := []string{short[0] + ragged[1]}
+	for _, c := range []struct {
+		key       string
+		lines     []string
+		sel, foot string
+	}{
+		{"i", ragged[:2], "", "insert"},
+		{"C-DELETE", cut, "", "insert +"},
+		{"END", cut, "", "insert +"},
+		{"C-BACKSPACE", short, "", "insert +"},
+		{"C-RIGHT", short, "", "insert +"},
+		{"C-BACKSPACE", joined, "", "insert +"},
+		{"C-S-LEFT", joined, "ran ", "insert +"},
+	} {
+		got := press(outline.Key{Name: c.key})
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", c.key, got, want)
+		}
+	}
+}
+
 // A middle click pastes where it falls, past a line's end too, in either mode.
 func TestPasteWhereItFalls(t *testing.T) {
 	pasted := []string{ragged[0] + " by hand"}
@@ -614,7 +642,8 @@ func TestGutter(t *testing.T) {
 // On st's terminal ed has the keys sent as xterm sends them, so home, end
 // and delete reach it by their names, shift with them: shift and end
 // selects to the line's end, which X types over, and after home delete
-// takes the X.
+// takes the X. Ctrl and backspace is the byte the terminal's backspace is
+// not, and takes a word.
 func TestTermKeys(t *testing.T) {
 	send, shown := onTerm(t, ragged[:1])
 	key := func(k vt.Key, m vt.Mod) func(*vt.Term) {
@@ -632,6 +661,9 @@ func TestTermKeys(t *testing.T) {
 		{"X", types("X"), []string{"▌ X"}},
 		{"home", key(vt.Home, 0), []string{"▌ X"}},
 		{"delete", key(vt.Delete, 0), []string{"▌"}},
+		{"its lines", types("its lines"), []string{"▌ its lines"}},
+		{"ctrl and backspace", key(vt.Backspace, vt.Ctrl),
+			[]string{"▌ its"}},
 	} {
 		send(c.do)
 		if !settled(func() bool {

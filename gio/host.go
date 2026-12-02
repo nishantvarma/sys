@@ -289,6 +289,7 @@ func (s *studio) handle(e news) (copied string, done bool) {
 	case e.m.Ask != nil:
 		ask := e.m.Ask
 		e.p.asking, e.p.prompt, e.p.answer = true, ask.Prompt, ask.Def
+		e.p.at = len([]rune(ask.Def))
 	case e.m.Copy != nil:
 		return e.m.Copy.Text, false
 	}

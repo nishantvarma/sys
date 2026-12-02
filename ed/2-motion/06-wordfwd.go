@@ -11,7 +11,7 @@ func wordFwd(b *buffer, p pos) pos {
 			break
 		}
 	}
-	for classAt(b, p) == clSpace {
+	for classAt(b, p) == tty.Blank {
 		n := fwd(b, p)
 		if n == p {
 			break

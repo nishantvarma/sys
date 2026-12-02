@@ -1,1 +1,1 @@
-func (e *editor) wordRight() { e.step(wordFwd) }
+func (e *editor) wordRight() { e.step(wordAfter) }

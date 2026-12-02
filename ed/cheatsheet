@@ -67,7 +67,8 @@ insert
   o O          open below, above
   enter        blank line above, stays in normal
   esc          leave
-Tab, enter, backspace, arrows work, and a plain editor's keys, below.
+Tab, enter, backspace, arrows work, and a plain editor's keys, below;
+ctrl-backspace and ctrl-delete take a word back, and on.
 
 mouse and X — the buttons as in any pane (`design/mouse`), in either mode
   click        the cursor there
@@ -93,7 +94,8 @@ a plain editor's keys (`design/keys`), in either mode
   shift        and any motion: grow the selection, as v does for one
                key — shift-right, ctrl-shift-left, shift-end
   home end     line start, end, as 0 $ do
-  ctrl-left    a word back, and ctrl-right on to the next
+  ctrl-left    a word back along the line, and ctrl-right on; at its
+               start or end, across its break
   ctrl-home    the text's start, and ctrl-end its end
   delete       the rune after the caret, or the selection; d in normal
   ctrl-a       all, as % does
@@ -104,7 +106,8 @@ a plain editor's keys (`design/keys`), in either mode
   ctrl-s       save, as s does
 
 Insert is a plain editor, with these and the mouse: a person who knows
-only a plain editor need not leave it. Its caret sits between runes, and
+only a plain editor need not leave it. A prompt's line, / and :, takes
+them too, but the ones that need a selection. Its caret sits between runes, and
 so do a selection's ends: shift-right holds one rune, typing replaces
 what is held, and an arrow across it goes to its end on that side. In
 normal they sit on runes, so shift-right holds the caret's and the next.

@@ -1,8 +1,9 @@
 // key types k at the caret. Insert is a plain editor's: its keys work here
 // as in normal (plainKeys), shift growing a selection, and a selection, as
 // shift or a drag leaves one, is typed over, what writes taking it away
-// first, and backspace taking only it. An arrow across one, with no shift,
-// puts the caret at its end on the arrow's side.
+// first, and backspace taking only it; with ctrl, backspace and delete take
+// a word. An arrow across one, with no shift, puts the caret at its end on
+// the arrow's side.
 func (insertMode) key(e *editor, k tty.Key) {
 	e.armed = false
 	if e.grow(k) {
@@ -37,6 +38,10 @@ func (insertMode) key(e *editor, k tty.Key) {
 		e.place(e.b.backspace(e.head()))
 	case k.Name == tty.KTab:
 		e.place(e.b.insert(e.head(), '\t'))
+	case k.Name == "C-"+tty.KBack:
+		e.deleteWord(true)
+	case k.Name == "C-"+tty.KDel:
+		e.deleteWord(false)
 	case k.Name == tty.KLeft && across:
 		e.place(lo)
 	case k.Name == tty.KRight && across:

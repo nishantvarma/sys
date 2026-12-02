@@ -40,6 +40,7 @@ type app struct {
 
 	asking         bool
 	prompt, answer string
+	at             int // the caret in the answer, a rune's index
 
 	v         *view.Term
 	rows      []*outline.Node // a text's lines
@@ -89,42 +90,48 @@ func (a *app) layout() {
 }
 
 // pressed is a key named as tty names it: a prompt's while one is asked,
-// a text's program's, else the view's first
+// return answering it, esc and ctrl-c giving it up, as on the terminal; a
+// text's program's; else the view's first
 func (a *app) pressed(name string) {
+	k := tty.Key{Name: name}
+	if r := []rune(name); len(r) == 1 {
+		k = tty.Key{Rune: r[0]}
+	}
 	switch {
 	case name == "":
-	case a.asking:
-		switch name {
-		case tty.KEnter, tty.KEsc:
-			a.asking = false
-			text := a.answer
-			if name == tty.KEsc {
-				text = ""
-			}
-			a.send(
-				"answer",
-				object{"text": text, "ok": name == tty.KEnter},
-			)
-		case tty.KBack:
-			if r := []rune(a.answer); len(r) > 0 {
-				a.answer = string(r[:len(r)-1])
-			}
-		default:
-			if len([]rune(name)) == 1 {
-				a.answer += name
-			}
+	case a.asking && (name == tty.KEnter || name == tty.KEsc ||
+		name == tty.KInt):
+		a.asking = false
+		text := a.answer
+		if name != tty.KEnter {
+			text = ""
 		}
+		a.send("answer",
+			object{"text": text, "ok": name == tty.KEnter})
+	case a.asking:
+		a.edit(k)
 	case a.isText():
 		a.key(name, "")
 	default:
-		k := tty.Key{Name: name}
-		if r := []rune(name); len(r) == 1 {
-			k = tty.Key{Rune: r[0]}
-		}
 		if ev, theirs := a.v.Handle(k); theirs {
 			a.send("key", ev)
 		}
 	}
+}
+
+// edit is k on the answer a prompt is typing, as the terminal's prompt
+// edits its line (tty.Edit)
+func (a *app) edit(k tty.Key) {
+	if line, at, ok := tty.Edit([]rune(a.answer), a.at, k); ok {
+		a.answer, a.at = string(line), at
+	}
+}
+
+// asked is the prompt as the window draws it, over a pane's last line: the
+// question, the answer so far and the caret in it
+func (a *app) asked() string {
+	r := []rune(a.answer)
+	return " " + a.prompt + string(r[:a.at]) + "▏" + string(r[a.at:])
 }
 
 // click is a press on node id, a text's line at its rune at: the cursor
