@@ -10,7 +10,12 @@ func (normalMode) key(e *editor, k tty.Key) {
 		e.count = min(e.count*10+int(tok[0]-'0'), countMax)
 		return
 	}
+	// A shifted key the table has no row for is its motion, growing; the
+	// motion takes up the count.
 	act := normalMap[tok]
+	if act == nil && e.grow(k) {
+		return
+	}
 	if act == nil {
 		e.count = 0
 		return

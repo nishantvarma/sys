@@ -28,7 +28,13 @@ func TestParseKeys(t *testing.T) {
 		{"\x1b[A", []Key{{Name: KUp}}, ""},
 		{"\x1b[1;2A\x1b[1;2B\x1b[1;2D", []Key{{Name: KShiftUp},
 			{Name: KShiftDown}, {Name: KShiftLeft}}, ""},
-		{"\x1b[1;5A", []Key{{Name: KUp}}, ""},
+		{"\x1b[1;5A\x1b[1;6D", []Key{{Name: "C-UP"},
+			{Name: "C-S-LEFT"}}, ""},
+		{"\x1b[1;3A", []Key{{Name: KUp}}, ""},
+		{"\x1b[H\x1bOF\x1b[1~\x1b[4~", []Key{{Name: KHome},
+			{Name: KEnd}, {Name: KHome}, {Name: KEnd}}, ""},
+		{"\x1b[1;2H\x1b[5;2~\x1b[3~", []Key{{Name: "S-HOME"},
+			{Name: "S-PGUP"}, {Name: KDel}}, ""},
 	} {
 		got, rest := parseKeys([]byte(c.in))
 		if !reflect.DeepEqual(got, c.want) || string(rest) != c.rest {

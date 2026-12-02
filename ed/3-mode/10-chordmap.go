@@ -1,1 +1,0 @@
-var chordMap = keymap(chordKeys())

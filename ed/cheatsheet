@@ -67,7 +67,7 @@ insert
   o O          open below, above
   enter        blank line above, stays in normal
   esc          leave
-Tab, enter, backspace, arrows work.
+Tab, enter, backspace, arrows work, and a plain editor's keys, below.
 
 mouse and X — the buttons as in any pane (`design/mouse`), in either mode
   click        the cursor there
@@ -83,20 +83,34 @@ mouse and X — the buttons as in any pane (`design/mouse`), in either mode
   middle       hand the word to the shell, at its prompt (p -a), where
                Return runs it
   wheel        three lines down or up
-  ctrl-c       copy the selection to X's clipboard, as y does
-  ctrl-x       cut it there, as d does
-  ctrl-v       paste X's clipboard, as a terminal's paste does
-  ctrl-z       undo, as u does, and ctrl-y redo, as U does
-  ctrl-s       save, as s does
 A right or a middle click inside the selection takes the selection, as
 acme's buttons do: x on a line of commands, then a middle click on it,
 and the line waits at the shell's prompt. X's primary selection pastes
 with shift and a middle click, the terminal's own, and ctrl-v pastes
 the clipboard.
 
-Insert is a plain editor, with these and the mouse: a person on the
-mouse need not leave it. ctrl-c copies, and q quits, but in a frame q is
-fm's. . types no insert a drag was part of, nor one that undid.
+a plain editor's keys (`design/keys`), in either mode
+  shift        and any motion: grow the selection, as v does for one
+               key — shift-right, ctrl-shift-left, shift-end
+  home end     line start, end, as 0 $ do
+  ctrl-left    a word back, and ctrl-right on to the next
+  ctrl-home    the text's start, and ctrl-end its end
+  delete       the rune after the caret, or the selection; d in normal
+  ctrl-a       all, as % does
+  ctrl-c       copy the selection to X's clipboard, as y does
+  ctrl-x       cut it there, as d does
+  ctrl-v       paste X's clipboard, as a terminal's paste does
+  ctrl-z       undo, as u does, and ctrl-y redo, as U does
+  ctrl-s       save, as s does
+
+Insert is a plain editor, with these and the mouse: a person who knows
+only a plain editor need not leave it. Its caret sits between runes, and
+so do a selection's ends: shift-right holds one rune, typing replaces
+what is held, and an arrow across it goes to its end on that side. In
+normal they sit on runes, so shift-right holds the caret's and the next.
+ctrl-c copies, and q quits, but in a frame q is fm's. . types an insert
+the keys made, shift's among them, but none a drag was part of, nor one
+that undid.
 
 ed shows the text as written, and only that. In a frame it is the source
 tab of the lens view, and Tab runs l, which shows the next in its place:

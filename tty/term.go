@@ -31,7 +31,11 @@ const (
 	KRight = "RIGHT"
 	KPgUp  = "PGUP"
 	KPgDn  = "PGDN"
-	// An arrow with shift held is the arrow's name after S-: S-UP.
+	KHome  = "HOME"
+	KEnd   = "END"
+	KDel   = "DELETE"
+	// A key with ctrl or shift held is its name after C- or S-, ctrl
+	// first: C-S-LEFT (Held). fm binds the shifted arrows by these.
 	KShiftUp    = "S-UP"
 	KShiftDown  = "S-DOWN"
 	KShiftLeft  = "S-LEFT"
@@ -479,15 +483,47 @@ func pasteKey(b []byte) Key {
 	return Key{Name: KPaste, Text: strings.ReplaceAll(s, "\r", "\n")}
 }
 
-// arrows are the keys a CSI sequence's final byte names, A to D.
-var arrows = map[byte]string{'A': KUp, 'B': KDown, 'C': KRight,
-	'D': KLeft}
+// lettered is the keys a CSI or an SS3 sequence's final byte names: the
+// arrows, home and end. numbered is those a number before ~ names, as
+// xterm, rxvt and the console number them: home, delete, end and the page
+// keys.
+var (
+	lettered = map[byte]string{'A': KUp, 'B': KDown, 'C': KRight,
+		'D': KLeft, 'H': KHome, 'F': KEnd}
+	numbered = map[string]string{"1": KHome, "7": KHome, "3": KDel,
+		"4": KEnd, "8": KEnd, "5": KPgUp, "6": KPgDn}
+)
 
-// csiKey maps a CSI sequence's parameters and final byte to a named key.
-// Arrows end in A-D, with shift held 1;2 before it, any other modifier
-// read as none; Page Up/Down are the parametered "5~"/"6~"; focus in and
-// out are the bare I and O; an SGR mouse report is <button;x;y, M for a
-// press or a move and m for a release.
+// moves is the keys a terminal says held modifiers on, the lettered and
+// the numbered: those that move the caret, and delete.
+var moves = map[string]bool{KUp: true, KDown: true, KLeft: true,
+	KRight: true, KHome: true, KEnd: true, KPgUp: true, KPgDn: true,
+	KDel: true}
+
+// Held is a key's name with ctrl or shift held, as every view names it:
+// C- and S- before it, ctrl first, C-S-LEFT. tty reads the modifiers
+// from what a terminal sends, gio from its window's events. They are
+// named on the keys that move, and delete; any other modifier, and one on
+// any other key, reads as none, as a terminal sends shift and return as
+// return.
+func Held(name string, ctrl, shift bool) string {
+	if !moves[name] {
+		return name
+	}
+	if shift {
+		name = "S-" + name
+	}
+	if ctrl {
+		name = "C-" + name
+	}
+	return name
+}
+
+// csiKey maps a CSI sequence's parameters and final byte to a named key:
+// one lettered or numbered (Held), its modifiers after a ;, one more than
+// the sum of those held, as xterm says them, shift 1, alt 2, ctrl 4;
+// focus in and out, the bare I and O; and an SGR mouse report,
+// <button;x;y, M for a press or a move and m for a release.
 func csiKey(params string, final byte) (Key, bool) {
 	if p, ok := strings.CutPrefix(params, "<"); ok {
 		f := strings.Split(p, ";")
@@ -504,24 +540,21 @@ func csiKey(params string, final byte) (Key, bool) {
 		}
 		return mouseKey(n[0], n[1], n[2], final == 'm'), true
 	}
-	if name, ok := arrows[final]; ok {
-		if params == "1;2" {
-			name = "S-" + name
-		}
-		return Key{Name: name}, true
+	num, mod, _ := strings.Cut(params, ";")
+	name, ok := lettered[final]
+	if final == '~' {
+		name, ok = numbered[num]
+	}
+	if ok {
+		m, _ := strconv.Atoi(mod)
+		m = max(0, m-1)
+		return Key{Name: Held(name, m&4 != 0, m&1 != 0)}, true
 	}
 	switch final {
 	case 'I':
 		return Key{Name: KFocus}, true
 	case 'O':
 		return Key{Name: KBlur}, true
-	case '~':
-		switch params {
-		case "5":
-			return Key{Name: KPgUp}, true
-		case "6":
-			return Key{Name: KPgDn}, true
-		}
 	}
 	return Key{}, false
 }

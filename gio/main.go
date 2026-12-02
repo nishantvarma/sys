@@ -380,19 +380,30 @@ func (v *window) pressedAt(at image.Point, cw, h int) {
 var named = map[key.Name]string{
 	key.NameReturn: tty.KEnter, key.NameEnter: tty.KEnter,
 	key.NameEscape: tty.KEsc, key.NameTab: tty.KTab,
-	key.NameDeleteBackward: tty.KBack,
-	key.NameUpArrow:        tty.KUp, key.NameDownArrow: tty.KDown,
+	key.NameDeleteBackward: tty.KBack, key.NameDeleteForward: tty.KDel,
+	key.NameUpArrow: tty.KUp, key.NameDownArrow: tty.KDown,
 	key.NameLeftArrow: tty.KLeft, key.NameRightArrow: tty.KRight,
+	key.NameHome: tty.KHome, key.NameEnd: tty.KEnd,
 	key.NamePageUp: tty.KPgUp, key.NamePageDown: tty.KPgDn,
+}
+
+// keyName is a key pressed as tty names it, for a program: ctrl and a
+// letter as C- and the letter, and a named key with ctrl and shift held
+// as a terminal says them (tty.Held); "" for one tty has no name for
+func keyName(e key.Event) string {
+	ctrl := e.Modifiers.Contain(key.ModCtrl)
+	if ctrl && len(e.Name) == 1 {
+		return "C-" + strings.ToLower(string(e.Name))
+	}
+	return tty.Held(named[e.Name], ctrl, e.Modifiers.Contain(key.ModShift))
 }
 
 // input does what came in since the last frame: f11 turns full screen
 // (fullscreen), and f1 shows the pane with the eye alone, over the frame,
-// or the frame again, as tmux's zoom does; a key goes as tty names it,
-// ctrl and a letter as C- and the letter, ctrl-c as tty's INT; ctrl-v
-// pastes, and the mouse is as in any pane (pointed). To a terminal a key
-// goes as vt names it (typed), but the window's own, and ctrl-shift-v
-// pastes, as in st
+// or the frame again, as tmux's zoom does; a key goes as tty names it
+// (keyName), ctrl-c as tty's INT; ctrl-v pastes, and the mouse is as in
+// any pane (pointed). To a terminal a key goes as vt names it (typed),
+// but the window's own, and ctrl-shift-v pastes, as in st
 func (v *window) input(gtx layout.Context) {
 	all := key.ModCtrl | key.ModShift | key.ModAlt
 	filters := []event.Filter{
@@ -447,17 +458,8 @@ func (v *window) input(gtx layout.Context) {
 				p.pressed(tty.KInt)
 			case ctrl && e.Name == "V":
 				gtx.Execute(clipboard.ReadCmd{Tag: &v.tag})
-			case ctrl && len(e.Name) == 1:
-				letter := strings.ToLower(string(e.Name))
-				p.pressed("C-" + letter)
-			case e.Modifiers.Contain(key.ModShift) &&
-				e.Name == key.NameUpArrow:
-				p.pressed(tty.KShiftUp)
-			case e.Modifiers.Contain(key.ModShift) &&
-				e.Name == key.NameDownArrow:
-				p.pressed(tty.KShiftDown)
 			default:
-				p.pressed(named[e.Name])
+				p.pressed(keyName(e))
 			}
 		case transfer.DataEvent:
 			paste(p, e)

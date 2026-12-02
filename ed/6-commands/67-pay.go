@@ -3,7 +3,7 @@
 // insert that changes nothing leaves no undo behind.
 func (e *editor) pay() {
 	if e.owed {
-		e.b.snapshot(e.caret)
+		e.b.snapshot(e.kept())
 		e.owed = false
 	}
 }

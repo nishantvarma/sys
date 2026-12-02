@@ -17,6 +17,7 @@ every key is a transition from one shape to the next:
 	clear   space                         a caret
 	extend  v                             point, carry, aim, find move
 	                                      the head
+	grow    shift and a motion            as extend, for that key alone
 
 a change is a noun and a verb. vim types the two as one command — dw —
 so its . repeats both. ed selects first, so they come apart, and each
@@ -93,6 +94,18 @@ and a change. four gaps:
 	enter  a blank line above, none below; o esc is the long way
 	:      the one point that ignores v: it lands a caret where g and
 	       G move the head, `ed/6-commands/57-gotoline.go:/e.place/`
+
+insert
+
+in insert the ends sit between runes, as a plain editor's caret does
+(`design/keys`): a caret is the ends meeting, and a selection holds what
+lies between them, so shift and right holds one rune where normal's
+holds two. the shape is still read off the ends, the mode saying how
+they sit. esc steps the later end back onto the last rune held, and
+history keeps the ends so, whichever mode made them —
+`ed/5-editor/21-kept.go` — so u hands back the runes an edit took in
+either mode. a drag holds the rune it ends on in both: in insert its
+head goes past it, `ed/5-editor/19-drag.go:/far side/`.
 
 the file
 

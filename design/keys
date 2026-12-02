@@ -1,0 +1,48 @@
+keys: a plain editor's, said by name
+
+A key means one thing in every text, whatever edits it: what it means in
+a plain editor, a browser's text box or gedit. Each is an idea every
+editor has, and the view hands it on by name, as it hands on a click.
+
+	arrows      a rune, a line; with ctrl a word
+	home end    the line's start, its end; with ctrl the text's
+	pgup pgdn   a page
+	shift       on any of these: the anchor stays, and the selection
+	            grows or shrinks to where the caret goes
+	delete      what is after the caret, or what is selected
+	ctrl-a      all
+	ctrl-x c v  cut, copy, paste, through X's clipboard
+	ctrl-z y    undo, redo
+	ctrl-s      save
+
+The case, carried through: the caret at the start of Its lines ran short.
+
+	shift-right        I is held
+	ctrl-shift-right   Its and the space after it
+	shift-end          the line, but its break
+	X                  X is the line
+	home, delete       the line is empty
+
+The name is the message
+  A view names a key and what is held with it: C- for ctrl and S- for
+  shift, ctrl first, C-S-RIGHT (`tty/term.go:/func Held/`). tty reads
+  them from the bytes a terminal sends, as xterm sends them, which st
+  does once a program asks, as ed does (`tty/screen.go:/KeysOn/`); gio
+  reads them from its window's events (`gio/main.go:/func keyName/`).
+  A program binds the names and never the bytes, so a key reaches it
+  alike from a terminal, a window or a test, and a name it has no use
+  for is nothing (`design/view:/ideas, by name/`).
+
+The caret sits between runes
+  So do a selection's two ends, and what lies between them is held, so
+  one shift and arrow holds one rune. A modal editor's normal mode sits
+  on runes instead, its caret holding one, and there the same keys mean
+  the same ideas in its terms: shift-right holds the caret's rune and the
+  next. ed's insert is a plain editor's (`design/ed:/in insert the ends/`),
+  and its normal reads every key here too.
+
+Not here
+  ctrl and backspace, a word back: a terminal sends it as ^H, which is
+  backspace itself where a terminal's backspace is ^H. st has no ctrl and
+  home, and sends home. A prompt's line, ed's / and :, hears these names
+  but acts on the arrows alone, as yet.

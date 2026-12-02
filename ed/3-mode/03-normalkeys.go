@@ -7,7 +7,8 @@
 // Repeats re-aim: w w w is three fresh hops, not one growing selection.
 // Shape verbs absorb repeats as growth — x takes the next line, %
 // already has it all — and v turns re-aiming into growing for every
-// motion at once: kakoune's shifted row, one key. A numeric prefix is
+// motion at once: kakoune's shifted row, one key; shift does it for one
+// motion, as a plain editor's does (grow). A numeric prefix is
 // only that repeat spelled out: 3w is w w w, dispatch replaying the
 // key, so nothing here needs to know a count exists. . replays a whole
 // change the same way, its keys typed again, so no verb knows of it either.
@@ -75,5 +76,5 @@ func normalKeys() []binding {
 		{"q", "quit (2× discard)", (*editor).quit},
 		{tty.KTab, "next tab, in a frame (l)", (*editor).tab},
 		{"?", "help", (*editor).help},
-	}, chordKeys()...)
+	}, plainKeys()...)
 }

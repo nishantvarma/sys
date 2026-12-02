@@ -1,9 +1,14 @@
-// key types k at the caret. Insert is a plain editor's: the chords work
-// here as in normal, and a selection, as a drag leaves one, is typed over,
-// what writes taking it away first, and backspace taking only it.
+// key types k at the caret. Insert is a plain editor's: its keys work here
+// as in normal (plainKeys), shift growing a selection, and a selection, as
+// shift or a drag leaves one, is typed over, what writes taking it away
+// first, and backspace taking only it. An arrow across one, with no shift,
+// puts the caret at its end on the arrow's side.
 func (insertMode) key(e *editor, k tty.Key) {
 	e.armed = false
-	if act, ok := chordMap[k.Token()]; ok {
+	if e.grow(k) {
+		return
+	}
+	if act, ok := plainMap[k.Token()]; ok {
 		if act != nil {
 			act(e)
 		}
@@ -14,13 +19,15 @@ func (insertMode) key(e *editor, k tty.Key) {
 	if writes {
 		e.pay()
 	}
-	if a, c := e.rng(); a != c && writes {
+	if a, c := e.rng(); e.caret.anchor != e.caret.head && writes {
 		e.b.cut(a, c)
 		e.place(a)
 		if k.Name == tty.KBack {
 			return
 		}
 	}
+	lo, hi := order(e.caret.anchor, e.caret.head)
+	across := lo != hi && !e.ext
 	switch {
 	case k.Name == tty.KEsc:
 		e.leaveInsert()
@@ -30,6 +37,10 @@ func (insertMode) key(e *editor, k tty.Key) {
 		e.place(e.b.backspace(e.head()))
 	case k.Name == tty.KTab:
 		e.place(e.b.insert(e.head(), '\t'))
+	case k.Name == tty.KLeft && across:
+		e.place(lo)
+	case k.Name == tty.KRight && across:
+		e.place(hi)
 	case k.Name == tty.KLeft:
 		e.left()
 	case k.Name == tty.KRight:

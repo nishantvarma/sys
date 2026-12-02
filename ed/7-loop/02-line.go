@@ -1,12 +1,13 @@
 // lineNode is line i as a node: its text, and when the selection or the
-// cursor falls in it, runs that mark them. a and c are the selection's
-// ordered bounds, inclusive; a selected line break is a run of its own,
-// "\n".
-func (e *editor) lineNode(i int, a, c pos) *outline.Node {
+// cursor falls in it, runs that mark them. a and c are the runes the
+// selection holds, both in (rng), and spans whether its ends differ, as
+// they do where a == c on one rune held in insert; a selected line break
+// is a run of its own, "\n".
+func (e *editor) lineNode(i int, a, c pos, spans bool) *outline.Node {
 	line := e.b.line(i)
 	n := &outline.Node{Kind: "line", Text: string(line)}
 	head := e.head()
-	sel := a != c && i >= a.line && i <= c.line
+	sel := spans && i >= a.line && i <= c.line
 	if !sel && i != head.line {
 		return n
 	}

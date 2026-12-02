@@ -1,5 +1,5 @@
 func (e *editor) redo() {
-	if c, ok := e.b.reapply(e.caret); ok {
+	if c, ok := e.b.reapply(e.kept()); ok {
 		e.recall(c)
 	} else {
 		e.msg = "nothing to redo"

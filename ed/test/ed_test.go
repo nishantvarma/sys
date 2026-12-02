@@ -264,6 +264,66 @@ func TestRepeatSkipsDrag(t *testing.T) {
 	}
 }
 
+// Shift grows the selection by the motion, its ends where the mode's caret
+// sits: on runes in normal, between them in insert, where one shift holds
+// one rune. Esc and an undo keep the runes it held.
+func TestShift(t *testing.T) {
+	_, press := ed(t, ragged[:2])
+	x := []string{"X", ragged[1]}
+	for _, c := range []struct {
+		key       string
+		lines     []string
+		sel, foot string
+	}{
+		{"S-RIGHT", ragged[:2], "It", "normal"},
+		{"i", ragged[:2], "", "insert"},
+		{"S-RIGHT", ragged[:2], "I", "insert"},
+		{"C-S-RIGHT", ragged[:2], "Its ", "insert"},
+		{"S-END", ragged[:2], ragged[0], "insert"},
+		{"X", x, "", "insert +"},
+		{"S-DOWN", x, "\nf", "insert +"},
+		{"ESC", x, "\nf", "normal +"},
+		{"u", ragged[:2], ragged[0], "normal +"},
+	} {
+		got := press(outline.Key{Name: c.key})
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", c.key, got, want)
+		}
+	}
+}
+
+// In insert a plain editor's keys move, select and delete as in one: an
+// arrow puts the caret at a selection's end on its side, ctrl moves a word,
+// and delete takes what is after the caret, a line's break joining the
+// next line on.
+func TestPlainKeys(t *testing.T) {
+	_, press := ed(t, ragged[:2])
+	l := []string{"Its ines ran short", ragged[1]}
+	joined := []string{l[0] + ragged[1]}
+	for _, c := range []struct {
+		key       string
+		lines     []string
+		sel, foot string
+	}{
+		{"i", ragged[:2], "", "insert"},
+		{"C-RIGHT", ragged[:2], "", "insert"},
+		{"S-END", ragged[:2], "lines ran short", "insert"},
+		{"LEFT", ragged[:2], "", "insert"},
+		{"DELETE", l, "", "insert +"},
+		{"END", l, "", "insert +"},
+		{"DELETE", joined, "", "insert +"},
+		{"C-a", joined, joined[0], "insert +"},
+		{"DELETE", []string{""}, "", "insert +"},
+	} {
+		got := press(outline.Key{Name: c.key})
+		want := shown{"text", c.lines, c.sel, c.foot}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", c.key, got, want)
+		}
+	}
+}
+
 // A middle click pastes where it falls, past a line's end too, in either mode.
 func TestPasteWhereItFalls(t *testing.T) {
 	pasted := []string{ragged[0] + " by hand"}
@@ -471,11 +531,13 @@ func TestHangup(t *testing.T) {
 	}
 }
 
-// On a terminal the gutter marks the cursor's line with the edge, and
-// numbers none.
-func TestGutter(t *testing.T) {
+// onTerm is ed on a terminal, st's as vt keeps it, on a file holding lines:
+// a way to have st send ed what a person does (types, or a key), and the
+// screen's first lines, as many as the file has.
+func onTerm(t *testing.T, lines []string) (send func(func(*vt.Term)),
+	shown func() []string) {
 	file := filepath.Join(t.TempDir(), "note")
-	os.WriteFile(file, []byte(strings.Join(ragged, "\n")+"\n"), 0o644)
+	os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 	c := exec.Command(built(t), file)
 	c.Env = append(os.Environ(), "HOME="+t.TempDir(), "TMUX_PANE=",
 		"STUDIO=")
@@ -497,21 +559,40 @@ func TestGutter(t *testing.T) {
 			}
 		}
 	}()
-	// shown is the screen's first lines, as many as the note has
-	shown := func() []string {
+	send = func(do func(*vt.Term)) {
 		mu.Lock()
 		defer mu.Unlock()
-		var lines []string
-		for y := range ragged {
+		do(screen)
+	}
+	shown = func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		var rows []string
+		for y := range lines {
 			var s strings.Builder
 			for _, c := range screen.Line(y) {
 				s.WriteRune(c.Rune)
 			}
-			lines = append(lines,
-				strings.TrimRight(s.String(), " "))
+			rows = append(rows, strings.TrimRight(s.String(), " "))
 		}
-		return lines
+		return rows
 	}
+	return send, shown
+}
+
+// types is text typed at a terminal, as st sends it.
+func types(text string) func(*vt.Term) {
+	return func(st *vt.Term) {
+		for _, r := range text {
+			st.Type(r, 0)
+		}
+	}
+}
+
+// On a terminal the gutter marks the cursor's line with the edge, and
+// numbers none.
+func TestGutter(t *testing.T) {
+	send, shown := onTerm(t, ragged)
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -521,11 +602,42 @@ func TestGutter(t *testing.T) {
 		{"j", []string{"  " + ragged[0], "▌ " + ragged[1],
 			"  " + ragged[2]}},
 	} {
-		pty.Write([]byte(c.key))
+		send(types(c.key))
 		if !settled(func() bool {
 			return reflect.DeepEqual(shown(), c.want)
 		}) {
 			t.Errorf("%q: %q, want %q", c.key, shown(), c.want)
+		}
+	}
+}
+
+// On st's terminal ed has the keys sent as xterm sends them, so home, end
+// and delete reach it by their names, shift with them: shift and end
+// selects to the line's end, which X types over, and after home delete
+// takes the X.
+func TestTermKeys(t *testing.T) {
+	send, shown := onTerm(t, ragged[:1])
+	key := func(k vt.Key, m vt.Mod) func(*vt.Term) {
+		return func(st *vt.Term) { st.Key(k, m) }
+	}
+	for _, c := range []struct {
+		what string
+		do   func(*vt.Term)
+		want []string
+	}{
+		{"drawn", types(""), []string{"▌ " + ragged[0]}},
+		{"i", types("i"), []string{"▌ " + ragged[0]}},
+		{"shift and end", key(vt.End, vt.Shift),
+			[]string{"▌ " + ragged[0]}},
+		{"X", types("X"), []string{"▌ X"}},
+		{"home", key(vt.Home, 0), []string{"▌ X"}},
+		{"delete", key(vt.Delete, 0), []string{"▌"}},
+	} {
+		send(c.do)
+		if !settled(func() bool {
+			return reflect.DeepEqual(shown(), c.want)
+		}) {
+			t.Errorf("%s: %q, want %q", c.what, shown(), c.want)
 		}
 	}
 }

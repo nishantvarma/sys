@@ -10,10 +10,10 @@ func (e *editor) pasteText(s string) {
 	if len(rs) == 0 {
 		return
 	}
-	e.b.snapshot(e.caret)
+	e.b.snapshot(e.kept())
 	e.owed = false
 	a, c := e.rng()
-	if a != c {
+	if e.caret.anchor != e.caret.head {
 		e.b.cut(a, c)
 	}
 	p := e.b.paste(e.b.clamp(a, true), rs)

@@ -35,8 +35,14 @@ const (
 	// (KMouse, KMouseUp).
 	MouseOn  = "\x1b[?1000h\x1b[?1002h\x1b[?1006h"
 	MouseOff = "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
-	MoveL    = "\x1b[D"
-	Sgr0     = "\x1b[0m"
+	// The cursor keys and the keypad in their application modes, as
+	// terminfo's smkx asks. On, st sends home, end and delete as xterm
+	// does, their modifiers with them, as the k entries of its terminfo
+	// say; off, it sends some of them as its own control sequences.
+	KeysOn  = "\x1b[?1h\x1b="
+	KeysOff = "\x1b[?1l\x1b>"
+	MoveL   = "\x1b[D"
+	Sgr0    = "\x1b[0m"
 )
 
 // Sgr wraps s in an SGR code and a reset.

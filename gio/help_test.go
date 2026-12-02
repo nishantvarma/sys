@@ -23,7 +23,7 @@ func TestHelp(t *testing.T) {
 		line string // one the window draws
 	}{
 		{"ed drawn", nil, "text", "▌ work  on one tree"},
-		{"?", types(r, "?"), "help", "  0      line start"},
+		{"?", types(r, "?"), "help", "  0        line start"},
 		{"esc", esc, "text", "▌ work  on one tree"},
 	} {
 		if c.do != nil {

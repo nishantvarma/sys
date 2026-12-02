@@ -12,7 +12,7 @@ import (
 func TestWindowedHelp(t *testing.T) {
 	_, press := ed(t, ragged[:1])
 	// one row: the rest are the key table's, `ed/3-mode/03-normalkeys.go`
-	row, foot := "s      save", "ed — keys: esc closes  help"
+	row, foot := "s        save", "ed — keys: esc closes  help"
 	s := press(outline.Key{Name: "?"})
 	if s.kind != "help" || !slices.Contains(s.lines, row) || s.sel != "" ||
 		s.foot != foot {

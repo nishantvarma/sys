@@ -5,7 +5,7 @@ func (e *editor) cutSel() {
 	switch {
 	case e.mode != e.ins:
 		e.del()
-	case a == c:
+	case e.caret.anchor == e.caret.head:
 		return
 	default:
 		e.pay()
