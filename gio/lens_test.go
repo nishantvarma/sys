@@ -57,8 +57,8 @@ func TestLens(t *testing.T) {
 			[]string{"    ▾ fm", "        → term  draw"}},
 		{"tab", tab, "render picture", []string{" program   │  fm  │",
 			" view      │ term │"}},
-		{"tab", tab, "diff", []string{"  1  no change since the " +
-			"last commit, or not tracked"}},
+		{"tab", tab, "diff", []string{"  no change since the last " +
+			"commit, or not tracked"}},
 	} {
 		if c.do != nil {
 			c.do()

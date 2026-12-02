@@ -415,7 +415,7 @@ func TestStudio(t *testing.T) {
 		{"j", j, shown, "arch.txt arch.txt"},
 		{"j", j, shown, "messages messages"},
 		{"t", lay, page, "page/ arch.txt\nfolder file 156 now"},
-		{"t", lay, page, "3 page/\n4 arch.txt 156 now"},
+		{"t", lay, page, "page/\narch.txt 156 now"},
 		{"a click on arch.txt", send(r, click(left, onArch)...), shown,
 			"arch.txt arch.txt"},
 		{"ctrl-w", ctrlW, seen, viewEye},

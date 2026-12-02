@@ -1,6 +1,7 @@
 // Package test drives ed as a host does, through its stream (ed -s): keys,
 // clicks and drags go in as JSON lines and what it shows comes back, so a
-// check reads the lines and the mode a person would see.
+// check reads the lines and the mode a person would see. The gutter is
+// ed's own drawing, so its check runs ed on a terminal.
 package test
 
 import (
@@ -13,11 +14,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
 
 	"sys/outline"
+	"sys/vt"
 )
 
 // ragged is the first paragraph of the canonical note, its lines run short
@@ -464,6 +467,65 @@ func TestHangup(t *testing.T) {
 	for _, p := range []string{mark, text} {
 		if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("hung up, %s stays: %v", p, err)
+		}
+	}
+}
+
+// On a terminal the gutter marks the cursor's line with the edge, and
+// numbers none.
+func TestGutter(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "note")
+	os.WriteFile(file, []byte(strings.Join(ragged, "\n")+"\n"), 0o644)
+	c := exec.Command(built(t), file)
+	c.Env = append(os.Environ(), "HOME="+t.TempDir(), "TMUX_PANE=",
+		"STUDIO=")
+	pty, err := vt.Start(c, 100, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Process.Kill(); pty.Close(); c.Wait() })
+	var mu sync.Mutex
+	screen := vt.New(100, 8, pty)
+	go func() {
+		for b := make([]byte, 4096); ; {
+			n, err := pty.Read(b)
+			mu.Lock()
+			screen.Write(b[:n])
+			mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	// shown is the screen's first lines, as many as the note has
+	shown := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		var lines []string
+		for y := range ragged {
+			var s strings.Builder
+			for _, c := range screen.Line(y) {
+				s.WriteRune(c.Rune)
+			}
+			lines = append(lines,
+				strings.TrimRight(s.String(), " "))
+		}
+		return lines
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"", []string{"▌ " + ragged[0], "  " + ragged[1],
+			"  " + ragged[2]}},
+		{"j", []string{"  " + ragged[0], "▌ " + ragged[1],
+			"  " + ragged[2]}},
+	} {
+		pty.Write([]byte(c.key))
+		if !settled(func() bool {
+			return reflect.DeepEqual(shown(), c.want)
+		}) {
+			t.Errorf("%q: %q, want %q", c.key, shown(), c.want)
 		}
 	}
 }

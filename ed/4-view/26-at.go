@@ -9,7 +9,7 @@ func (v *term) at(x, y int) (int, int) {
 	}
 	i := min(v.top+y-1, len(n.Kids)-1)
 	line := []rune(n.Kids[i].Text)
-	col := x - 1 - gutter(len(n.Kids)) + v.off // the visual column
+	col := x - 1 - gutter + v.off // the visual column
 	r := 0
 	for r < len(line) && visualCol(line, r+1) <= col {
 		r++

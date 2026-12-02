@@ -71,9 +71,9 @@ func TestRegion(t *testing.T) {
 	v.last = folder(0)
 	want := []string{
 		"3;11| /sys / design      |",
-		"4;11|▌ 1  design/        |",
-		"5;11|  2  ed/            |",
-		"6;11|  3  fm/            |",
+		"4;11|▌ design/           |",
+		"5;11|  ed/               |",
+		"6;11|  fm/               |",
 		"7;11| +3                 |",
 		"8;11| hi             1/6 |",
 	}
@@ -118,7 +118,7 @@ func TestPrintable(t *testing.T) {
 	n := folder(0)
 	n.Kids[5].Text = "READ\x1b[2JME"
 	_, v := region(n, 30, 13)
-	if got := shown(v)[10]; got != "  6  READ?[2JME" {
+	if got := shown(v)[10]; got != "  READ?[2JME" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -272,8 +272,8 @@ func TestAt(t *testing.T) {
 	}
 }
 
-// TestLayouts: the folder as rows, numbered, and as thumbs, a card a
-// thing; the layout in use lit and the cursor's on the bar.
+// TestLayouts: the folder as rows, and as thumbs, a card a thing; the
+// layout in use lit and the cursor's on the bar.
 func TestLayouts(t *testing.T) {
 	for lay, want := range []string{`
  design                       t  layout
@@ -281,12 +281,12 @@ func TestLayouts(t *testing.T) {
 
  rows  thumbs
 
-▌ 1  design/
-  2  ed/
-  3  fm/
-  4  studio/
-  5  view/
-  6  README
+▌ design/
+  ed/
+  fm/
+  studio/
+  view/
+  README
 
                                     1/6`, `
  ~                            t  layout
@@ -336,7 +336,7 @@ func TestFacts(t *testing.T) {
 	}{
 		{60, "ed", 46, true},
 		{40, "ed", 31, true},
-		{90, long, 58, true}, // past its name and its mark
+		{90, long, 55, true}, // past its name and its mark
 		{60, long, 51, false},
 		{20, "ed", -1, true},
 	} {
@@ -367,12 +367,12 @@ func TestLines(t *testing.T) {
 
  rows  thumbs
 
-▌ 1  design/
-  2  ed/
-  3  fm/
-  4  studio/
-  5  view/
-  6  README
+▌ design/
+  ed/
+  fm/
+  studio/
+  view/
+  README
 
  hi                                 1/6`
 	if got := screen(v); got != want {

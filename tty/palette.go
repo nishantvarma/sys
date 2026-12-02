@@ -25,7 +25,7 @@ const (
 	Accent = "#6aa2f2" // --accent: the cursor's edge, a folder, the one on
 	Plus   = "#52b57c" // --plus: a program, a line added
 	Minus  = "#ee665b" // --minus: a link gone, a line removed
-	Quiet  = "#4a524e" // a row's number: there, and nearly not
+	Quiet  = "#4a524e" // a separator, a selection: there, and nearly not
 	Faint  = "#6f7873" // marks and a picture's lines: the scaffolding
 	Link   = "#5fb8c2" // a link
 	Bar    = "#1c2a3d" // the cursor's row: the accent sunk into the ground

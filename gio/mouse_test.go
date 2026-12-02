@@ -42,8 +42,8 @@ func TestMouse(t *testing.T) {
 	ed, cw := v.s.order[0], v.text.cell
 	first := strings.Split(arch, "\n")[0]
 	on := func(w string, i int) f32.Point { // rune i of w, on line 1
-		g := gutter(strings.Count(arch, "\n"))
-		return at(image.Point{}, cw, g+strings.Index(first, w)+i, 0)
+		x := gutter + strings.Index(first, w) + i
+		return at(image.Point{}, cw, x, 0)
 	}
 	drag := []event.Event{
 		pointer.Event{Kind: pointer.Press, Source: pointer.Mouse,
@@ -114,7 +114,7 @@ func TestLook(t *testing.T) {
 	}
 	n := strings.Count(arch, "\n") // its lines, the last see messages
 	m := at(corner(v, s.panes["view"]), v.text.cell,
-		gutter(n)+len("see "), n-1)
+		gutter+len("see "), n-1)
 	look := send(r, click(pointer.ButtonSecondary, m)...)
 	seen := func() string {
 		return follows(s, dir) + ", the eye on " + s.order[s.eye].name

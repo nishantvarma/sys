@@ -2,7 +2,6 @@ package view
 
 import (
 	"os/exec"
-	"strconv"
 	"time"
 
 	"sys/outline"
@@ -10,9 +9,8 @@ import (
 )
 
 // Key reads the next key, does what is the view's own (see Handle), and
-// hands back the first that is the program's. Among rows numbered a digit
-// starts a row's number, which takes the keys after it (see jump); the
-// mouse is read as a click (mouse).
+// hands back the first that is the program's; the mouse is read as a
+// click (mouse).
 func (v *Term) Key() (outline.Key, bool) {
 	for {
 		k, ok := v.t.ReadKey()
@@ -24,9 +22,6 @@ func (v *Term) Key() (outline.Key, bool) {
 				return ev, true
 			}
 			continue
-		}
-		if name := k.Token(); digit(name) && v.numbers() {
-			return outline.Key{Node: v.jump(name)}, true
 		}
 		if ev, theirs := v.Handle(k); theirs {
 			return ev, true
@@ -42,11 +37,10 @@ func (v *Term) Key() (outline.Key, bool) {
 // on, and as thumbs right and left too; an outline's rows fold, right and
 // left, and e, c, o and z, as the page has them (fold); and where rows
 // have no left or right, the program hears them. The program hears where
-// the cursor landed, and every other key, a digit too, for a row's number
-// takes the keys after it, and only Key reads keys; false when there is
-// nothing for it to hear. A mouse report is a click, as Key reads one
-// (mouse), so a host that reads the terminal itself, as ed does, hands the
-// view its clicks too.
+// the cursor landed, and every other key; false when there is nothing for
+// it to hear. A mouse report is a click, as Key reads one (mouse), so a
+// host that reads the terminal itself, as ed does, hands the view its
+// clicks too.
 func (v *Term) Handle(k tty.Key) (outline.Key, bool) {
 	if k.Name == tty.KMouse || k.Name == tty.KMouseUp {
 		return v.mouse(k)
@@ -196,11 +190,6 @@ func send(id string) {
 	}
 }
 
-// digit is whether a key is a digit, 0 to 9.
-func digit(name string) bool {
-	return len(name) == 1 && name[0] >= '0' && name[0] <= '9'
-}
-
 // move is the id of the row a key moves the cursor to, among those shown,
 // empty when there are none; moved is false when the key is no move. As
 // thumbs, down and up go a row of cards, and right and left one card.
@@ -244,37 +233,4 @@ func (v *Term) move(name string) (to string, moved bool) {
 		return "", true
 	}
 	return rows[max(0, min(v.curRow(rows)+d, len(rows)-1))].ID, true
-}
-
-// jump reads a row's number, the digits so far shown as the status. It
-// commits once no longer number could stay in range, or at Enter, or at
-// any other key, which is then read again as itself; Esc gives up, and a
-// resize goes on reading. It is the id of the row the number names, else
-// empty.
-func (v *Term) jump(first string) string {
-	buf := first
-	rows := v.rows()
-	n := len(rows)
-	for x, _ := strconv.Atoi(buf); x*10 <= n; x, _ = strconv.Atoi(buf) {
-		v.show(buf)
-		k, ok := v.t.ReadKey()
-		name := k.Token()
-		if !ok || name == tty.KEsc || name == tty.KInt {
-			return ""
-		}
-		if name == tty.KResize {
-			continue
-		}
-		if !digit(name) {
-			if name != tty.KEnter {
-				v.t.Feed([]tty.Key{k})
-			}
-			break
-		}
-		buf += name
-	}
-	if x, err := strconv.Atoi(buf); err == nil && x >= 1 && x <= n {
-		return rows[x-1].ID
-	}
-	return ""
 }

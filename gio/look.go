@@ -98,11 +98,11 @@ func stripOf(rs []view.Run) *strip {
 	return k
 }
 
-// -- a text, ed's: its lines after their numbers, and its status
+// -- a text, ed's: its lines after the gutter, and its status
 
-// gutter is ed's: a margin, a line's number in three digits or as many as
-// the last needs, and two blanks (`ed/4-view/01-look/02-gutter.go`)
-func gutter(n int) int { return max(3, len(strconv.Itoa(n))) + 3 }
+// gutter is ed's: the cursor's edge on its line, and a blank
+// (`ed/4-view/01-look/02-gutter.go`)
+const gutter = 2
 
 // source is ed's pane, as ed draws it on the terminal: a line a row, and
 // the status at the bottom
@@ -115,9 +115,8 @@ func (p *pane) source() []*strip {
 	if p.cur >= p.first+body {
 		p.first = p.cur - body + 1
 	}
-	g := gutter(len(p.rows))
 	col := p.column(p.cur)
-	wide := max(1, p.cols-g)
+	wide := max(1, p.cols-gutter)
 	p.off = max(0, min(p.off, col))
 	if col >= p.off+wide {
 		p.off = col - wide + 1
@@ -125,7 +124,7 @@ func (p *pane) source() []*strip {
 	var lines []*strip
 	for i := p.first; i < p.first+body; i++ {
 		if i < len(p.rows) {
-			lines = append(lines, p.line(i, g))
+			lines = append(lines, p.line(i))
 		} else {
 			lines = append(lines, &strip{})
 		}
@@ -224,7 +223,7 @@ func (p *pane) lineAt(x, y int) (int, int) {
 	if p.tree == nil || y < 0 || y >= p.high-1 || i >= len(p.rows) {
 		return -1, 0
 	}
-	col := x - gutter(len(p.rows)) + p.off
+	col := x - gutter + p.off
 	r, vis := 0, 0
 	for _, c := range []rune(p.rows[i].Text) {
 		w := 1
@@ -240,12 +239,16 @@ func (p *pane) lineAt(x, y int) (int, int) {
 	return i, r + 1
 }
 
-// line is ed's paintLine: the number, then the text, tabs to their stops,
-// the selection and the cursor on grounds of their own
-func (p *pane) line(i, g int) *strip {
+// line is ed's paintLine: the gutter, the cursor's edge in it on the
+// cursor's line, then the text, tabs to their stops, the selection and the
+// cursor on grounds of their own
+func (p *pane) line(i int) *strip {
 	n := p.rows[i]
-	k := (&strip{}).add(fmt.Sprintf(" %*d  ", g-3, i+1), tty.Quiet, "",
-		false)
+	edge := " "
+	if i == p.cur {
+		edge = "▌"
+	}
+	k := (&strip{}).add(edge+" ", tty.Accent, "", false)
 	runs := n.Runs
 	if len(runs) == 0 {
 		runs = []*outline.Node{{Text: n.Text}}
@@ -260,7 +263,7 @@ func (p *pane) line(i, g int) *strip {
 			s = " "
 		}
 		for _, one := range s {
-			if vis >= p.off && vis-p.off < p.cols-g {
+			if vis >= p.off && vis-p.off < p.cols-gutter {
 				cell(k, string(one), sel, cursor, insert)
 			}
 			vis++

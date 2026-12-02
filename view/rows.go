@@ -24,11 +24,6 @@ func (v *Term) rows() []*outline.Node {
 	return out
 }
 
-// numbers is whether the view numbers its rows, a digit going to one: a
-// folder's rows; not an outline's, its parts, each said by its name, nor a
-// picture or a doc, which scroll.
-func (v *Term) numbers() bool { return !v.scrolls() && !v.isOutline() }
-
 // curRow is the index of the cursor's row among rows (cursor), else the
 // first's.
 func (v *Term) curRow(rows []*outline.Node) int {

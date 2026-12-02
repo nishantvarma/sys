@@ -367,7 +367,7 @@ func (v *Term) listed(w, room int) []line {
 		}
 		ls := []line{blank(w)}
 		if it.row >= 0 {
-			ls = v.lined(it.row, rows[it.row], w, at)
+			ls = v.lined(rows[it.row], w, at)
 			shown++
 		}
 		from, to := max(0, off-top), min(it.h, off+n-top)
@@ -379,12 +379,12 @@ func (v *Term) listed(w, room int) []line {
 	return lines
 }
 
-// lined is row n as its lines, i its index, w wide: a leaf of a part
-// shown whole as it is set (leaf), lit at the cursor as a doc's part is
-// (lit); any other row on one line (paint).
-func (v *Term) lined(i int, n *outline.Node, w, at int) []line {
+// lined is row n as its lines, w wide: a leaf of a part shown whole as it
+// is set (leaf), lit at the cursor as a doc's part is (lit); any other row
+// on one line (paint).
+func (v *Term) lined(n *outline.Node, w, at int) []line {
 	if !v.inWhole(n) {
-		return []line{{v.paint(i, n, w, at), []spot{{x: 0, id: n.ID}}}}
+		return []line{{v.paint(n, w, at), []spot{{x: 0, id: n.ID}}}}
 	}
 	ls := v.leaf(n, w)
 	if n != v.cursor() {
@@ -405,10 +405,6 @@ func (v *Term) lined(i int, n *outline.Node, w, at int) []line {
 // said of them. 0 when the view is too narrow for a name and its facts
 // both, and shows the names alone.
 func (v *Term) factsAt(rows []*outline.Node, w int) int {
-	lead := margin
-	if v.numbers() {
-		lead = 1 + tty.Width(fmt.Sprintf("%2d  ", len(rows)))
-	}
 	wide, said := 0, 0
 	for _, n := range rows {
 		if s := v.facts(n); s != "" {
@@ -417,28 +413,28 @@ func (v *Term) factsAt(rows []*outline.Node, w int) int {
 			said = max(said, min(tty.Width(s), saidW))
 		}
 	}
-	at := min(max(saidAt, lead+wide+2), w-1-said)
+	at := min(max(saidAt, margin+wide+2), w-1-said)
 	if v.isOutline() {
 		at = w - 1 - said
 	}
-	if at < lead+nameMin+2 {
+	if at < margin+nameMin+2 {
 		return 0
 	}
 	return at
 }
 
-// paint is row n as line i, w wide: the cursor's edge, then a folder's
-// row its number and its name in its kind's look, or an outline's part,
-// from the margin, as it branches (branch); and its facts from column at,
-// the name cut short before them when it is longer; no facts at 0. The
-// cursor's row is lit across, its name bold; numbers are quiet and marks
-// faint, so that names are the loudest thing.
-func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
+// paint is row n, w wide: the cursor's edge, then from the margin a
+// folder's row its name in its kind's look, or an outline's part as it
+// branches (branch); and its facts from column at, the name cut short
+// before them when it is longer; no facts at 0. The cursor's row is lit
+// across, its name bold; marks are faint, so that names are the loudest
+// thing.
+func (v *Term) paint(n *outline.Node, w, at int) *ink {
 	on := n == v.cursor()
-	bg, edge, num := "", " ", tty.Quiet
+	bg, edge := "", " "
 	switch {
 	case on:
-		bg, edge, num = tty.Bar, "▌", tty.Soft
+		bg, edge = tty.Bar, "▌"
 	case n.Sel:
 		bg = tty.Rule
 	}
@@ -446,12 +442,8 @@ func (v *Term) paint(i int, n *outline.Node, w, at int) *ink {
 	if f != "" && at > 0 {
 		end = at - 2
 	}
-	k := (&ink{}).add(edge, tty.Accent, bg, false)
-	if v.numbers() {
-		k.add(fmt.Sprintf("%2d  ", i+1), num, bg, false)
-	}
+	k := (&ink{}).add(edge, tty.Accent, bg, false).pad(margin, bg)
 	if v.isOutline() {
-		k.pad(margin, bg)
 		v.branch(k, n, bg, on, end)
 	} else {
 		k.add(printable(n.Text), l.Color, bg, on)
