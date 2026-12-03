@@ -77,7 +77,10 @@ Kinds, never looks
   can, and no view says what it can do. The kinds are few, and how each
   looks is the view's own table, which no program sends
   (`view/term.go:/var looks/`):
-	a note's     title section para row item step code (outline.Parts)
+	a note's     title section para row item step code table
+	             (outline.Parts)
+	a table's    line, one of its lines, the head first; cell, what
+	             stands between a line's |s
 	a program's  type func value (outline.Go)
 	a run's      addr, an address; name, what a declaration names;
 	             strong, what its writer stresses; mark, the number an
@@ -95,12 +98,13 @@ Kinds, never looks
   way. A picture is the one tree a view reads, not draws only: its parts
   go as the note's lines, which sys/picture, asked by kind, reads. The
   terminal's best is nroff's: a doc's prose to a measure, a name bold, an
-  address underlined, a top head ruled off, and a declaration, which is
-  code, on the panel's ground (tty.Panel), its doc, which is prose, hung
-  under it; and an outline's rows its parts' names, each two columns in,
-  what is said of a part on the cursor's row alone till the part shows
-  whole, its text then set under it as the doc sets it, and what a folded
-  part holds at its right. Both set parts apart as one rule says: a
+  address underlined, a top head ruled off, a table in columns, as tbl
+  sets one, and a declaration, which is code, on the panel's ground
+  (tty.Panel), its doc, which is prose, hung under it; and an outline's
+  rows its parts' names, each two columns in, a table's its head, what is
+  said of a part on the cursor's row alone till the part shows whole, its
+  text then set under it as the doc sets it, and what a folded part, a
+  code or a table holds at its right. Both set parts apart as one rule says: a
   blank line between parts of two kinds and around a part that holds
   parts, while leaves of a kind stand together, as a table does.
 

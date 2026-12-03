@@ -30,3 +30,7 @@ off a line's start, where its reader would read a bullet, as in x - y
 ```
 code   stays   as  written
 ```
+
+| markdown's table | stays as written |
+|------------------|------------------|
+| its cells        | padded           |

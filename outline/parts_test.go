@@ -43,7 +43,15 @@ func TestParts(t *testing.T) {
 		"A node says what it is.\n" +
 		"## a run's kinds\n" +
 		"addr, an address\n" +
-		"# The structure is the tree\n"
+		"# The structure is the tree\n" +
+		"A note's marks carry it:\n" +
+		"| a mark       | the reader reads   |\n" +
+		"|--------------|:-------------------|\n" +
+		"| an indent    | parts under a line |\n" +
+		"| two spaces   | a row\n" +
+		"| `\\|`         | a table's cells    |\n" +
+		"| a blank line |                    |\n" +
+		"A writer makes them anyway.\n"
 	want := "title view: a program and its view   :1\n" +
 		"para A view draws the nodes, as `view/term.go` does.   :3\n" +
 		"row program   :6\n" +
@@ -67,7 +75,25 @@ func TestParts(t *testing.T) {
 		"  para A node says what it is.   :32\n" +
 		"  section a run's kinds   :33\n" +
 		"    para addr, an address   :34\n" +
-		"section The structure is the tree   :35\n"
+		"section The structure is the tree   :35\n" +
+		"  para A note's marks carry it:   :36\n" +
+		"  table    :37\n" +
+		"    line    :37\n" +
+		"      cell a mark   :37\n" +
+		"      cell the reader reads   :37\n" +
+		"    line    :39\n" +
+		"      cell an indent   :39\n" +
+		"      cell parts under a line   :39\n" +
+		"    line    :40\n" +
+		"      cell two spaces   :40\n" +
+		"      cell a row   :40\n" +
+		"    line    :41\n" +
+		"      cell `|`   :41\n" +
+		"      cell a table's cells   :41\n" +
+		"    line    :42\n" +
+		"      cell a blank line   :42\n" +
+		"      cell    :42\n" +
+		"  para A writer makes them anyway.   :43\n"
 	ps, err := Parts(strings.NewReader(in), "note")
 	if got := show(ps, 0); got != want || err != nil {
 		t.Errorf("parts, %v:\n%s\nwant:\n%s", err, got, want)

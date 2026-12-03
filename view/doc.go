@@ -9,10 +9,11 @@ import (
 
 // A doc is a tree the view sets for the eye, as nroff sets a page: each
 // part by its kind, prose filled to a measure, the names of rows
-// side by side in a column, code on the panel, an address in the link's
-// colour. It scrolls as a picture does; the part the program drew the
-// cursor on is marked, and brought into sight when it moves. A kind it
-// does not know is a head, its text, and its parts under it.
+// side by side in a column, code on the panel, a table in columns, an
+// address in the link's colour. It scrolls as a picture does; the part
+// the program drew the cursor on is marked, and brought into sight when
+// it moves. A kind it does not know is a head, its text, and its parts
+// under it.
 
 // The doc's measure: its left margin, and the most columns a line of its
 // prose takes from it, as a page is set, however wide the view, and as
@@ -119,14 +120,16 @@ func lit(l line) line {
 
 // setter sets a doc's parts as lines, w wide: the lines so far; the kind
 // of the part set last and whether it held parts, which say the room
-// before the next (gap); and the ground it sets text on, the panel's
-// while it sets a declaration, whose text is code (set).
+// before the next (gap); the ground it sets text on, the panel's while it
+// sets a declaration, whose text is code (set); and whether it sets a
+// table, whose lines take the view's width, not the measure (table).
 type setter struct {
-	out  []line
-	w    int
-	last string
-	held bool
-	bg   string
+	out    []line
+	w      int
+	last   string
+	held   bool
+	bg     string
+	across bool
 }
 
 // piece is some of a word, in its look: an address and the text around
@@ -140,7 +143,8 @@ type piece struct {
 // in, and is whether it set any:
 // a title bold; a paragraph filled; a code as written, on the panel; a
 // row's name, bold, then its lead filled beside it, from a column past its
-// fellows' names; an item's or a step's sign before its text; and any
+// fellows' names; an item's or a step's sign before its text; a table in
+// columns, its lines and cells its own (table); and any
 // other kind, a section's or Go's, a head, in its look, bold, or its name
 // bold when it declares one; a top head, and the title, ruled off; and
 // under each its parts, two columns in, a row's from its column. A
@@ -184,6 +188,9 @@ func (t *setter) set(ns []*outline.Node, in int, declared bool) bool {
 			s, c := sign(n)
 			mark := []piece{{text: s, fg: c}}
 			t.fill(n, in, in+tty.Width(s), mark, tty.Fore, false)
+		case "table":
+			t.table(n, in)
+			parts = nil
 		default:
 			hang := in
 			if declares(n) {
@@ -207,7 +214,7 @@ func (t *setter) set(ns []*outline.Node, in int, declared bool) bool {
 func (t *setter) gap(n *outline.Node) {
 	kind := n.Kind
 	block := kind == "title" || kind == "para" || kind == "code" ||
-		kind == "section"
+		kind == "table" || kind == "section"
 	holds := len(held(n)) > 0 || kind != "row" && lead(n) != nil
 	if len(t.out) > 0 && t.last != "head" &&
 		(block || !together(kind, t.last) || t.held || holds) {
@@ -257,8 +264,11 @@ func (t *setter) fill(n *outline.Node, in, hang int, mark []piece, fg string,
 }
 
 // right is the column a doc's lines end at: the measure's, or the view's
-// last but one, when it is narrower.
+// last but one, when it is narrower or the lines are a table's.
 func (t *setter) right() int {
+	if t.across {
+		return t.w - 2
+	}
 	return min(t.w-2, margin+measure)
 }
 
@@ -293,6 +303,78 @@ func (t *setter) code(n *outline.Node, in int) {
 		k.pad(in+wide+2, tty.Panel)
 		t.end(k, n.ID)
 	}
+}
+
+// table sets a table from column in, in columns, each as wide as its
+// widest cell and two spaces from the next, as column -t sets them
+// (`rule/layout/padding`): the head bold, a quiet rule under each column.
+// As a code does, it takes the view's width, not the measure; where that
+// is too narrow, a line's last cell is filled beside the rest, hung at
+// its column, as a row's text is, and what is wider still is cut at the
+// view's edge. Each line's spot is the table's line it sets.
+func (t *setter) table(n *outline.Node, in int) {
+	var cols []int // how wide each column stands
+	for _, l := range n.Kids {
+		for j, c := range l.Kids {
+			if j == len(cols) {
+				cols = append(cols, 0)
+			}
+			_, w := phrase(c, false)
+			cols[j] = max(cols[j], w)
+		}
+	}
+	t.across = true
+	for i, l := range n.Kids {
+		head, hang, last := i == 0, in, &outline.Node{ID: l.ID}
+		var mark []piece // the cells but the last, in their columns
+		for j, c := range l.Kids {
+			if j == len(l.Kids)-1 {
+				last = c
+				break
+			}
+			ps, w := phrase(c, head)
+			pad := strings.Repeat(" ", cols[j]+2-w)
+			mark = append(append(mark, ps...), piece{text: pad})
+			hang += cols[j] + 2
+		}
+		t.fill(last, in, hang, mark, tty.Fore, head)
+		if head {
+			t.ruled(cols, in, l.ID)
+		}
+	}
+	t.across = false
+}
+
+// ruled rules a table's head off: a quiet line under each column, as wide
+// as the column, the last no wider than the room it is set in.
+func (t *setter) ruled(cols []int, in int, id string) {
+	k := t.start(in)
+	for j, w := range cols {
+		if j > 0 {
+			k.add("  ", "", "", false)
+		}
+		if j == len(cols)-1 {
+			w = min(w, t.right()-k.w)
+		}
+		k.add(strings.Repeat("─", max(0, w)), tty.Quiet, "", false)
+	}
+	t.end(k, id)
+}
+
+// phrase is a cell's words as one run of pieces, a space apart, in their
+// looks (words), bold in a head; and how many columns they take.
+func phrase(c *outline.Node, bold bool) ([]piece, int) {
+	var out []piece
+	w := 0
+	for i, word := range words(c, tty.Fore, bold) {
+		if i > 0 {
+			out, w = append(out, piece{text: " "}), w+1
+		}
+		for _, p := range word {
+			out, w = append(out, p), w+tty.Width(p.text)
+		}
+	}
+	return out, w
 }
 
 // start is a line from column in, its first column the edge, which the

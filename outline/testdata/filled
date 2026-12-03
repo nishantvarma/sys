@@ -28,3 +28,7 @@ x - y
 ```
 code   stays   as  written
 ```
+
+| markdown's table | stays as written |
+|------------------|------------------|
+| its cells        | padded           |

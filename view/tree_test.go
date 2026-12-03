@@ -10,8 +10,9 @@ import (
 
 // note is the canonical case, design/view in small, line n note[n-1]:
 // 1 a title, 3 a paragraph, 5 a section, 6 its lead, 7 a row, 8 a section
-// of rows 9 and 10, 11 a part holding text alone, 12, 14 a code, and 19
-// to 21 a list, its second item holding the third.
+// of rows 9 and 10, 11 a part holding text alone, 12, 14 a code, 19 to 21
+// a list, its second item holding the third, and 23 a table, its lines
+// 25 to 27, an address in a cell.
 var note = []string{
 	"view: a program and its view",
 	"",
@@ -34,30 +35,40 @@ var note = []string{
 	"1. draw, the tree, to the view",
 	"2) **key**, to the program",
 	"   - a click, too",
+	"",
+	"| view           | draws a kind             |",
+	"|----------------|--------------------------|",
+	"| `view/term.go` | in runes, as nroff does  |",
+	"| gio's window   | in pixels, as troff does |",
+	"| the page       | in html                  |",
 }
 
 // src is the note as its text.
 var src = strings.Join(note, "\n") + "\n"
 
 // read is text as a tree of kind, by the note reader, the cursor on the
-// part at line at.
+// deepest part at line at, as the lens marks it
+// (`studio/4-lens/16-mark.go`): a row's lead, a table's last cell.
 func read(t *testing.T, kind, text string, at int) *outline.Node {
 	t.Helper()
 	parts, err := outline.Parts(strings.NewReader(text), "/n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mark func(ns []*outline.Node) bool
-	mark = func(ns []*outline.Node) bool {
+	var cur *outline.Node
+	var mark func(ns []*outline.Node)
+	mark = func(ns []*outline.Node) {
 		for _, n := range ns {
-			if n.ID == outline.At("/n", at) || mark(n.Kids) {
-				n.Cur = n.ID == outline.At("/n", at)
-				return true
+			if n.ID == outline.At("/n", at) {
+				cur = n
 			}
+			mark(n.Kids)
 		}
-		return false
 	}
 	mark(parts)
+	if cur != nil {
+		cur.Cur = true
+	}
 	return &outline.Node{ID: "/n", Kind: kind, Kids: parts}
 }
 
@@ -128,7 +139,7 @@ func rows(v *Term) string {
 // TestOutline: the outline as it starts, every part unfolded to its
 // names, its text folded.
 func TestOutline(t *testing.T) {
-	v := drawn(t, "outline", src, 10, 60, 24)
+	v := drawn(t, "outline", src, 10, 60, 26)
 	want := `
  /n : between                                     t  layout
 ────────────────────────────────────────────────────────────
@@ -153,7 +164,9 @@ func TestOutline(t *testing.T) {
   ▾ 2) key, to the program
       • a click, too
 
- hi                                                    6/11`
+    view  draws a kind                              4 lines
+
+ hi                                                    6/12`
 	if got := screen(v); got != want {
 		t.Errorf("got:%s\nwant:%s", got, want)
 	}
@@ -170,21 +183,23 @@ func TestFold(t *testing.T) {
 		heard string // the key or the line the program hears last
 		rows  string
 	}{
-		{10, "", "", "1 ▾5 7 ▾8 9 ▌10 ▸11 14 19 ▾20 21"},
-		{3, "", "", "▌1 ▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{5, "←", "", "1 ▌▸5 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{5, "←→", "", "1 ▌▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{5, "→", "", "1 ▌▾5 6 7 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{5, "→→", "6", "1 ▾5 ▌6 7 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{5, "→→←", "5", "1 ▌▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{7, "←", "5", "1 ▌▸5 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{5, "←←", "1", "▌1 ▸5 ▾8 9 10 ▸11 14 19 ▾20 21"},
-		{11, "→", "", "1 ▾5 7 ▾8 9 10 ▌▾11 12 14 19 ▾20 21"},
-		{11, "→→", "12", "1 ▾5 7 ▾8 9 10 ▾11 ▌12 14 19 ▾20 21"},
-		{10, "e", "", "1 3 ▾5 6 7 ▾8 9 ▌10 ▾11 12 14 19 ▾20 21"},
-		{10, "c", "8", "1 ▸5 ▌▸8 ▸11 14 19 ▸20"},
-		{10, "co", "", "1 ▾5 7 ▌▾8 9 10 ▸11 14 19 ▾20 21"},
-		{10, "z", "", "1 ▸5 ▾8 9 ▌10 ▸11 14 19 ▸20"},
+		{10, "", "", "1 ▾5 7 ▾8 9 ▌10 ▸11 14 19 ▾20 21 23"},
+		{3, "", "", "▌1 ▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{5, "←", "", "1 ▌▸5 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{5, "←→", "", "1 ▌▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{5, "→", "", "1 ▌▾5 6 7 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{5, "→→", "6", "1 ▾5 ▌6 7 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{5, "→→←", "5", "1 ▌▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{7, "←", "5", "1 ▌▸5 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{5, "←←", "1", "▌1 ▸5 ▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{11, "→", "", "1 ▾5 7 ▾8 9 10 ▌▾11 12 14 19 ▾20 21 23"},
+		{11, "→→", "12", "1 ▾5 7 ▾8 9 10 ▾11 ▌12 14 19 ▾20 21 23"},
+		{26, "", "", "1 ▾5 7 ▾8 9 10 ▸11 14 19 ▾20 21 ▌23"},
+		{10, "e", "", "1 3 ▾5 6 7 ▾8 9 ▌10 ▾11 12 14 19 ▾20 21" +
+			" 23 25 26 27"},
+		{10, "c", "8", "1 ▸5 ▌▸8 ▸11 14 19 ▸20 23"},
+		{10, "co", "", "1 ▾5 7 ▌▾8 9 10 ▸11 14 19 ▾20 21 23"},
+		{10, "z", "", "1 ▸5 ▾8 9 ▌10 ▸11 14 19 ▸20 23"},
 		{10, "t→", "11", ""}, // as thumbs, a card on, and no rows
 	} {
 		v := drawn(t, "outline", src, c.at, 60, 40)
@@ -210,9 +225,9 @@ func TestFold(t *testing.T) {
 
 // TestWhole: e sets every part whole, as the render sets it: text filled,
 // soft, from its column, a row's value hung past its name, code every
-// line; the cursor's text lit.
+// line, a table in columns; the cursor's text lit.
 func TestWhole(t *testing.T) {
-	v := drawn(t, "outline", src, 12, 36, 34)
+	v := drawn(t, "outline", src, 12, 36, 42)
 	v.Handle(tty.Key{Rune: 'e'})
 	want := `
  /n : a node says what …
@@ -248,7 +263,15 @@ func TestWhole(t *testing.T) {
   ▾ 2) key, to the program
       • a click, too
 
- hi                           10/14`
+    view          draws a kind
+    ────────────  ────────────────
+    view/term.go  in runes, as
+                  nroff does
+    gio's window  in pixels, as
+                  troff does
+    the page      in html
+
+ hi                           10/15`
 	if got := screen(v); got != want {
 		t.Errorf("got:%s\nwant:%s", got, want)
 	}
@@ -271,9 +294,11 @@ func TestFoldBehind(t *testing.T) {
 }
 
 // TestDoc: the note set for the eye: prose filled, a row's value beside
-// its name, code on the panel, an item's text hung past its mark.
+// its name, code on the panel, an item's text hung past its mark, a table
+// in columns, its head ruled off, its last column filled beside the rest
+// when the view is too narrow.
 func TestDoc(t *testing.T) {
-	v := drawn(t, "doc", src, 10, 36, 36)
+	v := drawn(t, "doc", src, 10, 36, 44)
 	want := `
  /n : between
 ────────────────────────────────────
@@ -310,6 +335,14 @@ func TestDoc(t *testing.T) {
   2) key, to the program
     • a click, too
 
+  view          draws a kind
+  ────────────  ──────────────────
+  view/term.go  in runes, as nroff
+                does
+  gio's window  in pixels, as
+                troff does
+  the page      in html
+
  hi`
 	if got := screen(v); got != want {
 		t.Errorf("got:%s\nwant:%s", got, want)
@@ -327,10 +360,11 @@ func TestMeasure(t *testing.T) {
 	}
 }
 
-// TestDocLooks: an address underlined, in the link's colour; a row's
-// name bold; the cursor's part on the bar; underline is SGR's 4.
+// TestDocLooks: an address underlined, in the link's colour, in a table's
+// cell too; a row's name bold, and a table's head, ruled off quiet; the
+// cursor's part on the bar; underline is SGR's 4.
 func TestDocLooks(t *testing.T) {
-	v := drawn(t, "doc", src, 10, 36, 36)
+	v := drawn(t, "doc", src, 10, 36, 44)
 	for _, c := range []struct {
 		y    int
 		text string
@@ -342,6 +376,11 @@ func TestDocLooks(t *testing.T) {
 			Bold: true}},
 		{19, "between", Run{Text: "between", Color: tty.Fore,
 			Ground: tty.Bar, Bold: true}},
+		{35, "view", Run{Text: "view", Color: tty.Fore, Bold: true}},
+		{36, "────────────", Run{Text: "────────────",
+			Color: tty.Quiet}},
+		{37, "view/term.go", Run{Text: "view/term.go", Color: tty.Link,
+			Under: true}},
 	} {
 		if got := run(v, c.y, c.text); got != c.want {
 			t.Errorf("%q: %+v, want %+v", c.text, got, c.want)
@@ -353,9 +392,9 @@ func TestDocLooks(t *testing.T) {
 }
 
 // TestDocWord: a click on a doc's part says the word under it, an address
-// whole; on the head, whose words are places, none.
+// whole, a table's cell's too; on the head, whose words are places, none.
 func TestDocWord(t *testing.T) {
-	v := drawn(t, "doc", src, 10, 36, 36)
+	v := drawn(t, "doc", src, 10, 36, 44)
 	shown(v)
 	for _, c := range []struct {
 		x, y int
@@ -365,6 +404,7 @@ func TestDocWord(t *testing.T) {
 		{4, 7, "view/term.go"},
 		{13, 7, "view/term.go"},
 		{15, 7, "does."},
+		{4, 37, "view/term.go"},
 		{3, 0, ""},
 	} {
 		if got := v.word(c.x, c.y); got != c.want {
@@ -389,7 +429,7 @@ func TestDocScroll(t *testing.T) {
   A program says what to show, as
   view/term.go does.
 
- +25`},
+ +33`},
 		{tty.Key{Name: tty.KDown}, `
   ────────────────────────────
 
@@ -397,15 +437,15 @@ func TestDocScroll(t *testing.T) {
   view/term.go does.
 
   Messages
- +24`},
+ +32`},
 		{tty.Key{Rune: 'G'}, `
-       Key() (Key, bool)
-   }
-
-  1. draw, the tree, to the view
-
-  2) key, to the program
-    • a click, too`},
+  view          draws a kind
+  ────────────  ──────────────────
+  view/term.go  in runes, as nroff
+                does
+  gio's window  in pixels, as
+                troff does
+  the page      in html`},
 	} {
 		v.Handle(c.key)
 		got := "\n" + strings.Join(shown(v)[3:10], "\n")
@@ -416,7 +456,8 @@ func TestDocScroll(t *testing.T) {
 }
 
 // TestDocSeek: a doc shows the cursor's part from the first line of the
-// block above it, the doc's top a block's first line too.
+// block above it, the doc's top a block's first line too; on a table's
+// line, its cell, the line lit and the table shown from its head.
 func TestDocSeek(t *testing.T) {
 	for _, c := range []struct {
 		at, w, h int
@@ -429,7 +470,7 @@ func TestDocSeek(t *testing.T) {
 ▌ A program says what to show, as
 ▌ view/term.go does.
 
- +25`},
+ +33`},
 		{12, 30, 14, `
   Who holds what
   ──────────────
@@ -439,7 +480,15 @@ func TestDocSeek(t *testing.T) {
 
 ▌ Kinds, never looks
 ▌ ──────────────────
- +12`},
+ +21`},
+		{26, 36, 12, `
+  view          draws a kind
+  ────────────  ──────────────────
+  view/term.go  in runes, as nroff
+                does
+▌ gio's window  in pixels, as
+▌               troff does
+  the page      in html`},
 	} {
 		v := drawn(t, "doc", src, c.at, c.w, c.h)
 		got := "\n" + strings.Join(shown(v)[3:c.h-2], "\n")
@@ -473,7 +522,7 @@ func TestHead(t *testing.T) {
 // stressed bold; an item holding items stands apart; the outline's row
 // says the number too.
 func TestMarked(t *testing.T) {
-	list := strings.Join(note[18:], "\n")
+	list := strings.Join(note[18:21], "\n")
 	doc := drawn(t, "doc", list, 0, 30, 7)
 	if got, want := screen(doc), `
  /n

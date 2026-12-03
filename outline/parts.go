@@ -27,6 +27,9 @@ import (
 //	         mark, which a view draws where a bullet's dot would stand
 //	step     an item with a box, "- [ ] ", tagged done when "- [x] "
 //	code     the lines between two fences of ```, as written
+//	table    lines that start with |, as markdown has them, a line of
+//	         dashes under the first, its head: its lines, of kind line,
+//	         and theirs, its cells, of kind cell (table)
 //
 // Each part's text but a code's has its runs (runs): what is between
 // backticks an address, of kind addr, and what is between pairs of stars
@@ -155,6 +158,14 @@ func parts(ls []line, id string) []*Node {
 			}
 			out = append(out, code(ls[i+1:end], l.in, At(id, l.n)))
 			gap, run, i = false, false, end+1
+			continue
+		case tabled(ls[i:]):
+			for end < len(ls) &&
+				strings.HasPrefix(ls[end].text, "|") {
+				end++
+			}
+			out = append(out, table(ls[i:end], id))
+			gap, run, i = false, false, end
 			continue
 		case head(l.text) > 0:
 			for end < len(ls) && !(ls[end].in <= l.in &&
@@ -298,6 +309,67 @@ func code(ls []line, in int, at string) *Node {
 		out = append(out, pad+l.text)
 	}
 	return &Node{ID: at, Kind: "code", Text: strings.Join(out, "\n")}
+}
+
+// tabled is whether lines start with a table, as markdown has one: a line
+// that starts with |, its head, and under it a line of dashes (dashed).
+func tabled(ls []line) bool {
+	return len(ls) > 1 && strings.HasPrefix(ls[0].text, "|") &&
+		dashed(ls[1].text)
+}
+
+// dashed is whether a line is the line of dashes under a table's head: a
+// run of dashes between |s for each column, a colon at either end of it
+// or none, |---|:--:|, as markdown has it.
+func dashed(text string) bool {
+	return strings.HasPrefix(text, "|") && strings.Contains(text, "-") &&
+		strings.Trim(text, "|-: ") == ""
+}
+
+// table is a table's lines, from its head's, as a part of kind table: its
+// lines, of kind line, the head first. The line of dashes is let go, and
+// with it markdown's alignment, its colons, for that is a look. A line
+// holds its cells, of kind cell, each a text as written, its runs set
+// after (spans); a line and its cells have the address of the line.
+func table(ls []line, id string) *Node {
+	t := &Node{ID: At(id, ls[0].n), Kind: "table"}
+	for i, l := range ls {
+		if i == 1 {
+			continue
+		}
+		at := At(id, l.n)
+		n := &Node{ID: at, Kind: "line"}
+		for _, c := range cells(l.text) {
+			cell := &Node{ID: at, Kind: "cell", Text: c}
+			n.Kids = append(n.Kids, cell)
+		}
+		t.Kids = append(t.Kids, n)
+	}
+	return t
+}
+
+// cells is a table's line cut at each | into its cells, the spaces that
+// pad each trimmed: none before its first |, nor after its last when
+// nothing follows it, and a | after a backslash, \|, a letter of its cell.
+func cells(text string) []string {
+	var out []string
+	var c strings.Builder
+	for i := 0; i < len(text); i++ {
+		switch {
+		case strings.HasPrefix(text[i:], `\|`):
+			c.WriteByte('|')
+			i++
+		case text[i] == '|':
+			out = append(out, strings.TrimSpace(c.String()))
+			c.Reset()
+		default:
+			c.WriteByte(text[i])
+		}
+	}
+	if last := strings.TrimSpace(c.String()); last != "" {
+		out = append(out, last)
+	}
+	return out[1:] // the line starts with |: nothing before it
 }
 
 // spans gives each part but a code its runs (runs), unless it has them, as

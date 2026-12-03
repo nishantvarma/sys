@@ -92,6 +92,7 @@ func TestReflowTouched(t *testing.T) {
 		{3, 3, 3, 3, 0, 0, none},     // a blank line
 		{18, 18, 18, 18, 0, 0, none}, // the paragraph over the table
 		{30, 30, 30, 30, 0, 0, none}, // the code
+		{35, 35, 35, 35, 0, 0, none}, // markdown's table, padded
 	} {
 		lo, hi, out, err := Reflow("note", ragged, c.from, c.to)
 		want := filled[c.in:c.out]

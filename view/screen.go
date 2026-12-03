@@ -457,11 +457,12 @@ func (v *Term) paint(n *outline.Node, w, at int) *ink {
 
 // facts is what the view says of a row at its right, faint: what the
 // program says of it, its tags; or of an outline's part what it hides,
-// its tally: a folded part's, and a code's, its lines but the first,
-// till it is set whole.
+// its tally: a folded part's, and a code's or a table's, its lines but
+// the first, till it is set whole.
 func (v *Term) facts(n *outline.Node) string {
 	if v.isOutline() {
-		if v.folded[n.ID] || n.Kind == "code" && !v.inWhole(n) {
+		set := n.Kind == "code" || n.Kind == "table"
+		if v.folded[n.ID] || set && !v.inWhole(n) {
 			return tally(n)
 		}
 		return ""

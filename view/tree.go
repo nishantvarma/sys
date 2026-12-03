@@ -51,18 +51,21 @@ func held(n *outline.Node) []*outline.Node {
 	return n.Kids
 }
 
-// branches is what a part shows unfolded in an outline: the parts under
-// it, but what is said of it, its paragraphs.
+// branches is what a part shows unfolded in an outline: what it shows
+// whole (holds), but what is said of it, its paragraphs.
 func branches(n *outline.Node) []*outline.Node {
-	return slices.DeleteFunc(slices.Clone(n.Kids),
+	return slices.DeleteFunc(slices.Clone(holds(n)),
 		func(k *outline.Node) bool { return k.Kind == "para" })
 }
 
 // holds is what a part shows whole: all it holds, but a row's lead, which
-// stands beside its name.
+// stands beside its name, and a table's lines, which it sets itself.
 func holds(n *outline.Node) []*outline.Node {
-	if n.Kind == "row" {
+	switch n.Kind {
+	case "row":
 		return held(n)
+	case "table":
+		return nil
 	}
 	return n.Kids
 }
@@ -133,12 +136,14 @@ func column(ns []*outline.Node) int {
 
 // apart is whether a blank line stands between two rows side by side in
 // an outline, prev and n, as a doc sets them apart (gap): rows of two
-// kinds, a list's items and steps one; a paragraph, or a code set whole,
-// which are blocks; and a part that holds parts, or shows rows under it,
-// on both sides; while leaves of a kind stand together, as a table does.
+// kinds, a list's items and steps one; a paragraph, or a code or a table
+// set whole, which are blocks; and a part that holds parts, or shows rows
+// under it, on both sides; while leaves of a kind stand together, as a
+// table's lines do.
 func (v *Term) apart(prev, n *outline.Node) bool {
 	alone := func(p *outline.Node) bool {
-		block := p.Kind == "para" || p.Kind == "code" && v.inWhole(p)
+		set := (p.Kind == "code" || p.Kind == "table") && v.inWhole(p)
+		block := p.Kind == "para" || set
 		return block || len(branches(p)) > 0 || len(v.under(p)) > 0
 	}
 	return !together(prev.Kind, n.Kind) || alone(prev) || alone(n)
@@ -202,13 +207,17 @@ func (v *Term) rowOf(n *outline.Node) *outline.Node {
 }
 
 // beside is whether n, under part p, stands on p's row, with none of its
-// own: a lead, beside its part's name; in an outline, a paragraph that
-// its part shows not, what is said of it while it is not whole.
+// own: a lead, beside its part's name, and a table's cell, on its line;
+// in an outline, too, what its part shows not, what is said of it while
+// it is not whole, and a table's lines, which the table sets itself.
 func (v *Term) beside(n, p *outline.Node) bool {
-	if !v.isOutline() {
+	switch {
+	case n.Kind == "cell":
+		return true
+	case !v.isOutline():
 		return n == lead(p)
 	}
-	return n.Kind == "para" && !slices.Contains(v.holding(p), n)
+	return !slices.Contains(v.holding(p), n)
 }
 
 // reveal unfolds the way to part n, each part it is under.
@@ -350,7 +359,7 @@ func (v *Term) all(name string) (to string, moved bool) {
 			}
 			delete(v.whole, n.ID)
 		}
-		for _, k := range n.Kids {
+		for _, k := range holds(n) {
 			walk(k, own)
 		}
 	}
@@ -438,8 +447,17 @@ func (v *Term) part(k *ink, n *outline.Node, bg string, on bool) {
 	}
 }
 
-// name is a part's text as a row shows it: its first line, printable.
+// name is a part's text as a row shows it: its first line, printable; a
+// table's, which has no text of its own, its head's cells, two spaces
+// apart.
 func name(n *outline.Node) string {
+	if n.Kind == "table" && len(n.Kids) > 0 {
+		var head []string
+		for _, c := range n.Kids[0].Kids {
+			head = append(head, c.Text)
+		}
+		return printable(strings.Join(head, "  "))
+	}
 	first, _, _ := strings.Cut(n.Text, "\n")
 	return printable(first)
 }
@@ -455,11 +473,11 @@ func (v *Term) inWhole(n *outline.Node) bool {
 // leaf is a leaf of a part shown whole as its lines, w wide, set as the
 // render sets it (`view/doc.go:/func (t *setter) set/`), from where its
 // part's rows stand: a paragraph filled, soft, as what is said is; a code
-// every line, on the panel; a row's name, and what is said of it filled
-// beside it, soft; an item's or a step's sign, and its text filled, hung
-// past it; any other kind filled in its look, a head bold. Each line's
-// spot is the leaf. A leaf is set once for a width, and kept till the
-// next draw (Draw).
+// every line, on the panel; a table in columns; a row's name, and what is
+// said of it filled beside it, soft; an item's or a step's sign, and its
+// text filled, hung past it; any other kind filled in its look, a head
+// bold. Each line's spot is the leaf, a table's line's the line it sets.
+// A leaf is set once for a width, and kept till the next draw (Draw).
 func (v *Term) leaf(n *outline.Node, w int) []line {
 	if v.leaves == nil || v.leavesW != w {
 		v.leaves, v.leavesW = map[*outline.Node][]line{}, w
@@ -473,6 +491,8 @@ func (v *Term) leaf(n *outline.Node, w int) []line {
 		t.fill(n, in, in, nil, tty.Soft, false)
 	case "code":
 		t.code(n, in)
+	case "table":
+		t.table(n, in)
 	case "row":
 		said := lead(n)
 		if said == nil {
@@ -494,12 +514,14 @@ func (v *Term) leaf(n *outline.Node, w int) []line {
 }
 
 // tally is what an outline's part holds, said at its row's right while it
-// is hidden (facts): a
-// code's lines, a list's steps done, or how many rows it holds, named by
-// their kind when they share one.
+// is hidden (facts): a code's lines, a table's, a list's steps done, or
+// how many rows it holds, named by their kind when they share one.
 func tally(n *outline.Node) string {
-	if n.Kind == "code" {
+	switch n.Kind {
+	case "code":
 		return count(strings.Count(n.Text, "\n")+1, "line")
+	case "table":
+		return count(len(n.Kids), "line")
 	}
 	rows := branches(n)
 	if len(rows) == 0 {
