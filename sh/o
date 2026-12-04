@@ -1,0 +1,47 @@
+#!/usr/bin/env -S 9 rc
+
+ifs='
+'
+*=`{c -v o $*}
+if (~ $#* 0) exit
+
+# o opens a thing, and runs a file that runs, in a terminal below that
+# holds what it printed until Return (pause). o is handed a name someone
+# chose, fm's row or m's line; a word off the screen is p's, which reads
+# a file that runs instead (design/mouse).
+#
+# a folder, in a frame, is the pane named fm's, @slot: it runs fm -f, on
+# cur already, so the eye goes there; else an fm opens below.
+fn folder {
+	fm=`{tmux list-panes -t $TMUX_PANE -f '#{==:#{@slot},fm}' \
+		-F '#{pane_id}' >[2]/dev/null}
+	if (~ $#fm 0 || ! tmux select-pane -t $fm >[2]/dev/null)
+		spawn -t fm `{readlink -f $1}
+}
+
+file=`{file $1 >[2]/dev/null}
+mime=`{file -m $1 >[2]/dev/null}
+
+if (~ $1 *.djvu) spawn zathura $1
+if not if (~ $1 *.chm) spawn xchm $1
+if not if (~ $1 *.epub) spawn foliate $1
+if not if (~ $1 *.gz) spawn -t tar -xf $1
+if not if (~ $1 *.html) spawn microsoft-edge $1
+if not if (~ $1 *.jpeg) spawn page $1
+if not if (~ $1 *.jpg) spawn page $1
+if not if (~ $1 *.m4a) spawn mpv $1
+if not if (~ $1 *.mkv) spawn mpv $1
+if not if (~ $1 *.mobi) spawn foliate $1
+if not if (~ $1 *.mp3) { mocp -S >[2]/dev/null; mocp -l $1 }
+if not if (~ $1 *.mp4) spawn mpv $1
+if not if (~ $1 *.pdf) spawn zathura $1
+if not if (~ $1 *.png) spawn page $1
+if not if (~ $1 *.ps) spawn zathura $1
+if not if (~ $1 *.tar) spawn -t tar -xf $1
+if not if (~ $1 *.tgz) spawn -t tar -xf $1
+if not if (~ $1 *.url) spawn microsoft-edge `{cat $1}
+if not if (~ $1 *.webm) spawn mpv $1
+if not if (~ $1 *.xz) spawn -t tar -xf $1
+if not if (~ $file *directory*) folder $1
+if not if (test -x $1) spawn -t 9 rc -c '$*; pause' `{readlink -f $1}
+if not if (~ $mime *text*) e `{m 0}

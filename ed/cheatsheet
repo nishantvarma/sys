@@ -1,0 +1,167 @@
+ed — cheatsheet
+
+The cursor is a collapsed selection. Motions select what they
+cross; verbs act on the selection.
+
+move
+  h j k l      step (arrows too)
+  w b e        hop word: fwd, back, to end
+  0 $          line start, end
+  { }          prev, next blank line
+  g G          first, last line
+  pgup pgdn    page
+  :            goto line
+  '            back: the selection before the last jump, or the
+               last one let go; ' ' trades it back again
+
+Hopping words is just w — each press re-aims; what it crossed
+stays selected, harmless; space clears it. j k keep the column
+you aimed at across short lines.
+
+' is vim's '' and gv in one key. A jump, g G : / n N *, keeps the
+selection it leaves, and so do space, esc and y when they let one
+go: x y ' has the line back, G ' goes back up. It is kept by line
+and column, so after an edit above it, it may sit a line off.
+
+select
+  x            line; xx grows
+  %            all
+  m            matching bracket
+  f t F T      to char on line: on it, before it; F T backward
+  ; ,          the last f t F T again: ; its way, , the other
+  space esc    collapse
+  v            extend: anchor pinned, motions move the head only
+  o            in extend, trade the ends, so motions move the other
+
+Repeats: aims re-aim (w w w = three hops), shapes grow (xx),
+v makes any motion grow. The status line shows extend.
+
+On whole lines, as x leaves them, j k carry the block instead of
+dropping it: a line a press, a page for pgup pgdn, height kept.
+x j is the next line, xxxx 4j the next four; v j still grows. A
+blank line is only its break, so a caret there is the line, and
+a line carried onto one lands as that caret.
+
+A leading count spells a repeat out: 3w is w w w, 5j five downs,
+2x two lines. It just replays the key, so 3o is o o o, not three
+opens — a bare 0 is still line-start, not a count.
+
+act — on the selection, always
+  d c          delete, change (then insert)
+  D C          delete, change to line end; break stays
+  X            delete the lines the selection touches, break
+               and all — dd; X p moves a line down
+  y            yank, also to X's clipboard, and let the selection go
+  Y            yank to line end, the cursor staying put
+  p P          paste after, before; a selection is replaced,
+               register kept — x y p p p is the line and three copies
+  r            overwrite selection with one char
+  ~            flip the case of the selection
+  > <          indent, dedent
+  =            reflow: refill the paragraphs the selection touches to
+               the measure, as the lens reads them; in a program, its
+               comments
+  J            join
+  u U          undo, redo
+  .            repeat the last change
+
+A verb that leaves its text in place leaves it selected — r ~ > < =,
+so xx > > indents twice. y lets it go, a caret on its head: what it
+held is in the register now. The rest leave a caret: where the text
+was, or on the last rune they put in.
+
+. replays the last change — count, verb, and any insert through
+esc — on what is selected now, so the noun is picked first: after
+/old enter and c new esc, each n . renames the next match.
+
+insert
+  i a A        before caret, after, at line end
+  o O          open below, above
+  enter        blank line above, stays in normal
+  esc          leave
+Tab, enter, backspace, arrows work, and a plain editor's keys, below;
+ctrl-backspace and ctrl-delete take a word back, and on.
+
+mouse and X — the buttons as in any pane (`design/mouse`), in either mode
+  click        the cursor there
+  drag         select, as a motion does, in the mode ed is in: in
+               normal the verbs take it, c to type over it; insert is
+               only i's, or the mode's. what it selects is X's primary
+               selection
+  the mode     click the status line's first word to switch: insert
+               back to normal, normal into insert
+  right        open what the word there names (p): in a frame a file
+               opens here, at its line. a double tap, the touchpad's
+               right click, does the same
+  middle       hand the word to the shell, at its prompt (p -a), where
+               Return runs it
+  wheel        three lines down or up
+A right or a middle click inside the selection takes the selection, as
+acme's buttons do: x on a line of commands, then a middle click on it,
+and the line waits at the shell's prompt. X's primary selection pastes
+with shift and a middle click, the terminal's own, and ctrl-v pastes
+the clipboard.
+
+a plain editor's keys (`design/keys`), in either mode
+  shift        and any motion: grow the selection, as v does for one
+               key — shift-right, ctrl-shift-left, shift-end
+  home end     line start, end, as 0 $ do
+  ctrl-left    a word back along the line, and ctrl-right on; at its
+               start or end, across its break
+  ctrl-home    the text's start, and ctrl-end its end
+  delete       the rune after the caret, or the selection; d in normal
+  ctrl-a       all, as % does
+  ctrl-c       copy the selection to X's clipboard, as y does, but
+               keep it selected
+  ctrl-x       cut it there, as d does
+  ctrl-v       paste X's clipboard, as a terminal's paste does
+  ctrl-z       undo, as u does, and ctrl-y redo, as U does
+  ctrl-s       save, as s does
+
+Insert is a plain editor, with these and the mouse: a person who knows
+only a plain editor need not leave it. A prompt's line, / and :, takes
+them too, but the ones that need a selection. Its caret sits between runes, and
+so do a selection's ends: shift-right holds one rune, typing replaces
+what is held, and an arrow across it goes to its end on that side. In
+normal they sit on runes, so shift-right holds the caret's and the next.
+ctrl-c copies, and q quits, but in a frame q is fm's. . types an insert
+the keys made, shift's among them, but none a drag was part of, nor one
+that undid.
+
+ed shows the text as written, and only that. In a frame it is the source
+tab of the lens view, and Tab runs l, which shows the next in its place:
+the outline, the render, the diff, of the text as ed holds it, unsaved
+lines too (`studio/cheatsheet`).
+
+find
+  /            literal search
+  n N          next, prev
+  *            selection becomes the pattern, found — w * n n
+
+file
+  s R          save, reload
+  q            quit, 2x discards; in a frame q is fm's, and ends it
+  ?            help, generated from the key table
+
+s writes only over what ed last read or wrote. If the file has
+changed under it, s says so and writes nothing: R reads the new
+text, u brings yours back over it, and s then writes yours.
+
+notes
+- Line end is a place: select through it and the break comes
+  too — cut, join, line paste fall out.
+- One caret, one register, one kept selection for '. Counts
+  replay a key and . a change, nothing more. Fan-out is grep
+  and fm.
+- A terminal paste is text in either mode, never keystrokes: it
+  lands at the caret whole, and one u takes it back.
+- * is literal, single-line.
+
+shift reaches the line end: D C Y A are d c y a run to the end of the
+line, the one edge a selection gets wrong (v$ takes the break).
+X is the one other fusion: x d, but whole lines from any selection,
+and dd is too worn into the hand. Otherwise a composition that
+already costs two exact keys stays two — % c clears the page.
+
+change it: keys and help are one table,
+ed/3-mode/03-normalkeys.go — edit, ./build ed.
