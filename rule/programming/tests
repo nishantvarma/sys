@@ -1,0 +1,14 @@
+a test is a table: each row a case, its input and the exact result it
+gives. enumerate the cases, or recurse on the structure, a base and a
+step; it reads as a proof, never a story.
+
+one case carried through, `general/canonical`, each row the least of it
+that shows one rule. want is the whole value, not a piece of it; a
+scenario is its steps, a row each: what is done, and what holds after.
+
+a comment names the rule, in a line; a failure says got and want. no
+harness the rows do not need: a loop and one compare. a helper earns
+its place in a second test.
+
+the test: read the rows alone. each rule shows in one, and a row that
+shows none is noise.

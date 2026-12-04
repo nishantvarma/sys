@@ -1,0 +1,110 @@
+gio: sys's views drawn by gio (gioui.org), a window beside the terminal,
+and the check that sys's programs need no terminal: fm, ed and the lens
+run here as they are, each at the end of a pipe (-s), and what is no
+text is laid out by sys/view, the terminal's own view, whose lines this
+draws as runs (`view/term.go:/Lines is the screen/`). A frame's shell
+runs in a terminal of the window's own, st's as sys/vt has it, on a pty,
+and each program has one behind its view, its console, for what it runs.
+
+    gio/build             into bin/window, and its desktop entry, for
+                          GNOME's dock to show its icon
+    gio/build test        vet and tests, gio/test's, on the fm, ed and
+                          studio in bin/
+    studio -w [thing]     studio's frame, opened at thing: handed to
+                          the window running, else a new one on its
+                          folder, as `studio slots` lays it out
+    fm -w, ed -w file     one program, its view this window
+    studio -w -l [thing]  the same, a new window light, in acme's
+                          colours, its programs with it
+                          (`palette/palette.go`); dark without
+
+sys's ./build runs it, last, and goes first when it is run alone, for
+it is tangled by bin/tangle, as fm and ed are, and the tests and the
+window run the fm, ed and studio in bin/. Its own go module, so that
+sys takes on neither gio nor cgo; it needs freetype2, fontconfig and
+`DejaVuSansMono.ttf`, and the C headers
+it builds on are unpacked into ~/.cache/sys-gio, nothing installed but
+the window's desktop entry, kept out of the menus: GNOME shows a
+window's icon only by the entry that names its class, window.
+
+What is where, a folder a layer, a file a declaration
+    1-face      text by freetype, sharp as the terminal's
+                and, for a rune DejaVu lacks, in the font
+                fontconfig finds for it, as st falls back
+    2-look      ed's text, and sys/view's lines, as strips
+    3-model     a program as the window holds it: sys/view for a
+                folder or the lens, a text drawn here
+    4-term      a terminal, a shell's or a program's console: its pty,
+                its tabs, its screen as strips
+    5-host      the frame's slots, a program in each, on its console
+    6-mouse     the three buttons and the wheel, as on the terminal
+    7-icon      the window's icon, sys's look, a picture: put on the
+                window by X11, and in a file for GNOME's desktop entry
+    8-x11       the window on X11: its icon, which it puts on itself,
+                and full screen, the window manager's, which f11 asks
+                it to turn, by wmctrl
+    9-window    the window: input, drawing and the frame; the one
+                layer that knows gio, but for its X11 side
+
+Keys: ` the frame's prefix, as tmux's is here, the key after it doing
+what tmux does (`studio/cheatsheet:/the prefix/`): c a new terminal, o
+the next pane, t hide the panel or show it, x close the terminal, ! the
+tab with the eye alone again, " a new terminal under the one shown and
+% one beside it, a digit the tab at that place, ? these keys, over the
+frame till the next key, ` again a backtick typed,
+and tab the terminal shown before; ctrl-v paste; f1 the slot with the
+eye alone, over the frame, the tabs it shows with it, and again back, as
+tmux zooms a pane; f11 full
+screen, and again back; f12 the panel hidden or shown, as ` t; the
+other chords, ctrl-c, -x, -z, -y and -s, are ed's, as on the terminal.
+A frame's keys and l's words are as there, and on its tab line each
+tab's name is a button, a click showing that tab.
+studio tab, panel, hand, send and read ask the window on its socket,
+and each is answered there, with what it says or why it does not
+(`design/lens:/The tabs in gio's window/`); a program outside the
+window, in a tmux pane say, reaches it told its name, STUDIO_WINDOW=none
+studio tab. In a terminal every key is
+its shell's, as st sends it, but `, f1, f11 and f12, the window's own, and
+ctrl-shift-v pastes, as in st. A terminal ends with its shell, though a
+job it left runs on.
+
+Look: one ground, the terminal's own. Each slot of the frame has its
+line over it, a row and a half high, as tmux's border is: its tabs'
+names from the left, each a button, the one in its place bold and each
+one shown edged on top, and blank over a slot of one tab; the panel's
+are its terminals by their place, then + and ×. A text's lines stand after a
+blank column, the cursor's as the rest, as on the terminal, and its
+status line is ed's own, level with fm's. The panel starts out of sight
+where the frame has more to show: ` t shows it (`gio/2-look`).
+
+Mouse: as on the terminal (`design/mouse`). A drag in ed's text selects,
+the wheel moves, a right click opens, and a middle click hands the word,
+or the selection it falls in, to the shell at its prompt: the panel's
+terminal, while its shell waits there, or, with none, tmux's (`studio
+hand`).
+In the frame a right click is p's, as in tmux: a text or a folder is
+said, and ed or fm, following cur, show it, the eye going there; what a
+viewer of its own shows opens beside, and cur stays; and the eye
+follows the pointer into a pane, not while it rests there, and the
+pointer follows the eye a key or a word gave it to, as tmux's does, by
+xdotool (`gio/8-x11/04-warp.go`). On a terminal a left
+click says the word under it, read in the folder that printed it, unless
+the program there took the mouse, which then has it, as in st, but with
+shift held. The wheel scrolls back through the rows gone off the top,
+8192 kept, as tmux's does, and is the program's where it took the mouse
+or shows its other screen; a key typed or a paste brings the view live.
+A new terminal's name is %2, %3 and on, never given twice, and l new
+says it; the tab line shows places, and l 2 is the second tab.
+
+? shows a program's keys here as rows, which esc closes. What fm runs,
+fzy for its finders f, s and m, and v, w and F, runs on fm's console,
+which comes to the front of fm's slot while what fm runs writes there,
+its keys going to it, until fm draws again (`design/view:/The console/`).
+fm -w has none to run them on, and says so.
+
+Careful: closing the window drops what ed has not saved. q in fm asks
+first, as in tmux: while ed holds work unsaved it says so, and a second q
+ends the frame anyway.
+
+Not here yet
+    - A terminal's selection: st has the X selection, tmux keeps its own

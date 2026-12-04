@@ -1,0 +1,12 @@
+wants: the least of a draw that shows the rule
+
+studio's TestLensDiff tests where the cursor stands and what cur says,
+and wants the whole twelve-line diff in each of six steps, ◂ moving a
+line. the first step keeps the whole diff, read once; each after wants
+the row with the cursor, and cur:
+
+  {move("diff#7"), "  del -  plain data, a line each   diff#7 ◂\n" +
+  	"cur: note\n"},
+
+about 55 lines go, and each row says the one thing it tests: the
+test is 89 lines, from 145.

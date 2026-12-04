@@ -1,0 +1,97 @@
+mouse: acme's three buttons, said in sys's verbs
+
+A button means one thing in every pane: the shell's, ed's and fm's.
+Each is a verb sys has already. The eye is the pane keys go to.
+
+	left     this     c       the text becomes cur, and every view on
+	                          cur goes there; the eye stays
+	right    look     p, o    open what it names, and the eye goes there
+	middle   do       p -a    hand it to the shell, at its prompt
+
+The case, carried through: the shell in a frame prints sh/o:24, as
+grep -n prints a hit.
+
+	left     cur is sh/o at line 24: ed -f shows the line, the lens the
+	         item it is in, and fm -f stands in sh on o
+	right    the same, and the eye goes to ed, on line 24
+	middle   the path, whole, lands at the shell's prompt after what is
+	         typed there, git log -p; Return runs it
+
+In a frame, the frame is where it lands
+  A frame's panes carry their slots' names, @slot (`studio/frame`), and
+  the three verbs name theirs: e reaches ed, o a folder's fm, and p -a
+  the shell. Each asks studio, which answers in tmux and in gio's
+  window alike: e for the source tab, o for fm, and p -a to hand the
+  text on (`studio/5-verbs/19-handverb.go`). So the rule is one: the
+  pane named for the verb, else, out of a frame, a pane of its own, for
+  p -a the pane beside, or the shell's own. ed and fm run with -f, following
+  cur, so opening a thing there is saying it and moving the eye: nothing
+  opens beside, and the frame keeps its shape. A plain window names no
+  pane, so there a verb opens one below, in the stack beside the shell
+  (`tmux/conf:/main-vertical/`). gio's frame hands a right click to p
+  too, run as the frame's programs run, so e and o ask its window as
+  they ask tmux (`gio/6-mouse/04-lookat.go`); and there the eye follows
+  the pointer into a pane, not while it rests there, and the pointer
+  follows the eye a key or a word gave it to, as tmux's does
+  (`design/eye`).
+
+The frame goes only where it can show
+  cur is what a frame shows: a text, in ed, and a folder, in fm. A file
+  a viewer of its own shows, a PDF in zathura, opens there and is not
+  said: o names it, the log keeping its line for m, and cur stays
+  (`sh/c:/-n names without saying/`), so a reading list keeps its place
+  while its books open. A file that runs is said, for a frame shows it
+  as text. Only a left click says a word alone: a middle click names it
+  for the shell, and cur stays.
+
+o runs, look reads
+  o is handed a name someone chose, fm's row or m's line, and runs a
+  file that runs, in a terminal below that holds what it printed until
+  Return (`sh/o:/test -x/`). A right click on text is p's, handed what
+  was on screen, where a word is a reference: p gives a file that runs
+  to ed, so sh/o:24 opens at line 24 (`sh/p:/file that runs is read/`).
+  m offers a run again as o, for a click after only selects. The price
+  is fm's: enter on w's row, or a right click there, runs the wipe.
+
+The click is the word, or the selection it falls in
+  As in acme, a right or a middle click inside a selection takes the
+  selection: ed's, or one copy mode holds. One word is resolved to what
+  it names, its punctuation stripped; several are a phrase, which p -a
+  hands on as it came, for it is a command, not a name.
+  A text reads a click from the file it is in
+  (`outline/click.go:/func Clicked/`): between backticks it is all they
+  hold, when that names a file, so `sh/o:/test -x/` opens sh/o from either
+  of its words; on a markdown link it is the link's target, from its text
+  or its target alike, so [fm](../src/sys) opens the folder; and a name is
+  looked up in the file's folder, then, a path, in each folder above it,
+  so one written from the tree's root opens from any note in the tree.
+
+The text goes in as a paste
+  p -a pastes rather than types: a selection's lines come joined, and a
+  program that asks for brackets, bash among them, takes the paste as
+  text and never as its keys, so nothing in it runs. It goes only to a
+  shell at its prompt, unless the pane is the one you marked: a program
+  there would read typed text as its keys.
+
+What is where
+	gesture    tmux/conf, ed's view, sys/view    which text, which button
+	resolve    sh/c                              text to an address
+	dispatch   sh/o, sh/e, sh/p -a               an address to a program,
+	                                             or to the frame's slot
+	views      ed -f, fm -f                      follow cur
+  Nothing new runs: no plumber, no socket, no table but o's
+  (`design/plumbing`). A view hands its clicks on as ideas: fm hears a
+  right click as enter, its own open, which goes into a folder and opens
+  a file, and the lens hears it as enter, which opens the item's line in
+  ed. A key the screen shows is a button: a left click on fm's chip, t
+  layout, presses t, and one on the layout not in use turns to it; and
+  each name on the tab line over a frame's slot of tabs is a button
+  (`studio/cheatsheet`).
+
+Given up
+  ed's middle click no longer pastes X's selection: shift and a middle
+  click is the terminal's own paste, under any program, and ctrl-v
+  pastes the clipboard. acme's chords, 1-2 cut and 1-3 paste, are not
+  here: tmux hands a chord only as one button's press and the other's
+  release (`todo/03-studio/05-keys`). Nor is look's search for a word
+  that names nothing: p ends at its git check.

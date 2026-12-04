@@ -1,0 +1,46 @@
+studio's socket: its words are tmux's, for slots
+
+gio's window listens on a socket, beside cur in the user's config
+(`state/state.go:/func Socket/`): a connection is an ask, a line of
+JSON, the verb, the slot and its words, and the window answers on it,
+a line too, what it says or why it does not
+(`gio/5-host/36-serve.go`, `gio/5-host/24-answer.go`). the socket is
+the user's alone, for an ask types into a shell. studio's verbs
+are its clients (`studio/5-verbs/17-ask/02-ask.go`): tab, which bare
+lists the frame's tabs and what runs in each; send, text into one; read,
+its screen; panel; and hand. a program outside the window says its
+name to reach it, STUDIO_WINDOW=none studio tab
+(`studio/5-verbs/17-ask/03-windowed.go`).
+
+    studio tab ──► {"verb":"tab","slot":"."} ──► window
+               ◄── {"said":"> shell 2 sh\n..."} ◄──
+
+to do, as tmux has them
+  - read, a slot's nodes, not a scrape of its screen.
+  - send, keys as well as text: ctrl-c to a terminal.
+  - focus: the eye to a slot or a tab, by name.
+  - watch, a line for each thing that happens, a draw, the eye moving,
+    cur, as tmux -C streams its notifications.
+  - studio itself the listener, in tmux and in gio's window alike: in
+    tmux the verbs still ask tmux.
+
+open
+  - one window: a second one finds the lock held, says so, and is asked
+    nothing (`gio/5-host/35-own.go:/another window runs/`).
+  - a program outside the window, told nothing, never reaches it: in a
+    tmux pane its verbs are tmux's, send and read for the frame laid
+    out last (`studio/5-verbs/08-target.go`), and in no pane tab and
+    panel are in no frame.
+  - a tmux server started in one of the window's terminals is told
+    the window, and sys's conf takes that away
+    (`tmux/conf:/STUDIO_WINDOW/`): one that does not source it sends
+    its verbs to the window.
+  - a home so long that the socket's path passes a hundred bytes or
+    so cannot be listened on: the window says so and runs unheard.
+
+the check: each verb's step in the window's test, one asked from a
+tmux pane, a word refused, a client that is not studio and one that
+went among them (`gio/test/term_test.go:/asked from a tmux pane/`);
+a socket left behind taken, and one answered left
+(`gio/test/serve_test.go`); and with no window, each verb says so
+(`studio/test/layout_test.go:/TestReply/`).

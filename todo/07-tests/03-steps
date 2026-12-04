@@ -1,0 +1,30 @@
+steps: one walk a package, and a test its rows
+
+the loop that does a step and compares what shows is typed 18 times in
+ed/test, 8 in fm/test and 10 in studio/test, and gio's step and wait 22
+times. a helper earns its place in a second test
+(`rule/programming/tests:/a helper earns/`): one step type a
+package, one walk over a test's rows, and a test is its rule in a line
+and its rows.
+
+ed's, the shape most of its rows have already:
+
+  type step struct {
+  	key, line string // pressed on rune at of line :n, if any
+  	at        int
+  	lines     []string // what shows after
+  	sel, foot string
+  }
+
+ed's TestHangup started ed by hand, for the process on kept to itself:
+on hands it back now. fm's three commands built by hand share one,
+command; TestStill still reads fm's lines itself, for it counts draws.
+
+studio's walk holds each want a while, the lens's draws too, as the
+tmux steps did already (`studio/test/studio_test.go:/func holds/`): a
+step whose want is the state before passes only if it stays. it costs
+0.3s a step, studio/test 34s to 47s.
+
+found: in gio a table is built before the window draws, so a step that
+reads where a pane is reads nothing; it reads at its run (onto, clickOn)
+or after a first walk.

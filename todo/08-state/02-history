@@ -1,0 +1,6 @@
+history: a terminal keeps the rows that leave its top
+
+vt keeps 8192 rows, from a newline or IND at the top of a region from
+row 0, on the main screen, and from Resize; ED 3 empties them; read is
+hist, then the screen; tmux's read gains -S - (`design/state:/2  history/`).
+state: done

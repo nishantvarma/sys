@@ -1,0 +1,56 @@
+#!/usr/bin/env -S 9 rc
+
+ifs='
+'
+# what it is handed is named first, and said only where a frame shows it
+# (say): a file a viewer of its own shows opens there, the log keeping
+# its line for m, and cur stays, so the frame stays where it was
+# (design/mouse).
+said=$*
+*=`{c -n -v o $said}
+if (~ $#* 0) exit
+fn say { c -v o $said >/dev/null }
+
+# o opens a thing, and runs a file that runs, in a terminal below that
+# holds what it printed until Return (pause). o is handed a name someone
+# chose, fm's row or m's line; a word off the screen is p's, which reads
+# a file that runs instead (design/mouse).
+#
+# a folder is said, and in a frame it is fm's, which runs fm -f and goes
+# there: studio shows fm, in tmux or in gio's window, the eye going
+# there, as e's source tab; out of a frame studio says so, and an fm
+# opens below.
+fn folder {
+	say
+	if (! studio tab fm >[2]/dev/null) spawn -t fm `{readlink -f $1}
+}
+
+file=`{file $1 >[2]/dev/null}
+mime=`{file -m $1 >[2]/dev/null}
+
+if (~ $1 *.djvu) spawn zathura $1
+if not if (~ $1 *.chm) spawn xchm $1
+if not if (~ $1 *.epub) spawn foliate $1
+if not if (~ $1 *.gz) spawn -t tar -xf $1
+if not if (~ $1 *.html) spawn microsoft-edge $1
+if not if (~ $1 *.jpeg) spawn page $1
+if not if (~ $1 *.jpg) spawn page $1
+if not if (~ $1 *.m4a) spawn mpv $1
+if not if (~ $1 *.mkv) spawn mpv $1
+if not if (~ $1 *.mobi) spawn foliate $1
+if not if (~ $1 *.mp3) { mocp -S >[2]/dev/null; mocp -l $1 }
+if not if (~ $1 *.mp4) spawn mpv $1
+if not if (~ $1 *.pdf) spawn zathura $1
+if not if (~ $1 *.png) spawn page $1
+if not if (~ $1 *.ps) spawn zathura $1
+if not if (~ $1 *.tar) spawn -t tar -xf $1
+if not if (~ $1 *.tgz) spawn -t tar -xf $1
+if not if (~ $1 *.url) spawn microsoft-edge `{cat $1}
+if not if (~ $1 *.webm) spawn mpv $1
+if not if (~ $1 *.xz) spawn -t tar -xf $1
+if not if (~ $file *directory*) folder $1
+if not if (test -x $1) {
+	say
+	spawn -t 9 rc -c '$*; pause' `{readlink -f $1}
+}
+if not if (~ $mime *text*) e $said

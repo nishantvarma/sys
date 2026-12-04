@@ -1,0 +1,27 @@
+state: done
+a click names the reasonable block, from the file it is in
+
+a click on a text gave the selection, else the word between blanks, and
+a relative path was looked up from where ed was started, not from the
+file's folder. the rule, built, in outline.Clicked, which ed and gio's
+window both ask (`outline/click.go:/func Clicked/`):
+
+  1  the selection, when the click is in it, as now
+  2  what is between the backticks around the click, if it names a file
+  3  the word, as now
+
+2 and 3 are one lookup, from the file, the text's ID being its path, of
+the text as it stands, then stripped: in the file's folder, then, for a
+path, in each folder above it, the nearest winning, so that a path
+written from a tree's root, as `design/view:/Kinds, never looks/` is,
+opens from any file of the tree.
+a bare name is looked up beside the file alone, for above it most words
+name some folder: run, bin, home. found, the full path is handed on;
+found nowhere, the word goes as it was, for p and c to resolve as now. a
+name may carry :line, or be wrapped in punctuation, as c strips it
+(`sh/c:/strip/`). no change to p, tmux/conf, ed or gio.
+
+the check: one table, each click on one line to its exact word.
+
+not now: quotes, which prose's apostrophes break; brackets; and going to
+the text of a :/pattern/, which c drops, keeping only a line number.

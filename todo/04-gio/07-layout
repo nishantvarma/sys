@@ -1,0 +1,11 @@
+layout: what gio's window draws that a terminal cannot
+
+a list of ideas was weighed (git log -- todo/04-gio/07-layout.html has
+its drawings); these are left, the rest dropped. the frame is today's:
+fm top left, the lens top right, the shell along the bottom.
+
+  image            o plot.png shows the picture in the lens's slot, one
+                   gio image op (`todo/04-gio/02-kinds`)
+  shell shows      the panel comes up when a command runs on it, and
+                   never goes down by itself (`gio/4-term/11-prompting.go`)
+  scroll percent   ed's status line says how far down the cursor is

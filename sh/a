@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+# a starts copilot; its sessions are copilot's own, /resume and /session
+
+args=(--name scratch)
+[[ -n $1 ]] && args+=(--model "$1")
+[[ -n $2 ]] && args+=(--reasoning-effort "$2")
+exec copilot "${args[@]}"

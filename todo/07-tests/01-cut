@@ -1,0 +1,20 @@
+cut: what checks nothing, and what copies a table
+
+a check is what can come back negative
+(`rule/general/check:/it can come back negative/`), and a fact is typed
+once. five pieces of the tests break one or the other.
+
+  TestShot     gio's: a screenshot into $OUT; its one assertion, that
+               ed follows fm, is TestStudio's j. it goes, and out()
+  TestSharp    gio's: keeps its check, a channel at most 2 off, and
+               stops writing ft.png on every run
+  TestLens     studio's: its ? step copies the lens's 15 keys
+               (`studio/4-lens/36-help/01-lenskeys.go`); one row stays
+  TestStudio   gio's: its ` ? step copies the frame's 15 keys
+               (`gio/9-window/16-framekeys.go`); one row stays
+  TestLens     gio's: its ? and esc steps are TestHelp's rule again, in
+               the same window; they go
+
+one row is what ed and fm check already
+(`ed/test/help_test.go:/the rest are the key table's/`): the rows and
+esc themselves are `outline/help_test.go`'s.

@@ -1,0 +1,72 @@
+#!/usr/bin/env -S 9 rc
+
+# p is o for text. o is handed a name and reads the extension; p is handed
+# whatever was on screen, so nothing is trusted to be what it looks like —
+# c is asked what the word names, and p only decides who gets it. tmux
+# passes the word in a pane option, never in the command, so screen text is
+# never parsed as a shell command, and a word arriving any other way is
+# written back to that option: what was last said is where a click left it.
+#
+#	p [%pane] [-a | -c] [- | text]
+#	p	look: open what the text names, a right click (design/mouse)
+#	p -c	this: say it, and stop at cur, a left click
+#	p -a	do: hand it to the shell, at its prompt, a middle click
+
+pane=()
+if (~ $1 %*) { pane=(-t $1); TMUX_PANE=$1; shift }
+if not if (! ~ $#TMUX_PANE 0) pane=(-t $TMUX_PANE)
+
+mode=()
+if (~ $1 -a -c) { mode=$1; shift }
+
+ifs='
+'
+if (~ $1 -) *=`{cat}
+if not if (~ $#* 0) *=`{tmux show $pane -pqv @p >[2]/dev/null}
+if (! ~ $#pane 0) if (! ~ $#* 0) tmux set-option -p $pane @p $"*
+
+# tmux runs p from wherever the server was started — run-shell -c is not
+# format-expanded and copy-pipe inherits the server. the pane's own cwd is
+# the directory that printed the text, so ask for it.
+if (! ~ $#pane 0) {
+	dir=`{tmux display $pane -p '#{pane_current_path}' >[2]/dev/null}
+	if (! ~ $#dir 0) cd $"dir
+}
+
+# the strip is the screen's, not the resolver's: a word torn out of a line
+# arrives wearing its punctuation. a url is no file, so it is not said;
+# everything else is, and c is where the file system and git get asked. a
+# phrase handed to the shell is a command and no name: it goes as it came,
+# and c is not asked.
+text=`{echo $"* | sed 's,^[^/~._a-zA-Z0-9]*,,; s,[^/~_a-zA-Z0-9]*$,,'}
+if (~ $#text 0) exit
+# only a left click says it: a look says what the frame shows, in e or
+# o, and what it hands the shell is named alone, cur staying (c -n).
+keep=-n
+if (~ $mode -c) keep=()
+n=$"text
+if (~ $mode -a && ~ $"* *' '*) n=$"*
+if not if (! ~ $"text http://* https://*) n=`{c $keep $"text}
+
+# the shell takes it at its prompt, and which shell is studio's to say,
+# in tmux and in gio's window alike (studio hand): the pane you marked,
+# else a frame's panel, the eye going with it, else the pane beside,
+# or this one alone, and that only while a shell waits at its prompt.
+# it goes as a paste, so nothing in it runs: Return is yours.
+if (~ $mode -a) exec studio hand $"n
+if (~ $mode -c) exit
+
+# the word is handed on as it came, its line with it, and the verb
+# says it: e a text, which a frame shows, and o by its kind. a
+# file that runs is read, not run: a word on the screen is a reference,
+# sh/o:24 a line to show.
+if (~ $"text http://* https://*) spawn microsoft-edge $"text
+if not if (test -f $"n && test -x $"n) e $"text
+if not if (test -e $"n) o $"text
+if not if (git rev-parse -q --verify $"text^'^{commit}' >/dev/null >[2=1]) {
+	spawn -t git show $"text
+}
+
+s=$status
+if (! ~ $#pane 0) s=0
+exit $s

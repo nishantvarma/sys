@@ -1,0 +1,113 @@
+speed: where a key's time goes in a folder's outline, and what to cut
+
+Cuts 1, 2 and 4 stand. Cut 3 was taken back: an outline starts whole
+(`design/fold:/every part starts whole/`). Measured on this machine, 12 cores,
+Go 1.22, December 2026: the numbers are its own, the shape is not.
+
+The model. One move of the cursor in the lens's render, in gio's
+window, passes three places:
+
+	window  the view moves its cursor at once and says which row
+	lens    reach writes cur; the tree is made, marked, and said
+	window  takes it, Draw indexes it, a frame lays it out
+
+The one quantity is N, the nodes of the folder's tree. Making and
+marking the tree, and encoding and decoding it, are each about N. A frame
+is about N times the rows it paints.
+
+The case, carried through: a j down the rows of ed/, then of the whole
+repo, the eye on the lens. ed/ is 1332 nodes, 254 KB on the wire; the
+repo 5556, 1.1 MB. A key is the key and the frame it makes.
+
+	                               ed/ (1332 nodes)  repo (5556 nodes)
+	lens, a move, before           74 ms             228 ms
+	lens, a move, make's rule      8 ms              26 ms
+	lens, a move, cursor alone     4 ms              6 ms
+	window, a key, before          5.3 ms            22 ms
+	window, a key, cursor once     1.1 ms            4.1 ms
+	window, a key, files folded    0.6 ms            1.3 ms
+	window, a key, whole           1.8 ms            5 to 9 ms
+	window, a draw, decoded        2.3 ms            9.6 ms
+	window, a draw, cursor placed  0.1 ms            0.5 ms
+
+The cuts, in the order they pay
+
+  1  the lens made the folder's tree again after every move
+     Its own write of cur wakes its watcher, which watches cur's folder
+     to follow cur (`studio/4-lens/10-reach.go:/state.Write(l.curf, id)/`).
+     A wake that is no key is not a move, so the folder was read and
+     parsed again, to be found the same
+     (`studio/4-lens/31-same.go`). Without the eye the lens writes
+     nothing, and a move cost 7 ms on ed/ and 28 on the repo; the cut
+     got 8 and 26. `design/lens:/What it costs/` said a folder is read
+     at each change but a move. The move's own wake was the change.
+
+     The cut is make's rule: a folder's tree is made again when anything
+     it names, a folder or a file, is newer than the tree, within two
+     seconds, a file system's clock (`studio/4-lens/35-newer.go`). The
+     diff has the same wake and still runs git again, 8 ms.
+
+  2  the view asked for the cursor once for each row it painted
+     While its own move was not drawn yet, each ask built every row
+     again: 33 builds for a frame of 30 rows, counted. The cut asks once
+     and passes it down: cursor takes the rows; paint, lined and card
+     take the cursor (`view/screen.go:/func (v *Term) paint/`). A frame
+     went from 7.2 ms to 3.4 on the repo, a key and frame from 22 to
+     4.1. gio paints every list pane in every frame
+     (`gio/9-window/12-slot/02-pane.go:/lines := p.strips()/`) and delivers
+     input inside one.
+
+  3  the folder started as its files: taken back (`design/fold`)
+     3353 rows became 896; a key and frame, 4.1 ms became 1.3. Whole,
+     the repo is 5401 rows, and a key and frame 5 to 9 ms: a whole
+     leaf's lines are set once for a tree and kept through its moves
+     (`view/term.go:/drawn again, its leaves stand/`).
+
+  4  the draw per move was the whole tree
+     On the repo the draw arrived 24 ms after the key, and 10 more went
+     to decoding it. The lens redraws after a move only to mark the
+     cursor, which the view moved already
+     (`design/view:/cursor among what it shows/`). A program that draws
+     the tree it drew last again now has the cursor said alone
+     (`outline/outline.go:/func (s *stream) Draw/`), and the window keeps
+     its tree and places the cursor (`outline/cursor.go`): the draw
+     arrives 3 ms after the key, in under a kilobyte. The window's rule
+     that a program sent a key and not drawn since is acting
+     (`gio/3-model/03-app.go:/acting: sent a key it has not drawn since/`)
+     stands, for the draw is still made, only smaller.
+
+     The cost is a rule to keep, said where a view is
+     (`outline/outline.go:/changes nothing in it but its cursor/`): a
+     tree drawn again changes nothing in it but its cursor. The lens
+     marks only its cursor, the help moves only its own, and fm and ed
+     draw a tree of their own each time. ed has the same shape and keeps
+     it: a j in a 2938-line file sends 311 KB and takes 6.5 ms. Of a
+     tree's bytes, text is 41%, ids 27%, runs 22%, and the runs say the
+     text again.
+
+How it was measured
+  lens   `studio show render -s`, as the window starts it, in a scratch
+         home; a key {"key":{"node":id}} for each row down; its CPU from
+         /proc between the first and the last, and the draw's size and
+         time to arrive
+  view   go test -bench on the trees the lens drew, decoded as the
+         window decodes them; a frame is Lines, a key and frame a j and
+         Lines, a draw decoded or placed with Draw after it; medians of
+         five runs
+  counts counters in rows and cursor, around one frame
+  The row the repo's own loop lacks is a j in the lens on a folder:
+  `gio/test/lag_test.go:/Where a key's time goes/` times one in fm.
+
+Checked
+  1  the run with no eye, which writes nothing, set the number to expect,
+     7 and 28 ms; the cut got 8 and 26. TestLensNewer
+     (`studio/test/lens_test.go:/func TestLensNewer/`) has three rows;
+     the first failed before the change, a draw where none was wanted.
+  2  the view tests pass, one call edited for cursor's new argument; the
+     number that moved is the key, 22 ms to 4.1.
+  4  TestStream (`outline/stream_test.go:/func TestStream/`), four rows,
+     two of which fail without the shortcut; TestCursor
+     (`outline/cursor_test.go:/func TestCursor/`); the lens tests, whose
+     helper takes a draw as a view does, and fm's and ed's, pass. The
+     number that moved: the lens, 26 ms a move to 6 on the repo, and the
+     draw of a move, 1.1 MB, to under a kilobyte.

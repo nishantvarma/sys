@@ -1,0 +1,20 @@
+// lensKeys are a lens's keys and what each does, as ? shows them (help),
+// in fm's order, the letters, then the rest: the view's own, which fold,
+// move and scroll what it shows (`view/keys.go:/func (v *Term) Handle/`),
+// listed here as fm lists them, and the lens's (run).
+var lensKeys = [][2]string{
+	{"c", "fold every part"},
+	{"e", "show every part whole"},
+	{"g", "a picture's top"},
+	{"G", "the last row, a picture's bottom"},
+	{"h", "show a part less, then go up"},
+	{"j", "down"},
+	{"k", "up"},
+	{"l", "show a part more, then go in"},
+	{"o", "show every part's name"},
+	{"q", "quit, outside a frame"},
+	{"z", "fold all but the cursor's part"},
+	{"?", "help"},
+	{tty.KEnter, "open what the row names"},
+	{tty.KTab, "the lens before, or with none the next"},
+}

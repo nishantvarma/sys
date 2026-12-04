@@ -1,0 +1,120 @@
+studio — cheatsheet
+
+The frame is the lens view, fm and the panel, laid out from the note
+studio/frame (`design/lens`). A slot of tabs shows one at a time, its tab
+line over it naming them, and the panel across the bottom holds the
+terminals, each a tab. A slot shows tabs together too, as l's words
+ask, and the tab shown, below, is then the one the eye is on; with the
+eye elsewhere, the one it was on last, or in tmux the first made. These
+are the frame's keys, in tmux and in gio's window alike; ed's and fm's
+own are in their cheatsheets.
+
+the keys
+  Tab        in ed or a lens: the lens view's tab shown before, or with
+             none the next: back and forth, as fm's tab and ` tab
+  ?          in fm, ed or a lens: its own keys
+
+the prefix — ` then a key, in gio's window and in tmux
+  key        gio's window                 tmux
+  ` a        —                            the last word, to the prompt
+  ` c        a new terminal               a new window
+  ` o        the next pane                the same
+  ` p        —                            the last word, opened
+  ` t        hide or show the panel       the same, in a frame
+  ` x        close the terminal           kill the pane, after a y
+  ` !        the tab alone in its slot    the pane into its own window
+  ` "        a new terminal, under        split: a new pane under
+  ` %        a new terminal, beside       split: a new pane beside
+  ` 1 to 9   that tab of the slot         that window
+  ` ;        the pane before              the same
+  ` ?        these keys                   the same
+  ` `        a backtick                   the same
+  ` arrows   the pane that way            the same
+  ` Enter    —                            this pane to master
+  ` tab      the terminal before          the window before
+  f1         the slot alone, or back      the pane zoomed, or back
+  f11        full screen, or back         —
+  f12        hide or show the panel       the same, in a frame
+
+The pointer goes with the eye. gio's window starts with the panel
+hidden. In tmux, sys binds ` a, ` p, ` t, the arrows, ` Enter and f12
+(`tmux/conf`), ` tab and f1 are your own tmux.conf's, and the rest are
+tmux's own, which gio's window copies. In tmux a frame's tabs are l's
+words and the tab line's buttons, below.
+
+the tab line — the names over a slot of tabs, each a button
+  a name     show that tab
+  +          a new terminal, on the panel's line
+  ×          close the terminal shown, once there are two
+
+A press sends what l would: l 2, l new, l close. In tmux the first five
+names are buttons, and in gio's window every one; there the line starts
+with the slot's own name, which is no button, and its tabs stand at the
+right.
+
+l — the frame's verb, as vi's l steps right: the next tab (`sh/l`)
+  l              the next tab of the slot it runs in
+  l prev         the one before it, in the tab line's order
+  l last         the one shown before it, as Tab asks, or with none the
+                 next
+  l 2            the tab at that place, from 1, as the tab line numbers it
+  l render       a tab by its name, from any pane of the frame
+  l close        end the tab shown; the next takes its place, or those
+                 shown with it its room, but a slot keeps its last
+  l new [cmd]    a terminal in the panel: a shell, or cmd; in gio's
+                 window it says the name it gave, %2 and on, one no
+                 tab had before
+  l split [cmd]  one beside the terminal the panel shows, where l new
+                 takes its place: tmux's words for its panes, on the
+                 frame's tabs (`todo/03-studio/10-panes`)
+  l stack [cmd]  one under it: the panel's stand side by side, or one
+                 above another, as the last of the two asked
+  l join 2       the tab at that place, or by its name, with the one
+                 shown, as the slot's stand; each keeps its name, for
+                 studio send and read
+  l break        the tab shown alone again, the others tabs as before
+  studio tab     say the slot's tabs, * on the one shown, + on one in
+                 sight with it; in gio's window every slot's, a line
+                 each: > with the eye, * the one shown, + in sight with
+                 it, - out of sight; then its slot, its name, and the
+                 program running, the rest of the line. studio send
+                 and read take a tab's name, or a slot's for the one
+                 shown; read gives the history, then the screen
+  studio panel   ` t's verb: hide, show, or bare, turn
+  STUDIO_WINDOW=none studio tab
+                 tab, panel, hand, send or read, put to gio's window
+                 from outside it, a tmux pane say: it answers on its
+                 socket
+
+a lens — the render, the diff (studio show)
+  j k          move, arrows too; in a note the row moved to is said to
+               cur, and ed's cursor goes to its line; on a folder it is
+               the lens's own, for fm is a folder's outline
+  l h          the render's part shown more, and less, as on the page:
+               h shows it as its parts' names, then folds it, then goes
+               up and shows that less; l unfolds it, then shows it
+               whole, its text too, then goes in. A code or a table,
+               which holds no part, h shows as its row and l whole
+               again
+  e c          every part whole, the note's own text too, as the render
+               starts; every part folded
+  o z          every part's name, and no text; fold the rest, all but
+               where the cursor is
+  enter        open what the row names: the file it starts with, as o
+               opens one, where it names one from the note's folder,
+               else its line; a right click does the same, and on a
+               part's text set whole opens the word it falls on
+  g G          in a picture, its top and bottom, j k scrolling it;
+               elsewhere G is the last row
+  q            outside a frame, quit; in one, q is fm's
+  ?            the lens's keys
+
+No key types in a lens, so none changes the text out of sight.
+
+what comes to the frame
+  e file       said to cur, and the source tab shows, the eye on it
+  spawn        a terminal in the panel, not a split; fm's a and ; too
+  p -a         the word at the shell's prompt, as a middle click hands
+               it, the panel shown first when hidden
+  an exit      a terminal's: the next takes its place, or those shown
+               with it its room

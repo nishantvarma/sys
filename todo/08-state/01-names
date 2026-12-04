@@ -1,0 +1,7 @@
+names: one root, and a window that owns none
+
+the root moved to sys/ under ~/.local/state, Path's shape kept, and c,
+m and places with it; gio takes its lock first and holds it for life,
+ends when another window holds it, and removes a dead window's unsaved,
+text and socket before it starts its programs (`design/state:/1  names/`).
+state: done

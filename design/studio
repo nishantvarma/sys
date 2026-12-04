@@ -1,0 +1,79 @@
+studio: the idea, in six lines
+
+The goal, first: one outline, two renderers
+  sys has grown pieces that each read and draw notes their own way: three
+  programs read a note's text, and two make a todo page. The first goal
+  is fewer. One outline runs from the root through folders and files to a
+  single item of a note (`README.md:/The outline does not stop/`). One
+  reader is to build it: outline.Parts reads a note for the lens, and
+  medium/page/list, by most of the same marks, for the page, till the
+  page reads the lens's (`todo/03-studio/08-renderer`). Two views draw
+  it, the terminal's, which gio's window draws too, and the page in the
+  browser, with one cursor: on the terminal fm walks the folders and ed
+  beside it edits the file, and the page folds both.
+  fm and ed run in either view: what they do does not change with where it
+  is shown. A primitive is added once, to the reader, and both views draw
+  it. A piece that serves none of this goes.
+
+Built on sys, not beside it
+  The studio is ed, fm and the rest of sys; studio, the program, only lays
+  them out (studio/frame). ed edits a thing, fm moves between things, tty
+  is the terminal both stand on, and tangle stitches a page from its parts.
+  A lens shows a thing one way. What is typed is ed's
+  (`design/todo:/typed at rest/`); each other way to see it is a lens, a
+  program that follows cur, its render and its diff, and ed and the
+  lenses take turns as the tabs of one slot, the lens view
+  (`design/lens`). Each lens is derived from the thing, never typed.
+  A need goes into one of those first, as a few lines, and becomes a new
+  piece only when it fits none of them. The terminal pane runs fm and ed
+  as they are; the thing every lens is on is fm's cur, which c names
+  (`README.md:/the word you are on/`).
+
+  Target: the shelf reads, and page/py is a lens on a page; studio lays
+  the lens view, fm and the terminals out in tmux, where the lens view's
+  tabs show the text its ways. No page holds them all yet.
+
+  1  a thing is a file or a folder
+  2  a lens shows a thing          render, graph, run, diff
+  3  an id joins the lenses
+  4  the shelf reads               list, show, flip, follow
+  5  the terminal acts, and writes a file a lens shows
+  6  nothing reads a lens          a lens reads the thing, never another
+
+The todo is where it starts (`design/todo`): the things you mean to do,
+as a tree, in the order you do them. All six lines hold there already:
+its nodes are files and folders, its page and its walk are lenses, an id
+is the path down, the page only reads, ed types the state, and a card's
+tally is read from the folders, never from a page. What the studio can
+take from it, still open: `todo/03-studio/06-entry`.
+
+The case, carried through: medium/page/py, node
+  medium/page/ is the studio's own source: the renderers, their check, a
+  README. The lens draws it in the terminal, and the page will
+  (`todo/03-studio/04-page`).
+
+  thing     page/py : node                             the id
+  source    node as written, lines 311..328            nothing makes it
+  render    def node(d, lines, marks)  18, 1 in 6 out  page/py
+  graph     held -> node -> esc heading held hover skyline source
+            held calls node again: a tree, so a cycle  ast, one file
+  run       45 checks, 0 failed                        node run.mjs
+  diff      node before the refactor, +12 -11          difflib
+
+  folder    the same thing one level up: lens = rows | changes
+
+A new idea fits if it is a lens on a thing, or a verb the terminal runs.
+If it is neither, it does not belong.
+
+Not built: follow (callers and callees at the edge), the graph, the run lens.
+After the goal: follow. It needs no new lens; it is the join of diff and
+graph. Then: run, starting with tests, which already write a file.
+
+Open
+  - may the shelf start a run itself (a key), or does that stay in the
+    terminal? the rule so far is the terminal; a run key is the first place
+    it would bend.
+  - a trace needs something to run: a test, a script, a request.
+
+See `design/view`, a program and its view; `design/page`, the page's side;
+and `todo/03-studio`, what is open of the studio.

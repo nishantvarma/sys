@@ -1,0 +1,17 @@
+layers: a tab word's rule tested where it is decided
+
+tabs.Turn decides what studio tab's words do
+(`tabs/tabs.go:/func Turn/`), and TestTurn checks it in 36 rows, pure.
+studio/test's TestTabs replays those rules on tmux, 35 steps in 306
+lines, and gio's TestTerminal again in the window.
+
+a host's test keeps what the host does: a step for each act it carries
+out, show, new, close, join, break, split, stack, and the panel hidden
+and shown, and what only a host has, a tab's program ending under it.
+the errors and the counting, tab 9, a slot's last tab, a word too many,
+are TestTurn's alone.
+
+done: TestTabs 19 steps in 183 lines. found: a tab that ends out of
+sight stays listed until its slot's tabs are next read
+(`studio/2-term/21-died.go`), so the step for an end ends the tab
+shown, as the old one did.

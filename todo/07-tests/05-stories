@@ -1,0 +1,26 @@
+stories: a test a rule, not a session
+
+gio's TestTerminal is 85 steps under a comment naming five rules, and
+TestStudio 45 under "the frame, driven as a person drives it". each
+stops at its first failure, so a break at step 10 hides every step
+after it, and neither reads as a proof
+(`rule/programming/tests:/never a story/`). each splits by rule, a test
+a rule, on a frame of its own:
+
+  TestTerminal  keys reach the shell; the bar turns tabs; studio hand,
+                send and read, and the socket's errors; panes beside
+                and under, f1 and ` !
+  TestStudio    the eye: the pointer, ` o, ` ;, the arrows and ` t; fm
+                and ed follow, by j and a click; f1; ed's mode, by a
+                click; the lens's bar; q while ed holds work
+
+a frame starts in 1.2 to 1.6 seconds: ten more cost about fifteen,
+against the 35 the two take now.
+
+done: TestStudio is nine tests, TestTerminal eight, a panel holding
+what they share (`gio/test/term_test.go:/type panel struct/`); gio
+58s to 62s. found: ` and a digit shows the tab at that place of the
+slot's list, in the order made, not the order on screen
+(`gio/9-window/17-chorded.go`); and the pointer moved within the pane
+it is in gives the eye nowhere, so a step onto a pane comes from
+another.

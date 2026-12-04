@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+
+cd "$(dirname "$0")"
+
+# ed keeps its text in ed/1-buffer and nowhere else: every layer above asks
+# through rows/line/lineLen/mapLine and never names lines itself. tangle
+# stitches ed into one package, so nothing in Go holds that line — this does.
+# ed/N-*/ is the layers, however deep; the tangled ed/main.go is not one.
+shopt -s globstar nullglob
+stray=$(grep -n '\.lines' ed/[0-9]-*/**/*.go | grep -v '^ed/1-buffer/')
+if [ -n "$stray" ]; then
+	echo "build: ed/1-buffer's lines reached from outside it:" >&2
+	echo "$stray" >&2
+	exit 1
+fi
+
+mkdir -p bin
+cp sh/* bin/
+# a link, not a copy: shelf finds the page and quark.mjs beside its source
+ln -sf ../medium/shelf/shelf bin/shelf
+[ -x bin/tangle ] || go build -o bin/tangle tangle/main.go
+t=(tangle fm ed studio gio)
+[ $# -gt 0 ] && t=("$@")
+# go's tools read the tangled main.go, never the chunks, which are no
+# package: go vet ./... chokes on them, so each target is vetted as made.
+# gio, the window, builds itself, for it needs cgo and its headers
+# (gio/build), and comes last: the rest is built whether or not it is
+for x in "${t[@]}"; do
+	[ "$x" = gio ] && continue
+	(cd "$x" && ../bin/tangle && go vet main.go &&
+		go build -o "../bin/$x" main.go) || exit 1
+done
+case " ${t[*]} " in *" gio "*) gio/build ;; esac

@@ -1,0 +1,116 @@
+eye: how the keys move from one pane of a frame to the next
+
+All three parts are built and checked.
+
+The eye is the one pane of a frame that the keys go to
+(`design/mouse:/The eye is the pane keys go to/`). A frame is panes laid
+out by studio, fm, the lens view and the shells' panel, in tmux and in
+gio's window alike (`design/lens:/The idea: a frame is slots/`).
+
+The case, carried through: the frame on design/, fm on design/view
+
+	┌─────────────┬──────────────────────────┐
+	│ fm          │ view                     │
+	│ design/     │ source render diff       │
+	│ ▌view       │                          │
+	├─────────────┴──────────────────────────┤
+	│ shell                                  │
+	└────────────────────────────────────────┘
+
+The model: one eye, three ways to move it
+  point  the pointer crosses into a pane, or presses in it
+  name   a word says the pane: e, o, p -a, l fm, l render
+  step   a key says the pane: the next, the one before, the one that way
+  Name is one meaning in both hosts already (`tabs/tabs.go:/func Turn/`).
+  Point and step are now the same in both, as parts 1 to 3 say.
+
+What was wrong in gio
+  The window gave the eye to the pane under the pointer on every move of
+  it, not when it crossed into one, so a key's choice lasted until the
+  hand brushed the mouse:
+
+	the pointer rests on fm            >fm    view    shell
+	` o                                 fm   >view    shell
+	the pointer moves a cell in fm     >fm    view    shell
+
+  > marks the eye. Run, not argued: one cell and the eye was back on fm.
+
+The decision, in three parts
+
+  1  the pointer moves the eye by crossing, not by resting
+     The window keeps the pane the pointer was in last, over, and gives
+     the eye only when the pointer enters another. In
+     `gio/9-window/20-pointed.go`, one field and these:
+
+	crossed := ok && p != v.over
+	v.over = p
+	...
+	if crossed && v.frame && e.Kind == pointer.Move {
+
+     A key's choice now lasts until the pointer crosses or presses.
+
+  2  ` is the frame's prefix, tmux's own here
+     `todo/03-studio/05-keys:/tmux's prefix here/` decided it.
+
+	` o          the next pane
+	` ;          the pane before, as tmux's last pane
+	` `          a backtick to the pane, as tmux's prefix twice does
+	             (`tmux/cheatsheet:/press it twice/`)
+	` arrows     the pane that way, as tmux's select-pane -L, -R, -U, -D
+	` tab        in gio's window, the terminal shown before
+	`, another   gives it up
+
+     In tmux these are tmux's own keys under the prefix your tmux.conf
+     sets, and sys binds only the arrows, again, without tmux's repeat
+     (`tmux/conf:/an arrow under the prefix/`). gio's window copies
+     them: a text key after ` is read as text, as every letter is there
+     (`gio/9-window/17-chorded.go`), an arrow or tab by its name
+     (`gio/9-window/24-input.go`); the next pane is the next of the
+     frame's slots, as tmux's is the next of its panes, and the pane that
+     way, of several, the one the eye was on last, as tmux's is
+     (`gio/9-window/32-toward.go`).
+     The prefix's other keys, c, a digit, x and ?, are tmux's too, and
+     in gio's window they turn the frame's tabs, where tmux has windows
+     and panes (`studio/cheatsheet:/the prefix/`).
+
+  3  the pointer follows the eye, as in tmux
+     tmux moves the pointer into the pane the eye lands in, so the next
+     right click is already there (`tmux/conf:/after-select-pane/`,
+     `sh/warp`). gio's window does the same for what a key or a word gave
+     the eye to: xdotool, given the window by its id as wmctrl is, puts
+     the pointer a cell and a half in from the pane's corner
+     (`gio/8-x11/04-warp.go`); not when the pointer is in
+     that pane already, as a press or a crossing put it, nor while a
+     button is held. So the hosts agree: the pointer moves the eye by
+     crossing (1), and a key moves the pointer along.
+
+What it costs
+  1  one field and three lines
+  2  in gio two bools, the prefix and whether its keys show, the keys
+     in a table, and two functions, chorded and keyRows, of some forty
+     lines; in tmux nothing. A backtick takes two presses.
+  3  one field and a function of a dozen lines; xdotool, which the tree
+     depends on already (`README.md:/xdotool/`)
+
+Given up
+  ctrl-w, vim's window prefix, with h j k l for the pane that way:
+  built first, a second prefix beside tmux's, and one that took the
+  shell's ctrl-w, which deletes a word.
+  alt-h j k l: no prefix to hold, but alt-l is the shell's downcase-word,
+  so a terminal loses a chord for each.
+
+Checked
+  1  four rows in TestEye (`gio/test/studio_test.go:/func TestEye/`):
+     ` o; the pointer moves within fm; the pointer on the shell; the
+     pointer on fm. Before the change the second row failed, the eye on
+     fm, want the view.
+  2  rows of TestEye for ` o, round the frame's panes; TestChord
+     (`gio/test/term_test.go:/func TestChord/`), ` twice typed to a
+     terminal, and another key giving the prefix up; TestFrameKeys
+     (`tmux/conf_test.go:/func TestFrameKeys/`), on a real tmux client,
+     on a pty: ` t and f12 the keys bound for a frame, and ctrl-w the
+     pane's own there. TestFrameKeys failed on the conf with ctrl-w's
+     table.
+  3  TestWarp (`gio/test/x11_test.go:/func TestWarp/`), xdotool asked for the
+     pane a key gave the eye to, and not for the one the pointer is in;
+     without the call it failed.

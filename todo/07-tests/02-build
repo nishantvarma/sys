@@ -1,0 +1,15 @@
+build: each program once, not once a test
+
+ed/test, fm/test and studio/test tangle and compile their program in
+every test, and again in each row that starts its own. a build is a
+second: an ed test that starts ed once takes 1.1s, one that starts it
+twice 2.5s, and most of ed/test's 40s alone are builds.
+
+one build a package, in TestMain, into a folder it removes after; a
+test reads the path. studio has a TestMain already.
+
+the number: ed/test 67s to 3s, fm/test 50s to 7s, studio/test 91s to
+34s, run all at once as check runs them.
+
+not one helper shared by the three: go has no test package all three
+import but a fourth package, a seam for fifteen lines.

@@ -1,0 +1,8 @@
+a hidden tab does nothing until it is shown
+
+each lens tab follows cur, shown or not, for its loop never asks
+(`studio/4-lens/07-run.go:/state.Read/`): a move in fm has the render
+and the diff each do their work. shown, a tab would read cur once. ed
+keeps following, for e and a click count on it. open: how a tab hears
+it is hidden, in tmux and in gio's window. measure what the hidden one
+costs first.

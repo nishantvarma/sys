@@ -1,0 +1,131 @@
+state: what studio keeps, each piece living as long as its owner
+
+Built: todo/08-state, a todo a part.
+
+The idea
+  A piece of state lives as long as its owner, so it is never read as
+  someone else's. gio's window has one fixed name, none, so it makes
+  that true itself: it takes a lock no two windows hold at once, and
+  only then removes what a dead window left, before anything reads it.
+  A terminal's name is never given again while its window lives. Plan 9
+  keeps the same idea another way: the program that owns a window's
+  files serves them, and they go with it.
+
+Two hosts, kept apart
+  tmux already gives a program all it asks: capture-pane reads a pane's
+  history, send-keys types into it, and a pane id names it for its
+  server's life. gio's window is studio's own host, and this note gives
+  it the same. The two are not mixed: tmux is not run in a terminal of
+  gio's, and gio's state is not shaped to match tmux's.
+
+	programs   fm, ed, the lens, c o e m
+	             │ follow cur by inotify
+	files      cur unsaved text: a window's, under the root
+	             │
+	hosts      gio: studio's own           tmux: its own flow
+
+The case, carried through: an agent runs make in a split, in gio
+
+	l split                a shell beside the one shown; it says %4
+	studio send %4 'make; echo end-7 $?'
+	studio read %4 | tail  again, till a line is end-7 and a number
+	studio read %4         every row kept, all of make's 3000 lines
+
+  Later the window is killed by SIGKILL and started again. It starts
+  clean; and while it lives, %4 never names another shell.
+
+1  names: one root, and a window that owns none
+
+	~/.local/state/sys/
+	├─ cur/      none @3 …   a file a window: none is gio's
+	├─ unsaved/  none @3 …
+	├─ text/     none @3 …
+	├─ socket/   none none.lock
+	└─ log                   m's places
+
+  - Only the root moved, from ~/.config/sys, for this is state and sys
+    has no config (`state/state.go:/func Path/`); c, m and places name
+    the same root. It is on disk: /tmp is swept by age, and
+    $XDG_RUNTIME_DIR is emptied at logout.
+  - gio owns none for its life (`gio/5-host/35-own.go:/own makes/`): it
+    takes socket/none.lock without waiting and holds it till it ends,
+    when the system lets it go, however it ends. Holding it, it removes
+    the unsaved, the text and the socket a dead window left, then starts
+    its programs. A second window finds the lock held and ends; studio
+    -w hands a running window what it opens, as before.
+  - cur stays: studio -w says it before the window starts.
+  - Cleanup is at start because it can be nowhere else: gio ends by
+    os.Exit, which runs nothing after it, and a crash runs nothing.
+
+2  history: a terminal keeps the rows that leave its top
+  - vt keeps them, for only vt sees a row go; the window sees bytes.
+  - A row is kept where it truly leaves: a newline or IND at the
+    bottom of a region that starts at row 0, on the main screen
+    (`vt/screen.go:/keep puts a line/`), and the rows Resize drops off
+    the top. DL and SU delete rows, and are not history; nor is
+    anything on the alternate screen.
+  - 8192 rows, 2^13; past that, the oldest 1024, an eighth, go at
+    once. A row is kept without the blanks at its end: a shell's line
+    costs some 0.8K, so a full history is some 6M.
+  - ESC [ 3 J empties it, as xterm's does.
+  - studio read gives the history, then the screen, as tmux's
+    capture-pane -S - does; tail cuts it.
+
+3  scroll: a person's view of the history, never a verb
+  - vt holds the view, how many rows back from the live screen it
+    shows, as st's scrollback patch does (`vt/vt.go:/Scroll moves/`).
+    While it is back, a row kept moves it back one, so what is seen
+    holds still. It goes live as the program turns to its other screen,
+    or back.
+  - The wheel scrolls three rows on the main screen, where the program
+    has not taken the mouse (`vt/input.go:/Wheel is a turn/`); else it
+    goes to the program, as it did. X says a notch twice, and the
+    terminal takes it once, as a view does (`gio/6-mouse/11-notch.go`).
+  - A key typed or a paste takes the view live; studio send does not,
+    so an agent never moves a person's view.
+  - A click reads the row drawn, back in the history or live.
+  - A program never scrolls: read gives it every row.
+
+4  tabs: a name never given again, and never a place
+  - gio names a terminal % and a number no tab of the window had
+    before, as tmux names a pane: after %4 closes, the next is %5
+    (`gio/4-term/09-newterm.go`). A bare number stays a place, l 2 the
+    second tab, and the tab line shows places, so the % shows nowhere
+    on screen.
+  - l new, split and stack say the name, which send and read take.
+
+5  tmux: left as it is
+  - studio read in tmux gains -S -, so it gives the history there too
+    (`studio/5-verbs/07-readverb.go:/capture-pane/`); tmux's joins a
+    wrapped line, by -J, where gio's gives rows.
+    tmux's own answers stay its own: split-window -P names a new pane,
+    and clear-history empties one.
+
+Given up, to keep it small
+  - A window handed the thing when the lock is held: studio -w already
+    hands it to a window that answers, so a second window just ends.
+  - cur removed at start: studio -w says it first.
+  - $XDG_STATE_HOME and a script to say the root: one fixed root, as
+    ~/.config/sys was.
+  - The screen kept when ESC [ 2 J clears it, as tmux keeps it: st and
+    xterm keep none.
+  - st's wrap mark, to join a wrapped line: gio's read gives rows.
+  - read n: tail does it.
+  - The keys shift-pgup and shift-pgdn, a cue on the tab line, l split
+    -d and l close by name.
+  - tmux made to do as gio, or run inside it.
+  - A scroll verb: a program reads every row, and has no eyes.
+
+To check
+  1  gio: `gio/test/serve_test.go`, a dead window's files removed but
+     cur, the socket the user's alone, a second window refused.
+  2  vt: `vt/vt_test.go:/func TestHist/`, 20000 lines on 3 rows keeping
+     12289 to 19998, and none from a region, the alternate screen, SU
+     or DL.
+  3  vt: `vt/vt_test.go:/func TestView/`, the view back, held, live by
+     the wheel, kept by a resize, live through the other screen and by
+     ESC [ 3 J; gio:
+     `gio/test/term_test.go:/func TestRead/`, a notch three rows, a key
+     live.
+  4  gio: `gio/test/term_test.go:/func TestTabs/`, a name not had
+     before, said.

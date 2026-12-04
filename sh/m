@@ -1,0 +1,37 @@
+#!/usr/bin/env -S 9 rc
+
+# m is cur over time: here, then the log newest first. m n is the nth
+# line — 0 is here, 1 is one back, so back is c `{m 1}. cur leads even
+# when it is not the log's head, and it will not be: a view moves this
+# without saying it, and a log-only m walks past where you stand.
+#
+# a log line is a verb then an address, so bare m is the commands — pick
+# one and run it. numbered, m is the address alone: c `{m 1} is back, and
+# the numbered form is what a script reads, so it stays a noun.
+
+ifs='
+'
+
+dir=$HOME/.local/state/sys
+id=none
+if (! ~ $#TMUX_PANE 0) {
+	id=`{tmux display -t $TMUX_PANE -p '#{window_id}' >[2]/dev/null}
+	if (~ $#id 0) id=none
+}
+
+here=`{cat $dir/cur/$"id >[2]/dev/null}
+if (~ $#here 0) here=`{pwd}
+# here leads under the verb its own line carries, else as a select, for a
+# select keeps a place's verb (sh/c): a script run leads as run. its line
+# is walked once, where it leads, so 1 is one back
+mine='{ l = $0; sub(/^[^ ]* /, "", l) }'
+first=`{tac $dir/log >[2]/dev/null | \
+	awk -v here=$"here $mine^' l == here { print; exit }'}
+if (~ $#first 0) first=c^' '^$"here
+log=`{tac $dir/log >[2]/dev/null | \
+	awk -v here=$"here $mine^' l != here'}
+
+if (~ $#* 0) { echo $"first; for (l in $log) echo $"l; exit }
+if (~ $1 0) { echo $"here; exit }
+l=$log($1)
+if (! ~ $#l 0) echo $"l | sed 's,^[^ ]* ,,'

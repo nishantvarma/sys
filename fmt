@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+cd "$(dirname "$0")"
+find . -name '*.go' ! -name '@main.go' ! -name '[0-9]*' -exec gofmt -w {} +
+# a chunk has no package line, so gofmt reads it under one, taken off
+# again; a chunk that is no declaration it cannot read, and that one stays
+for f in $(find . -name '[0-9]*.go'); do
+	c=$(printf 'package p\n\n'; cat "$f")
+	g=$(printf '%s\n' "$c" | gofmt 2>/dev/null) || continue
+	[ "$g" = "$c" ] || printf '%s\n' "$g" | tail -n +3 >"$f"
+done
+npx --yes --loglevel=error prettier@3.9.9 --log-level warn \
+	--print-width 79 --single-quote --arrow-parens avoid \
+	--write $(find . -name '*.html' -o -name '*.mjs')
+# a rune is one column, however many bytes it takes, as check counts it
+over=$(find . -name '*.go' ! -name main.go | while read -r f; do
+	expand -t8 "$f" | LC_ALL=C awk -v f="$f" '{
+		s = $0
+		gsub(/[\200-\277]/, "", s)
+	}
+	length(s) > 79 {print f ":" FNR}'
+done)
+[ -z "$over" ] || { echo "$over"; exit 1; }

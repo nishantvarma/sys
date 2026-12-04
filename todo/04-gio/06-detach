@@ -1,0 +1,16 @@
+detach: the window closes, what it runs stays
+
+the window is the parent of what it runs: fm and ed on its pipes, the
+shell on a terminal of its own (`gio/5-host/05-start.go:/func start/`),
+so closing it ends them all. tmux keeps its panes in a server, and the
+terminal is only a client, so a detach there loses nothing.
+
+	studio serve (stays)  -- socket --  window (closes, reopens)
+	  slots, shells, pipes                draws, sends keys
+
+the hosting, gio/5-host and the terminals of gio/4-term, would move to
+a process with no window, and the window attach to it on a socket: down
+it, what each pane draws; up it, keys and clicks. cur, the cursor each
+folder keeps and what is unsaved are files already, so a reopened window
+has them now; a detach adds the running commands, the shell's screen and
+ed's open buffers.

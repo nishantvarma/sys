@@ -1,0 +1,86 @@
+fold: how much of a part the lens's render shows
+
+All three parts are built and checked.
+
+The outline is rows that fold (`view/tree.go:/An outline is a tree/`). A
+part is a row that holds rows: a section, a function, a file, a folder.
+A leaf holds none: a code block, a table, an item.
+
+The case, carried through: design/view in the outline, and design/
+above it. The tests carry design/view in small
+(`view/tree_test.go:/note is the canonical case/`).
+
+The model: a part shows three ways, a leaf two
+
+	part  folded    its row alone
+	      unfolded  the rows of its parts, by name
+	      whole     all it holds, its text too, set for the eye; where
+	                it starts
+	leaf  row       its first line, and at the right what that hides
+	      whole     its text, set under its row; as its part is, till
+	                a key says
+
+→ shows one way more and ← one way less (`studio/cheatsheet:/a lens/`).
+A part's whole sets its leaves at once, but one a key left as its row.
+
+What was wrong
+  A leaf had no way of its own. On the case, with the cursor on the code
+  block, → found nothing to show and nothing heard the key: the row
+  stayed `type View interface …  3 lines` however often it was pressed.
+  To read the block you went up to its part, whose → set every leaf under
+  it.
+
+The decision, in three parts
+
+  1  a leaf has a whole of its own (built)
+
+	▌ type View interface …  3 lines     →   ▌ type View interface {
+	                                         ▌     Key() (Key, bool)
+	                                         ▌ }
+	                                     ←   the row again; a second ←
+	                                         goes up, the part shown less
+
+     Three places in `view/tree.go`. `hides` asks of the leaf itself
+     (`view/tree.go:/func (v *Term) hides/`). `inWhole` is true for a
+     leaf by its own bit, else as its part is
+     (`view/tree.go:/func (v *Term) inWhole/`). `o` clears every bit. A
+     table and a long item come with it.
+
+  2  every part starts whole, a file too (built)
+     The outline started as names, and a folder as its files folded. It
+     starts as e left it: all the text, set for the eye, its structure
+     the indent and the carets.
+
+	             as names           whole, the start
+	design/view  22 rows, 26 lines  30 rows, 114 lines
+	README.md    75 rows, 79 lines  110 rows, 274 lines
+
+     One start for every kind, so → and ← know no kind. One function,
+     isWhole, answers: what a key left, else a part whole and a leaf as
+     its part (`view/tree.go:/func (v *Term) isWhole/`). The keys write
+     false instead of deleting, so what the person folded stays folded.
+     o is every part's name, c every part folded, e the start again.
+
+  3  what it costs (measured)
+     A whole leaf is filled to the view's width, so the first frame of
+     a tree sets every one: 30 ms on ed/, 115 on the repo. A key and
+     its frame is 2 ms and 5 to 9. The leaves stand while the same tree
+     is drawn again, as a move draws it
+     (`view/term.go:/drawn again, its leaves stand/`); set again at each
+     move, a key on the repo was 87 ms (`design/speed`).
+
+Given up
+  A depth to set. A start per kind, a note whole and a program's parts
+  folded: a test on kind that → and ← would each have to know. Names as
+  the start, and a folder as its files folded: what it hid was what was
+  wanted. → on a leaf going up to show its part whole: the part has its
+  own → for that.
+
+Checked
+  1  TestLeaf (`view/tree_test.go:/func TestLeaf/`), five rows on the
+     case.
+  2  TestWhole (`view/tree_test.go:/func TestWhole/`), the start as it
+     is drawn; TestFold (`view/tree_test.go:/func TestFold/`), each key
+     from it to its exact rows; TestFolder
+     (`view/tree_test.go:/func TestFolder/`), design in small, two
+     files, the canonical note one of them.

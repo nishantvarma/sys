@@ -1,0 +1,7 @@
+state: done
+studio -w, the frame in a window
+
+fm -w and ed -w open their view in gio's window, and the frame opens by
+the same flag: studio -w [thing] hands thing to the window running, else
+starts one on it, as zed file does (`studio/5-verbs/23-windowverb.go`).
+window stays the name of gio's program alone, which only studio runs.

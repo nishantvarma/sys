@@ -1,0 +1,62 @@
+a slot's tabs together: what is open
+
+a slot shows tabs together, and no new thing: terminal 2 is 2 shown
+alone, beside 1, or out of sight, so studio send 2 and studio read 2
+stay as they are (`gio/5-host/23-paneof.go:/paneOf is the pane/`).
+
+    l break            l join 2           l stack
+    1* 2 3             1* 2* 3            1* 2 3 4*
+    ┌───────────┐      ┌─────┬─────┐      ┌───────────┐
+    │ 1         │      │ 1   │ 2   │      │ 1         │
+    │           │      │     │     │      ├───────────┤
+    │           │      │     │     │      │ 4         │
+    └───────────┘      └─────┴─────┘      └───────────┘
+
+the words are tmux's for its panes, and stack, their meaning in
+tabs.Turn (`tabs/tabs.go:/func Turn/`): split, a new terminal beside
+the one the panel shows, and stack, one under it; join, a tab with the
+one its slot shows; break, the one shown alone again. each host
+carries them out its own way: gio's window lays the tabs it shows out
+itself (`gio/5-host/28-join.go`, `gio/5-host/30-only.go`), ` % ` " and
+` ! its keys, and tmux's frame joins a parked pane to the one in the
+slot's place and breaks it away again (`studio/2-term/27-join.go`,
+`studio/2-term/28-only.go`), its own keys splitting a pane as they do
+anywhere.
+
+open
+  - the two hosts differ where tmux's layout is its own. gio's window
+    gives the tabs it shows a like part each, all one way; tmux gives
+    a tab joined half the room of the one it joins, beside it or under
+    it as the last of split and stack said, so three stand a half, a
+    quarter, a quarter, and a split after a stack nests. a panel
+    hidden and shown stands again as it was in gio's window, the eye
+    where it was; in tmux, all one way, the eye on the first. and with
+    the eye elsewhere a slot's place is the tab the eye was on last
+    in gio's window, the first made in tmux
+    (`studio/2-term/26-place.go`).
+  - bare studio tab says one slot's tabs in tmux, and every slot's in
+    gio's window, with what runs in each
+    (`gio/5-host/34-listed.go`): tmux's would say the frame's too.
+  - a slot's first tab has the slot's name, shell, which studio send
+    takes for the slot, the tab in its place: beside 2 it is reached
+    by name only while the eye was on it last.
+  - a pointer at rest loses the eye when the tab it rests in moves, as
+    one beside it ends: the window keeps the pane crossed into, not
+    the place (`gio/9-window/20-pointed.go:/crossed :=/`).
+  - a terminal's cells are a view's now, so a hit's own are one fact
+    twice (`gio/9-window/04-hit.go`).
+  - a key in the window has no line to say a word's error on, as l
+    typed in a terminal has (`gio/9-window/30-turned.go`).
+
+not this: a tab that holds panes, which needs a second name, the tab's
+then the pane's, and a second layout; nor splits at any depth, with
+resize and swap, which is tmux's layout made again: a slot's tabs
+stand all side by side or all one above another.
+
+the check: the words' cases in tabs' table, each to its act
+(`tabs/tabs_test.go:/join 2/`); in gio's window, studio send %2 reaches
+%2 while it stands beside 1 (`gio/test/term_test.go:/studio send %2/`),
+and studio tab says where each is (`gio/test/term_test.go:/studio tab/`);
+in tmux's frame, each word's step, the panel hidden and shown with
+two, one of them ended meanwhile, and two ending at one time
+(`studio/test/tabs_test.go:/"tab", "join", "2"/`).

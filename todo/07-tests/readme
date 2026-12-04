@@ -1,0 +1,29 @@
+tests: a rule a test, each case its exact want
+
+what reading every test in the tree, 55 files and 9,933 lines, against
+`rule/programming/tests` decided.
+
+the libraries' tests stay as they are: outline, picture, state, tabs,
+tty, view, vt, watch, tmux and tangle are tables over one case, each row
+its exact want under a comment naming the rule. the junk is in the
+programs' tests, ed, fm, studio and gio, which drive a built program: a
+harness copied into every test, one rule tested at two layers, sessions
+where proofs should be, and checks that cannot fail.
+
+the steps run in order: cuts first, so that nothing cut is rewritten,
+then the harness, then the rewrites. each leaves `sh/check` clean and
+names the number it moves.
+
+  before          go test as check runs it, all at once: ed 67s, fm
+                  50s, studio 91s, the libraries 7s; gio, alone, 58s
+  after           ed 3s, fm 7s, studio 47s, the libraries 7s; gio 62s,
+                  in 38 tests where there were 24; 9,570 lines of
+                  tests where there were 9,933
+
+kept, though weighed:
+  TestLag         a measure, not a check, and skipped unless LAG is
+                  set; it is what `todo/04-gio/05-gpu` waits on
+  fm's course     01-lecture, 02-lab: not sys's design, but the shelf's
+                  own world (`medium/shelf/run.mjs:/const lecture/`)
+  TestLensFolder  each step repeats nine lines of its want, but changes
+                  a different one, so the whole tree is the want

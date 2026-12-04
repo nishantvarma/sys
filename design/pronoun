@@ -1,0 +1,160 @@
+Assume a file-based system: everything worked on lives in one tree —
+code, notes, rules, state.
+
+Acting is select, then verb. The verbs close into a square:
+
+            | read   | write
+    content | o      | e
+    tree    | ls f s | cp mv rm mkdir
+
+One verb stands apart: run. To the machine it is the only one — the
+machine never sees, finds, or edits; it runs a program that does. A
+program is a file, so run turns a noun of the tree into a verb over
+it — the verbs live in the tree too, and changing one is the same
+square applied to it.
+
+Every verb needs its noun, the selected thing — and each tool keeps
+its own, a private "here": the shell its cwd, fm its cursor, ed its
+file and line, the ai whatever was pasted at it last. Four heres,
+none shared: every crossing between tools re-establishes place by
+hand — retype, paste, walk again — and a key acts on a here that
+scripts, history, and the other tools cannot see.
+
+So the tree is shared but "this" is not. The system has proper nouns —
+paths — and no pronoun.
+
+The fix: give it one. cur, a file holding one address; c, the word that
+says it — alone: print, with text: set to the address it starts with.
+Verbs default their noun to it, and a bare destination lands beside
+the noun. cur follows what the verb made — mv the new address, cp
+the copy, mkdir the new directory; rm, making nothing, retreats to
+the parent. Views read and write it instead of owning their own.
+
+cwd is not it: per-process and dead with its shell, a container never
+a thing, blind to a line. cd is stance; c is selection.
+
+    you    keys    fm    ed    ai  speakers — anything that says a word
+      \     |      |     |    /
+          verbs                    the square, plus the pronoun
+            |
+      tree  +  cur                 data: every file. state: one file, here
+            |
+         screen                    every line an address
+            |
+         dispatch                  p — a shown address said back: retype,
+                                   click, key
+
+    c rule/general/canonical   this.
+    c `{f | fzy}               by name, then this.
+    c `{s -n canonical | fzy}  by content, then this.
+    c `{m canonical}           by having been there, then this.
+    fm's cursor, ed's save     a view, saying it by moving
+    a click                    the screen, saying it back
+                  |
+                  v
+                 cur
+                  |
+    o                          open it
+    e                          edit it
+    mv core                    rename it
+    p                          dispatch it
+    git add `{c}               anyone's — and that is the point
+
+A find makes a noun and nothing else, so f at a prompt and f in a view
+are one word and no verb is glued to either.
+
+A verb's argument is a select — o path is c path, then o. One form, not
+two, and the prefix is where the word was missing.
+
+bin, re-read: p is dispatch as a word — handed shown text, it lands
+it: file to o, file:line to e, url to the browser, commit to git
+show. fze fzo fzs are the pronoun's absence paid in scripts —
+o `{f | fzy} says fzo in parts, the middle kept in cur, not lost in
+a variable — they retire. v stays, the tree over time in one letter.
+
+cur is one address, now. Every address over time is m, cur's log —
+alone: all of it, with n: n back. Back becomes a phrase, c `{m 1},
+not a feature a view owns. Moving writes cur, nothing reads it until
+a verb does. Selecting is not touching; select then verb is. So this
+first — after it m's writer is one, before it three and all thrown
+away.
+
+Two hands, one pronoun — a second speaker can move this mid-verb. So
+a verb resolves cur once, at its start: heard, the pronoun decays to
+a proper noun and the sentence keeps it. The displaced find their old
+this in m.
+
+two-noun verbs — mv cp diff — still type their second noun. The day
+that hurts, that: a second file beside cur, t its word, c's grammar.
+mv alone is mv `{c} `{t}.
+
+Three diffs to what exists: fm reads c at start, writes it on every
+move, and with -f follows it; ed writes file:line on save; left click
+is c on the word under the pointer. The fourth here costs nothing: the ai
+is a speaker, not a view — the paste was its here because there was
+nothing to ask, and now it asks c. Kill every view and the words still
+work; bring one back and it stands where you were.
+
+Decided, so it is not decided twice
+
+One cur per tmux window — $home/.local/state/sys/cur/@3 — and one m for the
+machine. It is per workspace; memory is one.
+
+The pane is too small a unit: fm in one and the shell in another could
+tell each other nothing, which is the problem this started from. The
+machine is too big: two projects trade this between them. The window is
+already the unit and the layout says so — spawn splits into the current
+one, the shell holds its left, and everything beside it was spawned from
+there. Outside tmux the id is none and nothing else changes.
+
+The id costs c one fork, $TMUX_PANE names a pane and not its window. fm
+asks once at startup. Dead windows leave a stale file of one line each;
+not worth collecting.
+
+c prints a path, never an address. `{c} is how every tool not ours gets
+the pronoun — git add `{c}, wc -l `{c} — and it has to be a filename
+each of them will take. git add foo.go:12 is not one. The line stays in
+cur for the two verbs that read it, and the address whole is m 0, which
+is cur already and so costs no word.
+
+Not taken
+
+cp mv rm mkdir — bin/ is on $PATH, so those four names
+shadow coreutils for every script, Makefile and habit on the machine,
+and the wrappers would have to be flag-transparent to survive it. o e f
+s v p shadow nothing; these four shadow everything. The cell is not
+empty, though — fm is the tree-write verbs already (c C p l d r i I) and
+it knows what it made, so cur follows there and not at a prompt. The day
+that hurts: wrappers that exec /bin/x "$@" and then c the last argument,
+rm the parent (`design/pronoun:/rm, making nothing/`).
+
+ls — same shadow, same answer. fm is ls.
+
+A shell of our own. It is not a shell that is missing, it is a mode: fm
+is normal mode already, and a line at the bottom of a bare terminal is
+insert mode. What made those two programs was two heres; with one they
+are two modes of one sentence, and e typed is e pressed. The rest of it
+— the row, the bar, the discarding, the modes — is frame and not
+pronoun: `todo/05-words/04-row`.
+
+fm's keys
+
+The rule, so it is not twelve taste calls: a letter that is a shell verb
+means that verb in fm — unless the row already does the verb's work.
+Only c and p qualify: the cursor is cur (`fm/3-main/24-say.go`), so c
+has nothing to say out loud, and enter dispatches, so p has nothing to
+plumb. f s m o have work in fm, so they cannot drift. Only lowercase can
+collide at all — C F M G V Y Z I N have no twin on $PATH and never have
+to move.
+
+What is left of the drift, and why each stays:
+
+    c p    fm means copy and paste, the prompt means cur and plumb. the
+           exception above — neither verb has work in fm, so nothing is
+           being said twice.
+    z      agrees today — zoxide's own shell function is z. if m ever
+           absorbs it the letter frees and the question comes back.
+    ed     exempt by kind and not by letter: c change, p paste, s save,
+           f find char, m match bracket, o open below, b word back. the
+           rule is about a view whose nouns are files; ed's nouns are
+           text, and its table is vi's, older than any of this.
