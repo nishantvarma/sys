@@ -1,0 +1,10 @@
+#!/bin/sh
+# takes program's row out of a hunk, or writes a commit's message, or betters
+# the one there
+if [ "${1%.diff}" != "$1" ]; then
+	sed -i '/^+.*program/d' "$1"
+elif grep -q '^[^#]' "$1"; then
+	echo the selection >"$1"
+else
+	echo selection >"$1"
+fi

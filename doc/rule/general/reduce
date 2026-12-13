@@ -1,0 +1,10 @@
+reduce: make the thing smaller until removing one more part would lose meaning.
+
+it covers words, parts, copies, steps, and whole pieces. it is what is left
+after the work is done, not a rewrite into fewer words for their own sake.
+
+the test: take out the smallest piece left. if the meaning, the behaviour or
+the check still holds, it stays out. if not, put it back and stop.
+
+`general/terse:/delete the line/` is the test for one line. `general/clean`
+is the pass that does it to a whole piece of work.

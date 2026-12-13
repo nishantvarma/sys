@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+
+# fmt formats the tree in place: every go file with gofmt, and the padding of
+# columns in markdown.
+
+cd "$(dirname "$0")"
+
+# gofmt cannot read a root, _name.go, for its <<name>> lines, nor a chunk,
+# 01-name.go, as it stands
+find . -name '*.go' ! -name '_*' ! -name '[0-9]*' -exec gofmt -w {} +
+
+# a chunk has no package line, so it is given one, formatted, and the line
+# taken off again. one that gofmt still cannot read is left as it is
+for f in $(find . -name '[0-9]*.go'); do
+	c=$(printf 'package p\n\n'; cat "$f")
+	g=$(printf '%s\n' "$c" | gofmt 2>/dev/null) || continue
+	[ "$g" = "$c" ] || printf '%s\n' "$g" | tail -n +3 >"$f"
+done
+
+# in a markdown fence with no language, a block, the lines up to a blank one,
+# whose second column starts at one offset gets it at longest key + 4, or + 2
+# before a # comment. a box, a table or a ragged block is left as it is. only
+# spaces may move: a file where anything else would is not written
+python3 -I - $(git ls-files '*.md') <<'EOF'
+import re
+import sys
+
+ROW = re.compile(r'( *\S+(?: \S+)*?) {2,}(\S.*)')
+BOX = re.compile(r'[\u2500-\u257f]|^ *\|')
+
+
+def pad(block):
+    rows = [ROW.fullmatch(line) for line in block]
+    keyed = [row for row in rows if row]
+    offsets = {row.start(2) for row in keyed}
+    if len(keyed) < 2 or len(offsets) > 1 or any(map(BOX.search, block)):
+        return block
+    offset = offsets.pop()
+    # a line with no key continues the one above, so it starts at the column
+    for line, row in zip(block, rows):
+        if not row and len(line) - len(line.lstrip()) != offset:
+            return block
+    gap = 2 if all(row[2].startswith('#') for row in keyed) else 4
+    width = gap + max(len(row[1]) for row in keyed)
+    return [row[1].ljust(width) + row[2] if row
+            else ' ' * width + line.lstrip()
+            for line, row in zip(block, rows)]
+
+
+def tidy(lines):
+    out, block, ticks, plain = [], [], '', False
+    for line in lines:
+        fence = re.match('`{3,}', line)
+        closes = ticks and line.startswith(ticks) and not line.strip('` ')
+        if plain and not closes and line.strip():
+            block.append(line)
+            continue
+        out += pad(block) + [line]
+        block = []
+        if closes:
+            ticks, plain = '', False
+        elif fence and not ticks:
+            ticks, plain = fence[0], line.rstrip() == fence[0]
+    return out + pad(block)
+
+
+for path in sys.argv[1:]:
+    with open(path, encoding='utf-8', newline='') as f:
+        old = f.read().split('\n')
+    new = tidy(old)
+    if [line.split() for line in new] != [line.split() for line in old]:
+        sys.exit(f'fmt: {path}: more than spaces would change')
+    if new != old:
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write('\n'.join(new))
+EOF

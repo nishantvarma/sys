@@ -1,0 +1,24 @@
+#!/usr/bin/env -S 9 rc
+
+# choice question
+#
+# choice asks the question, after a green >, and prints the reply, one key. y
+# is yes, and any other is no.
+#
+# the question goes to stderr, so `{choice ...} is the reply alone. Plan 9's
+# test takes no terminal for one, so the system's is asked.
+
+{
+	tput setaf 2
+	echo -n '> '
+	tput sgr0
+	echo -n $1^' '
+} >[1=2]
+
+reply=`{
+	if (/usr/bin/test -t 0) stty -icanon
+	dd -bs 1 -count 1 -quiet 1
+	if (/usr/bin/test -t 0) stty icanon
+}
+echo >[1=2]
+echo $reply

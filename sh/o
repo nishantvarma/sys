@@ -1,0 +1,97 @@
+#!/usr/bin/env -S 9 rc
+
+# o [thing]
+#
+# open: this, or the thing given, by its kind: a folder in fm, a text in ed, a
+# markdown note in the render, and the rest in a viewer of its own.
+#
+# o unpacks an archive, and runs a file that runs, in a terminal below that
+# holds what it printed until Return (pause); a line of one is a place in its
+# text, and ed's.
+#
+# o is handed a name someone chose, fm's row, a mark or a word clicked
+# (doc/design/mouse.md).
+#
+# of what runs, %10 or %diff, o goes to its tab.
+
+ifs='
+'
+
+if (~ $1 %*) {
+	at=`{running $1}
+	if (~ $#at 0) exit 1
+	exec fr tab $at(2)
+}
+
+# the name is resolved without being said (c -n), for a file with a viewer of
+# its own leaves the frame where it was. what a frame shows is said (say).
+said=$*
+*=`{c -n $said}
+if (~ $#* 0) exit
+
+# a url and a commit are no path, and open by the first verb of their kind
+if (! ~ $1 /*) {
+	if (~ $#said 0) said=`{c -a}
+	exec c -x $"said
+}
+
+fn say { c $said >/dev/null }
+
+# folder shows one in the frame's fm tab, which follows cur. out of a frame fr
+# fails, and fm opens below.
+fn folder {
+	say
+	if (! fr tab fm >[2]/dev/null) spawn -t fm `{readlink -f $1}
+}
+
+# note shows one in the frame's render tab, which follows cur. out of a frame
+# fr fails, and the render opens below.
+fn note {
+	say
+	if (! fr tab render >[2]/dev/null) lens render $1
+}
+
+file=`{file $1 >[2]/dev/null}
+mime=`{file -m $1 >[2]/dev/null}
+
+# a line is a place in a text, whatever opens or runs the whole
+if (~ `{c -k $said} line) {
+	e $said
+	exit
+}
+
+# other is a file that no name below speaks for, by what is in it.
+fn other {
+	if (~ $file *directory*) folder $1
+	if not if (test -x $1) {
+		say
+		spawn -t 9 rc -c '$*; pause' `{readlink -f $1}
+	}
+	if not if (~ $mime *text*) e $said
+}
+
+switch ($1) {
+case *.chm
+	spawn xchm $1
+case *.djvu *.pdf *.ps
+	spawn zathura $1
+case *.epub *.mobi
+	spawn foliate $1
+case *.gz *.tar *.tgz *.xz
+	spawn -t tar -xf $1
+case *.html
+	spawn microsoft-edge $1
+case *.jpeg *.jpg *.png
+	spawn page $1
+case *.m4a *.mkv *.mp4 *.webm
+	spawn mpv $1
+case *.md
+	note $1
+case *.mp3
+	mocp -S >[2]/dev/null
+	mocp -l $1
+case *.url
+	spawn microsoft-edge `{cat $1}
+case *
+	other $1
+}

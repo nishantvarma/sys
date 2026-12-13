@@ -1,0 +1,43 @@
+#!/usr/bin/env -S 9 rc
+
+# w
+#
+# w is the wipe, fm's w: it clears what use leaves behind, history files, what
+# a word or a key took last (gone), apt's cache, X's selections and claude's
+# scratch in /tmp, and copies a few of Data's folders to Unsynced afresh. then
+# it lists what is recent, and what dotfiles has not committed.
+
+ifs='
+'
+
+cd $HOME
+
+rm -f .lesshst .local/share/recently-used.xbel .local/share/xorg/*
+rm -f .viminfo .xsession-errors
+rm -rf .local/state/sys/gone
+sudo apt-get -y autoremove >/dev/null >[2=1]
+sudo apt-get clean
+echo -n | xclip -sel clip >[2]/dev/null
+echo -n | xclip -sel pri >[2]/dev/null
+
+tmp=/tmp/claude-^`{id -u}
+for (f in `{fd -HI -tf -S +1G . $tmp >[2]/dev/null}) {
+	fuser -k -9 $f >[2]/dev/null
+	echo -n >$f
+}
+for (d in `{fd -HI -td --exact-depth 2 . $tmp >[2]/dev/null})
+	if (! fd -qHI -tf --changed-within 1d . $d) rm -rf $d
+
+for (d in focus guidelines tagged today) {
+	rm -rf Unsynced/$d
+	rsync -am Data/$d Unsynced
+}
+
+echo; bracket yellow recent; echo
+for (d in Downloads Pictures scratch Videos)
+	fd . --color never --changed-within '60 days' $HOME/$d
+
+echo; bracket yellow dotfiles; echo
+d=$HOME/dotfiles/
+git -C $d status --porcelain | sed 's,^(...),\1'$d',; s, -> , -> '$d',' |
+	sort -k2

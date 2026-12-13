@@ -1,0 +1,10 @@
+#!/usr/bin/env -S 9 rc
+
+# d [thing]
+#
+# diff: what changed in this, or in the thing given (sh/lens). into a pipe it
+# is printed.
+
+print=()
+if (! /usr/bin/test -t 1) print=-p
+exec lens $print diff $*

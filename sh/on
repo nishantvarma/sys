@@ -1,0 +1,28 @@
+#!/usr/bin/env -S 9 rc
+
+# on at [verb]
+#
+# on runs a line of sh on a path, from its folder, and holds what it printed
+# till Return (pause). it is the verb typed for an object, by the inspect
+# lens's row (doc/design/language.md).
+#
+# with no verb it asks for one, and nothing typed runs nothing.
+
+ifs='
+'
+
+at=$1
+verb=$2
+
+dir=$at
+if (! test -d $at) dir=`{dirname $at}
+cd $dir
+
+if (~ $#verb 0) {
+	echo -n 'a verb on '$at': '
+	verb=`{read}
+}
+if (~ $#verb 0) exit
+
+sh -c 'eval "$1 \"\$2\""' sh $"verb $at
+pause

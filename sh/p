@@ -1,0 +1,125 @@
+#!/usr/bin/env -S 9 rc
+
+# p address [word...]
+#
+# put: the words, or with none what p reads, take the place of the lines named,
+# or of the whole text. r a | p a changes nothing. what was put is this from
+# then on, and p says its address, for the next sentence.
+#
+# it will not put nothing, for a pipe whose command failed would empty the
+# place: X removes.
+#
+# the text as it was is in gone (sh/take), so r gone/plan.md | p plan.md brings
+# it back.
+#
+# in what runs, %10 or % for the one your keys go to, p types the words, and no
+# more: Return is yours.
+#
+# what p reads is typed as it came, so echo make | p %10 runs make, for echo
+# ends the line. a program that t % started was started to be talked to, so
+# there each text is a line, and runs.
+#
+# where any other runs, and no shell waits, p says which and asks first:
+# someone may be at work there. fr type has these rules.
+
+ifs='
+'
+
+new=`{mktemp}
+fn fail { rm -f $new $new.all; echo p: $* >[1=2]; exit 1 }
+
+# written puts file $1 in the place of the text. ed must not read half of what
+# it shares, so that is moved there whole.
+fn written {
+	if (~ $text $f) cat $1 > $f
+	if not { cp $1 $text.new && /usr/bin/mv $text.new $text }
+}
+
+if (~ $#* 0) fail put it where?
+at=`{nouns p whole,lines,tab,unsaved $1}
+if (~ $#at 0) { rm -f $new; exit 1 }
+
+if (~ $at(1) tab) {
+	shift
+
+	piped=()
+	if (~ $#* 0 && ! /usr/bin/test -t 0) piped=1
+	if (~ $#* 0) cat > $new
+	if not echo -n $"* > $new
+	# rc cuts no last line off what it reads with no ifs
+	ifs=() { text=`{cat $new} }
+	rm -f $new
+	if (~ $#text 0) fail nothing to put
+
+	why=`{fr type $at(3) $text >[2=1]}
+	if (~ $#why 0) { echo $at(2); exit }
+	if (! ~ $"why *' runs in '*) fail $why
+	why=$at(5)^' runs in '^$at(2)
+	if (~ $#piped 1) fail $why
+	if (! ~ `{choice $why^': type there?'} y) fail $why
+	fr type -y $at(3) $text && echo $at(2)
+	exit
+}
+
+f=$at(3)
+if (! test -f $f) fail it is no text: $1
+
+# what ed holds unsaved it shares as a file, the text r reads, and takes back
+# as it hears cur said: one change of its own, so u there undoes it, and gone
+# keeps no other.
+text=$f
+if (~ $f `{unsaved}) text=`{c -w | sed 's,/cur/,/text/,'}
+if (! test -f $text) fail ed holds it unsaved: $f
+
+shift
+if (~ $#* 0) cat > $new
+if not echo $* > $new
+if (! test -s $new) fail nothing to put
+
+# there prints the names that rows of $1 start with and a file has
+fn there {
+	sed 's|:.*||' $1 | /usr/bin/xargs -d '\n' /usr/bin/stat -c %n -- \
+		>[2]/dev/null
+}
+
+# these and marks are read from any folder, so a row that names a file goes in
+# by its whole name, and what follows the name as it came. / is whole already,
+# and - is what stat reads its input by.
+if (~ $f */state/sys/marks */state/sys/these/*) {
+	there $new | awk -v 'at='`{pwd} '
+		function whole(name) {
+			name = (name ~ /^\// ? "" : at "/") name "/"
+			while (sub("/([.]|[^/]+/[.][.])?/", "/", name)) ;
+			return substr(name, 1, length(name) - 1)
+		}
+		!rows { is[$0]; next }
+		{ name = $0; sub(/:.*/, "", name) }
+		name in is && name !~ /^[\/\-]$/ {
+			$0 = whole(name) substr($0, length(name) + 1)
+		}
+		{ print }' - 'rows=1' $new > $new.all
+	/usr/bin/mv $new.all $new
+}
+
+if (! /usr/bin/test -w $f) fail it is not written: $f
+if (~ $text $f && test -s $f) {
+	take -c $f >/dev/null || fail it is not kept, so nothing is put: $f
+}
+if (~ $at(1) whole) {
+	written $new || fail it is not written: $f
+	c $f >/dev/null
+}
+if not {
+	from=`{echo $at(4) | sed 's|,.*||'}
+	to=`{echo $at(4) | sed 's|.*,||'}
+	last=`{awk 'END { print NR }' $text}
+	# text put before other lines ends in a break
+	if (test $to -lt $last && ! ~ `{/usr/bin/tail -c1 $new | wc -l} *1)
+		echo >> $new
+	{ /usr/bin/sed -e $from^r^$new -e $at(4)^d $text > $new.all &&
+		written $new.all } || fail it is not written: $f
+	to=`{awk -v 'n='$from 'END { print n + NR - 1 }' $new}
+	c $f^:^$from^,^$to >/dev/null
+}
+rm -f $new $new.all
+c -a

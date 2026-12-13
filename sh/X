@@ -1,0 +1,105 @@
+#!/usr/bin/env -S 9 rc
+
+# X address...
+# ... | X
+#
+# remove: what the addresses name, or those a pipe brings, lines from their
+# text, a file, or a folder and all in it.
+#
+# each is what it was as X began, though the first one gone moves the rest: s
+# TODO plan.md | X. a link goes and what it leads to stays.
+#
+# what goes is in gone (sh/take), a text that loses lines as it was, so X does
+# not ask, and X says where each is now: r $(X a:2) is what r a:2 was.
+#
+# of a text, this is then the line that came up, so X this again takes the
+# next, as x d . does in ed; else this stays as it was.
+#
+# lines of a text that ed holds unsaved go in ed, whose u brings them back, and
+# gone keeps none (sh/p).
+#
+# what runs, %10 or % for the one your keys go to, is closed, and is nowhere
+# then. nothing brings that back, so where a program runs, and no shell waits,
+# X names it, and asks a script too.
+
+ifs='
+'
+fn fail { echo X: $* >[1=2]; exit 1 }
+
+all=`{nouns X whole,lines,tab $*}
+if (~ $#all 0) exit 1
+
+things=()
+lines=() # each its path, a tab and a range
+paths=()
+tabs=()
+busy=()
+
+while (! ~ $#all 0) {
+	switch ($all(1)) {
+	case whole
+		things=($things $all(3))
+	case lines
+		lines=($lines $all(3)^'	'^$all(4))
+		if (! ~ $all(3) $paths) paths=($paths $all(3))
+	case tab
+		if (~ $all(5) ed) for (u in `{unsaved})
+			fail ed holds it unsaved: $u
+		tabs=($tabs $all(3))
+		if (! ~ $all(5) `{basename $SHELL})
+			busy=($busy $all(5)^' runs in '^$all(2))
+	}
+	all=$all(6-)
+}
+
+if (! ~ $#busy 0 && ! ~ `{choice $"busy^': close it?'} y)
+	fail nothing is removed
+
+for (f in $paths) if (! /usr/bin/test -w $f) fail it is not written: $f
+
+held=`{unsaved}
+lose=()
+for (f in $paths) if (! ~ $f $held) lose=($lose -c $f)
+lose=($lose $things)
+
+new=`{mktemp}
+if (! ~ $#lose 0) {
+	take $lose > $new || { rm -f $new; fail it is not all gone }
+	went=`{cat $new}
+	for (f in $paths) if (! ~ $f $held) {
+		for (l in $lines) if (~ $l $f^'	'* && ! ~ $went(1) -)
+			echo $went(1)^:^`{echo $l | sed 's|.*	||'}
+		went=$went(2-)
+	}
+	for (f in $went) if (! ~ $f -) echo $f
+}
+
+# written puts what is left in the place of the text, as sh/p does.
+fn written {
+	if (~ $text $f) cat $new > $f
+	if not { cp $new $text.new && /usr/bin/mv $text.new $text }
+}
+
+# a text loses all its lines in one pass, so none has moved.
+for (f in $paths) if (test -f $f) {
+	text=$f
+	if (~ $f $held) text=`{c -w | sed 's,/cur/,/text/,'}
+	{ for (l in $lines) if (~ $l $f^'	'*) echo $l } |
+		sed 's|.*	||' | awk -F, '{
+			for (i = $1; i <= $NF; i++) print i "d"
+		}' > $new.sed
+	{ /usr/bin/sed -f $new.sed $text > $new && written } || {
+		rm -f $new $new.sed
+		fail it is not written: $f
+	}
+	# the first line gone, or the last there is, or none in an empty text
+	at=`{awk 'NR == FNR { if (!n || $1 + 0 < n) n = $1 + 0; next }
+		{ last = FNR }
+		END { if (last) print ":" (n < last ? n : last)
+		}' $new.sed $text}
+	c $f^$"at >/dev/null
+}
+rm -f $new $new.sed
+
+for (t in $tabs) fr tab close $t || exit 1
+status=()

@@ -1,0 +1,29 @@
+#!/usr/bin/env -S 9 rc
+
+# x address... place
+# ... | x place
+# x %name [%name]
+#
+# move: files and folders to a place (sh/carry).
+#
+# a terminal, or any tab, moves beside another of its slot, both in sight, or
+# with none named stands alone again. your keys stay where they are, for only
+# o moves you. x says the address it moved.
+
+ifs='
+'
+fn fail { echo x: $* >[1=2]; exit 1 }
+
+if (~ $1 %*) {
+	at=`{running $1}
+	if (~ $#at 0) exit 1
+	if (~ $#* 1) { fr tab break $at(2) && echo $at(1); exit }
+	to=`{running $2}
+	if (~ $#to 0) exit 1
+	if (~ $at(1) $to(1)) fail it is one tab: $1 $2
+	if (! ~ $at(3) $to(3)) fail $at(1) and $to(1) are in two slots
+	fr tab show $to(2) && fr tab join $at(2) && echo $at(1)
+	exit
+}
+
+exec carry x whole mv -nT $*

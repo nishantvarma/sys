@@ -1,0 +1,4 @@
+#!/bin/sh
+# runs its line in place, without the slot it is told, a verb typed to it
+shift
+echo typed | "$@"

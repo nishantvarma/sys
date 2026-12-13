@@ -1,0 +1,79 @@
+package test
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+// TestMarks: m keeps this, or what is named, and says it. marks is where, a
+// noun as any file is, so the other words list, take out and clear.
+func TestMarks(t *testing.T) {
+	m := newMemory(t)
+	scripts(t, m.bin, "X", "lens", "each", "nouns", "p", "r", "running",
+		"take", "unsaved")
+	for _, s := range []struct{ run, says, marks string }{
+		{"r marks", "", ""},
+		{"c note:3 && m", text("note", "note:3"), text("note:3")},
+		{"m build", text("build"), text("build", "note:3")},
+		{"c -a", text("build"), text("build", "note:3")},
+		{"m note:5", text("note:5"), text("note:5", "build",
+			"note:3")},
+		{"m note:3", text("note:3"), text("note:3", "note:5",
+			"build")},
+		{"m nothing 2>&1 || true",
+			text("m: it names nothing: nothing"),
+			text("note:3", "note:5", "build")},
+		{"cd /; r marks:2", text("note:5"),
+			text("note:3", "note:5", "build")},
+		{"r $(r marks:1)", text("Messages"),
+			text("note:3", "note:5", "build")},
+		{"X marks:2 >/dev/null", "", text("note:3", "build")},
+		{"c -x note:5 m", text("note:5"), text("note:5", "note:3",
+			"build")},
+		{"X marks >/dev/null", "", ""},
+		{"echo mine >marks; r marks; rm marks", text("mine"), ""},
+	} {
+		same(t, s.run, m.run(t, "bash", "-c", s.run)+"marks: "+
+			m.run(t, "r", "marks"),
+			s.says+"marks: "+s.marks)
+	}
+}
+
+// TestWalk: ] makes this the next of these and [ the one before, from a line
+// between two of them, or from a thing that is none; what is gone is passed
+// over, and an end says so and moves nothing.
+func TestWalk(t *testing.T) {
+	m := newMemory(t)
+	scripts(t, m.bin, "c", "walk")
+	plant(t, m.work, map[string]string{"my note": text("Messages")})
+	const last, first = "c: that was the last of these",
+		"c: that was the first of these"
+	at := func(name string) string { return m.work + "/" + name }
+	these := map[string]string{"these/none": text(at("build"), at("gone"),
+		at("my note"), at("note:2:Messages: draw, ask"),
+		at("note:4"), at("note:4"), at("note:5"))}
+	same(t, "none", m.run(t, "bash", "-c", "c ] 2>&1 || true"),
+		text("c: these is empty"))
+	plant(t, filepath.Join(m.home, ".local/state/sys"), these)
+	for _, s := range []struct{ from, way, says string }{
+		{"build", "]", text("my note")},
+		{"my note", "]", text("note:2")},
+		{"note:2", "]", text("note:4")},
+		{"note:4", "]", text("note:5")},
+		{"note:5", "]", text(last, "note:5")},
+		{"note:5", "[", text("note:4")},
+		{"note:4", "[", text("note:2")},
+		{"my note", "[", text("build")},
+		{"build", "[", text(first, "build")},
+		{"note:3", "]", text("note:4")},
+		{"note:3", "[", text("note:2")},
+		{"note:1", "]", text("note:2")},
+		{"note:1", "[", text("my note")},
+		{".", "]", text("build")},
+		{".", "[", text("note:5")},
+	} {
+		run := "c '" + s.from + "' >/dev/null; c " + s.way +
+			" 2>&1 >/dev/null; c -a"
+		same(t, s.from+" "+s.way, m.run(t, "bash", "-c", run), s.says)
+	}
+}

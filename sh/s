@@ -1,0 +1,9 @@
+#!/usr/bin/env -S 9 rc
+
+# s [flag]... pattern [path]...
+#
+# s searches the files' text with rg, as f finds their names. each hit is a
+# line that starts with its address, file:line, in a pipe as on the screen. it
+# reads no pipe, or in an agent's shell rg would wait on one for good.
+
+rg --no-heading -n -H $* </dev/null

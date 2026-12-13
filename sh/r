@@ -1,0 +1,42 @@
+#!/usr/bin/env -S 9 rc
+
+# r [thing]
+#
+# read: what is in this, or in the thing given. it is shown (sh/lens).
+#
+# of what runs, %10 or %diff, r shows its tab, and your keys stay where they
+# are, for only o moves you.
+#
+# into a pipe it is printed, and what a person sees stays as it is:
+#
+#	a text		the text, or the lines named, byte for byte, so that p
+#			puts back what r took (sh/p); unsaved, as ed holds it
+#	what runs	all it has said, then its screen
+#	a folder	its render, a row a line; for a text, ol -p render
+
+ifs='
+'
+
+print=()
+if (! /usr/bin/test -t 1) print=-p
+
+if (~ $1 %*) {
+	at=`{running $1}
+	if (~ $#at 0) exit 1
+	if (~ $#print 0) exec fr tab show $at(2)
+	exec fr read $at(2)
+}
+if (~ $#print 0) exec lens render $*
+
+# a row that a search or a view printed is the lines it starts with
+if (! ~ $#* 0 && ! test -e $"*)
+	*=`{echo $"* | sed 's|^([^:]*:[0-9]+(,[0-9]+)?):.*|\1|'}
+
+a=`{c -l $*}
+text=$a(1)
+if (~ $#a 1 2 && ~ $text `{unsaved})
+	text=`{c -w | sed 's,/cur/,/text/,'}
+
+if (~ $#a 1 && test -f $a(1)) exec cat $text
+if (~ $#a 2) exec /usr/bin/sed -n $a(2)^p $text
+exec lens -p render $*

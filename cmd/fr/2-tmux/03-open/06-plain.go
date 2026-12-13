@@ -1,0 +1,28 @@
+// plain undoes open: what it set on the window and its panes, and @fr
+// when it names this window.
+func plain(t *tmux, win string) {
+	for _, h := range hooks("") {
+		t.run("set-hook", "-wu", "-t", win, h[0])
+	}
+	for _, o := range append(borders, "pane-border-status",
+		"pane-border-format") {
+		t.run("set", "-wu", "-t", win, o)
+	}
+	panes, _ := t.run("list-panes", "-t", win, "-F", "#{pane_id}")
+	for _, p := range strings.Fields(panes) {
+		for _, o := range []string{"@slot", "@tab", "@frame", "@bar",
+			"@before", "@talks", "remain-on-exit"} {
+			t.run("set", "-pu", "-t", p, o)
+		}
+	}
+	opts, _ := t.run("show", "-w", "-t", win)
+	for _, l := range strings.Split(opts, "\n") {
+		if name, _, _ := strings.Cut(l, " "); strings.HasPrefix(name,
+			"@fr") {
+			t.run("set", "-wu", "-t", win, name)
+		}
+	}
+	if g, _ := t.run("show", "-gqv", "@fr"); g == win {
+		t.run("set", "-gu", "@fr")
+	}
+}

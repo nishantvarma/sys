@@ -1,0 +1,41 @@
+#!/usr/bin/env -S 9 rc
+
+# m [address...]
+# ... | m
+#
+# mark: keep this, or what is named, or what a pipe brings, for later.
+#
+# marks is where they are kept, a file of addresses, a line each, the newest
+# first and each once, and one for every window.
+#
+# marks is a noun like any other, so m has no flags: r marks lists them, e
+# marks takes one out, X marks:2 too, and X marks clears them.
+#
+# m says the addresses it kept.
+
+ifs='
+'
+marks=$HOME/.local/state/sys/marks
+
+# with nothing named, or piped, it is this
+new=()
+if (~ $#* 0 && ! /usr/bin/test -p /dev/stdin) new=`{c -a}
+if not {
+	*=`{each m $*}
+	if (~ $#* 0) exit 1
+}
+
+for (i) {
+	a=`{c -a $i}
+	if (~ $#a 0) { echo m: it names nothing: $i >[1=2]; exit 1 }
+	new=($new $a)
+}
+
+for (i) c $i >/dev/null
+
+mkdir -p `{dirname $marks}
+touch $marks
+{ for (a in $new) echo $a; cat $marks } | awk '!had[$0]++' > $marks^.^$pid
+mv $marks^.^$pid $marks
+
+for (a in $new) echo $a

@@ -1,0 +1,195 @@
+# the tmux half of sys: the bindings that run sys's own scripts, kept
+# beside them so a trigger and its program cannot drift apart. the
+# prefix, the status line and the rest stay in your own tmux.conf,
+# which reaches this with
+#
+#	source-file ~/src/sys/tmux/conf
+
+# a server started from a terminal of gio's window is told that window,
+# FR_WINDOW, as the terminal was. its panes are tmux's, so it is
+# untold here: fr's verbs there are for tmux's frames, and cur is the
+# pane's window's (`cmd/fr/3-verbs/02-ask/02-windowed.go`).
+set-environment -gu FR_WINDOW
+
+# a path has to be one word for click to be handed a whole address. with
+# the default set, the word under cmd/ed/2-motion/03-fwd.go:12 is `motion`.
+# it is one setting for all, so copy mode's word motions change with it.
+set -g word-separators " "
+
+# a view can only decline to speak if it knows nobody is looking: fm writes
+# cur on every row and must not do it from a background pane. tmux tells a
+# pane it gained or lost the eye only with this on.
+set -g focus-events on
+
+# left click is select and nothing else: click -c stops at cur. it is the
+# first of acme's three buttons (doc/design/mouse.md). it is said as the
+# button comes up, for only then is it a click: a drag ends as
+# MouseDragEnd1Pane, so selecting text says nothing. the guard is the one
+# tmux's own DoubleClick1Pane has: a mode with a table of its own and a
+# program that reads the mouse keep the click.
+bind-key -n MouseDown1Pane {
+	select-pane -t =
+	send-keys -M
+}
+bind-key -n MouseUp1Pane {
+	if-shell -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" "send-keys -M" {
+		set-option -pF @p "#{mouse_word}"
+		run-shell -b "click #{pane_id} -c"
+	}
+}
+
+# copy mode is such a table, where tmux's own binding is select-pane
+# alone; the word is said there too, so the scrollback answers like the
+# live screen.
+bind-key -T copy-mode-vi MouseDown1Pane select-pane -t =
+bind-key -T copy-mode-vi MouseUp1Pane {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id} -c"
+}
+
+# a drag ends where tmux ends it, at mouse-up with the mode closed; held
+# open for click, a drag meant for anything else would have to be dismissed by
+# hand. what it selects is X's primary, as a selection is anywhere on X,
+# and shift and a middle click, st's own, pastes it; it goes through
+# xclip, for st, as built, takes no OSC 52 from tmux. a copy in copy mode
+# goes to X's clipboard.
+bind-key -T copy-mode-vi MouseDragEnd1Pane {
+	send-keys -X copy-pipe-and-cancel "xclip -selection primary"
+}
+set -s copy-command "xclip -selection clipboard"
+
+# a right click opens what the text names (sh/click), as o does in copy
+# mode. a selection there is taken whole by the click, while o goes to its
+# other end, as tmux has it and ed. the word travels in a pane option,
+# never in the command, so screen text is never read as a shell one.
+bind-key -n MouseDown3Pane if-shell -F "#{mouse_any_flag}" "send-keys -M" {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id}"
+}
+bind-key -T copy-mode-vi o if-shell -F "#{selection_present}" {
+	send-keys -X other-end
+} {
+	set-option -pF @p "#{copy_cursor_word}"
+	run-shell -b "click #{pane_id}"
+}
+bind-key -T copy-mode-vi MouseDown3Pane if-shell -F "#{selection_present}" {
+	send-keys -X copy-pipe-and-cancel "click #{pane_id} -"
+} {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id}"
+}
+
+# a double-tap needs no second finger, so it is the touchpad's right
+# click. it skips tmux's own select-word and its delay, there only to make
+# room for a triple-click: mouse_word has the word at once, as above.
+# there is no select-pane: the click that began the double made it.
+bind-key -n DoubleClick1Pane if-shell -F "#{mouse_any_flag}" "send-keys -M" {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id}"
+	send-keys -M
+}
+
+# in copy mode too, where tmux's own selects the word, copies it, and
+# closes the mode you had just scrolled into.
+bind-key -T copy-mode-vi DoubleClick1Pane {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id}"
+}
+
+# a triple click is no gesture: tmux's own copies the line to the clipboard,
+# and selecting is not copying (doc/design/mouse.md).
+unbind-key -n TripleClick1Pane
+unbind-key -T copy-mode-vi TripleClick1Pane
+
+# a middle click, or p in copy mode, hands the word on as an argument,
+# not a destination: it lands at the prompt of the marked pane, else the
+# frame's shell, else the last one, and waits. no Enter is sent, so screen
+# text still becomes a command only when you say so (doc/design/mouse.md).
+bind-key -n MouseDown2Pane if-shell -F "#{mouse_any_flag}" "send-keys -M" {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id} -a"
+}
+bind-key -T copy-mode-vi p if-shell -F "#{selection_present}" {
+	send-keys -X copy-pipe-and-cancel "click #{pane_id} -a -"
+} {
+	set-option -pF @p "#{copy_cursor_word}"
+	run-shell -b "click #{pane_id} -a"
+}
+bind-key -T copy-mode-vi MouseDown2Pane if-shell -F "#{selection_present}" {
+	send-keys -X copy-pipe-and-cancel "click #{pane_id} -a -"
+} {
+	set-option -pF @p "#{mouse_word}"
+	run-shell -b "click #{pane_id} -a"
+}
+
+# a frame's tab line, the border over a slot of tabs, names them, and each
+# name is a button, a control range by its place
+# (`cmd/fr/2-tmux/06-bar/01-bar.go`). a press sends fr tab what a
+# word would: the tab at that place, or for the panel's + and × a new
+# terminal, in the folder of the pane pressed, or a close; a middle
+# press closes the tab at that place, as a browser's does. an error is
+# said on tmux's message line. the pane is the one whose border it is; a
+# press on the border off a button is tmux's own, a resize. control ranges
+# are tmux's from 2026; an older tmux calls these keys unknown.
+bind-key -n MouseDown1Control0 run-shell -b "fr tab -t #{pane_id} 1"
+bind-key -n MouseDown1Control1 run-shell -b "fr tab -t #{pane_id} 2"
+bind-key -n MouseDown1Control2 run-shell -b "fr tab -t #{pane_id} 3"
+bind-key -n MouseDown1Control3 run-shell -b "fr tab -t #{pane_id} 4"
+bind-key -n MouseDown1Control4 run-shell -b "fr tab -t #{pane_id} 5"
+bind-key -n MouseDown1Control5 run-shell -b "fr tab -t #{pane_id} new"
+bind-key -n MouseDown1Control6 run-shell -b "fr tab -t #{pane_id} close"
+bind-key -n MouseDown2Control0 run-shell -b "fr tab -t #{pane_id} close 1"
+bind-key -n MouseDown2Control1 run-shell -b "fr tab -t #{pane_id} close 2"
+bind-key -n MouseDown2Control2 run-shell -b "fr tab -t #{pane_id} close 3"
+bind-key -n MouseDown2Control3 run-shell -b "fr tab -t #{pane_id} close 4"
+bind-key -n MouseDown2Control4 run-shell -b "fr tab -t #{pane_id} close 5"
+
+# t under your prefix hides a frame's panel, its terminals, and shows it
+# again: t for terminals, in the place of tmux's clock. f12 does the same
+# with no prefix, as a drop-down terminal's key does, beside f1's zoom;
+# outside a frame f12 goes to the pane, for a key bound with no prefix is
+# taken from every pane. a run-shell job has no pane of its own, so each
+# binding names the one pressed in. these two are the only keys bound for
+# a frame: the rest are tmux's own under your prefix, which gio's window
+# copies (doc/design/fr.md).
+bind-key t if-shell -F "#{@fr-frame}" {
+	run-shell -b "fr panel -t #{pane_id}"
+}
+bind-key -n F12 if-shell -F "#{@fr-frame}" {
+	run-shell -b "fr panel -t #{pane_id}"
+} {
+	send-keys F12
+}
+
+# the layout is main-vertical: the shell is the master, the rest stacked
+# beside it, and the prefix's Enter makes a pane the master. a window is
+# laid out again when its panes change in number, by a split, a kill or
+# an exit, and no other window is; a resize by hand keeps, for it changes
+# no count. the hook checks that the window is its own, for one that
+# ended whole would run it on the window looked at. fr empties the
+# hook on a frame's window, which keeps its own layout.
+set -g main-pane-width 50%
+set-hook -g window-layout-changed {
+	if-shell -F "#{==:#{window_id},#{hook_window}}" {
+		if-shell -F "#{!=:#{window_panes},#{@panes}}" {
+			set -wF @panes "#{window_panes}"
+			select-layout main-vertical
+		}
+	}
+}
+bind-key Enter swap-pane -d -t '{top-left}'
+
+# an arrow under the prefix moves to the pane that way, once. tmux's own
+# bindings repeat, so an arrow pressed within repeat-time of the last
+# moves to another pane instead of reaching the pane landed in. gio's
+# window, which copies these, has no repeat either.
+bind-key Up    select-pane -U
+bind-key Down  select-pane -D
+bind-key Left  select-pane -L
+bind-key Right select-pane -R
+
+# the pointer follows the pane (sh/warp). tmux cannot move it, so X does,
+# and never when the pointer is already in that pane: the click that
+# selected one must not be dragged off the word under it.
+set-hook -g after-split-window "run-shell -b warp"
+set-hook -g after-select-pane "run-shell -b warp"

@@ -1,0 +1,36 @@
+readability comes before everything else here. a test is where the next
+reader learns what the code does, so a row is read at a glance, its input
+beside its want, with nothing to count, to decode or to look up elsewhere:
+
+	// a line hung after a blank one does not join
+	{text("- a view", "", "  draws them"),
+		text("- a view   :1", "  draws them   :3")},
+
+a test is a table: each row a case, its input and the exact result it
+gives. enumerate the cases, or recurse on the structure, a base and a
+step; it reads as a proof, never a story.
+
+one case carried through, `general/canonical`, each row the least of it
+that shows one rule. want is the whole value, not a piece of it; a
+scenario is its steps, a row each: its rule in words, what is done, and
+what holds after, or, where little changes, only the rows that changed:
+
+	{"git add", l.sh("git add note"), text(
+		"- unstaged  +1 −1",
+		"+ staged  +1 −1")},
+
+a comment names the rule, in a line; a failure says got and want. no
+harness the rows do not need: a loop and one compare. a helper earns
+its place in a second test.
+
+the test: read the rows alone. each rule shows in one, and a row that
+shows none is noise.
+
+noise is how a case is carried, where the row should hold only the case: a
+row shows its input and its want as a reader sees them, and what carries
+them, an escape, a script, a setup, is written once outside the rows (a
+want's lines as arguments, not one string with its newlines spelled out).
+
+a test made shorter is proven against the one it replaces: break the code a
+condition at a time, and the new one fails wherever the old one did. a row
+cut too small still passes, and no longer shows its rule.

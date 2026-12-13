@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+
+# needs prints the rows below that this machine lacks: a command, or a C
+# library as pkg-config names it (.pc), then how to get it and what wants it.
+# install gets the apt: rows, and the rest are got by hand. what o opens a
+# book, a page, a film or a song with is yours to choose, in sh/o, so it is
+# no row, and spawn says when it is not there.
+
+while read -r need get want; do
+	case $need in
+	*.pc) pkg-config --exists "${need%.pc}" ;;
+	*) command -v "$need" >/dev/null ;;
+	esac || echo "$need $get $want"
+done <<'EOF'
+9                 src:github.com/9fans/plan9port      the scripts in sh/
+claude            web:claude.ai/install.sh            b
+egl.pc            apt:libegl-dev                      the window
+fd                apt:fd-find                         f and w
+fontconfig.pc     apt:libfontconfig-dev               the window
+freetype2.pc      apt:libfreetype-dev                 the window
+fzy               apt:fzy                             fm's pick
+git               apt:git                             diff and history
+gitk              apt:gitk                            fm's V
+glesv2.pc         apt:libgles-dev                     the window
+go                apt:golang-go                       the build
+pkg-config        apt:pkg-config                      the .pc rows here
+python3           apt:python3                         ol on a .py, and fmt
+rg                apt:ripgrep                         b and s
+rsync             apt:rsync                           w
+ruff              pipx:ruff                           lint
+st                src:git.suckless.org/st             spawn outside a frame
+tmux              src:github.com/tmux/tmux            fr in a terminal
+wmctrl            apt:wmctrl                          spawn, and the window
+x11-xcb.pc        apt:libx11-xcb-dev                  the window
+xclip             apt:xclip                           copy and paste
+xdotool           apt:xdotool                         warp
+xkbcommon-x11.pc  apt:libxkbcommon-x11-dev            the window
+zoxide            apt:zoxide                          fm's jump
+EOF

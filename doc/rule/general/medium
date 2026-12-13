@@ -1,0 +1,19 @@
+who reads, and to do what, picks the medium. the idea is the same in
+each — `general/reader`. the medium sets the unit; `general/structure`
+fills it.
+
+  a person, once       a page. documentation, long articles. it shows
+                       the outline and the drawings, and it folds.
+  a room               a deck. one idea a slide; keys move, p prints.
+  the author, at work  the file tree. notes, plans, state. ls is the
+                       index — `ai/brain`.
+  a person, watching   a todo. a tree, one node a task,
+                       pointing at its step in the plan, never copying
+                       it. state is typed on the node — done now fail
+                       open blocked — nothing derived.
+  a program            bare text. code, data, config. a parser is the
+                       reader, and markup is noise to it.
+
+the test: name who opens it and what they do next. a program opening a
+page strips the markup; a newcomer opening a bare tree cannot see its
+outline.

@@ -1,0 +1,19 @@
+an outline is a tree. one idea per node, ordered top-down: what it is,
+what it promises, how it works, where it stands. that order is the
+default; a named purpose builds its own — `general/structure`.
+
+on disk the tree is the outline. on a page — where `general/medium`
+picks one — every node folds, and the reader opens all, none, or where
+they are.
+
+the index is derived — ls on disk, a script on a page. never typed.
+
+the test: delete a node. any hand edit elsewhere means the outline was
+written, not derived.
+
+a paragraph is a node in prose: one idea, said in its first sentence.
+write one for a why, where each sentence leans on the one before. facts
+side by side are a list or a table.
+
+the test: keep only the first sentence. if the idea is gone, it was
+buried; if nothing is lost, the rest was noise.

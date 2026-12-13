@@ -1,0 +1,102 @@
+#!/usr/bin/env -S 9 rc
+
+# click [%pane] [-a | -c] [- | text]
+#
+# click does what a mouse button says of a word on the screen, in every pane
+# (doc/design/mouse.md). it is no verb: it asks c what the word names, and
+# hands it to the verb that the button stands for.
+#
+# tmux passes the word in a pane option, never in the command, so screen text
+# is never parsed as a shell command. a word that arrives any other way is
+# written back to that option, so what was last said is where a click left it.
+#
+#	click		the right one: open what the text names
+#	click -c	the left one: the text is this, and stop there
+#	click -a	the middle one: put it in the terminal below
+
+pane=()
+if (~ $1 %*) { pane=(-t $1); TMUX_PANE=$1; shift }
+if not if (! ~ $#TMUX_PANE 0) pane=(-t $TMUX_PANE)
+
+mode=()
+if (~ $1 -a -c) { mode=$1; shift }
+
+ifs='
+'
+nl=$ifs
+
+if (~ $1 - && ~ $mode -a) ifs=() { *=`{cat} }
+if not if (~ $1 -) *=`{cat}
+if not if (~ $#* 0) *=`{tmux show $pane -pqv @p >[2]/dev/null}
+
+if (! ~ $#pane 0) if (! ~ $#* 0) tmux set-option -p $pane @p $"*
+
+# tmux runs click from where the server started: run-shell -c is not
+# format-expanded and copy-pipe inherits the server. the pane's own cwd
+# printed the text, so ask for it.
+if (! ~ $#pane 0) {
+	dir=`{tmux display $pane -p '#{pane_current_path}' >[2]/dev/null}
+	if (! ~ $#dir 0) cd $"dir
+}
+
+# the word goes on as it came, for c does the strip, and keeps a file whose
+# name ends in a bracket. a click on blank space asks nothing, and ends well.
+# $"* of no words is one empty word, so the word is tested, not counted.
+text=$"*
+if (~ $text '') exit 0
+
+# on the screen this, marks, these and gone are most often only words, and - ]
+# and [ only marks of the text, so c is told not to take them for its own
+# (sh/c:/prose/)
+prose=1
+
+# only a left click says the word. a look leaves that to e or o, and what goes
+# to the shell is named alone (c -n).
+#
+# a phrase for the shell is a command and no name, so it goes as it came, and
+# so does a word that names nothing, sum(a) say.
+keep=-n
+if (~ $mode -c) keep=()
+
+n=$"text
+if (~ $mode -a && ~ $n *' '* *$nl^*) kind=()
+if not {
+	n=`{c $keep $n}
+	kind=`{c -k $"text}
+}
+if (~ $mode -a && ~ $#kind 0) n=$"text
+
+# the terminal takes it, p %panel, by fr hand, which outside a frame picks one:
+# the marked pane, else a frame's panel, else the pane beside, or this one.
+#
+# a shell must wait at its prompt, and Return is yours, for it goes as a paste.
+# a program that t % started runs it.
+if (~ $mode -a) exec fr hand $"n
+
+# a left click stops here. tmux can mark no cell of another program's, so its
+# message line says what cur became; of a word that names nothing, nothing.
+if (~ $mode -c) {
+	if (! ~ $#pane 0 && ! ~ $#kind 0)
+		tmux display -C $pane '#{@cur}  '^$kind >[2]/dev/null
+	exit 0
+}
+
+# a word that names nothing is said so, for a click that missed must not look
+# like one that was slow. at a shell click then fails.
+if (~ $#kind 0) {
+	if (! ~ $#pane 0) {
+		tmux display $pane 'no object' >[2]/dev/null
+		exit 0
+	}
+	echo no object >[1=2]
+	exit 1
+}
+
+# a look hands the word on as it came, its line with it, to the first verb of
+# its kind, which c knows (sh/c:/-x/): a url to the browser, a commit to git
+# show, and the rest to o. in tmux it ends well, for a run-shell that fails
+# puts its status over the pane.
+c -x $"text >/dev/null
+s=$status
+if (! ~ $#pane 0) s=0
+exit $s

@@ -1,0 +1,28 @@
+#!/usr/bin/env -S 9 rc
+
+# t name | t name/ | t % [command...]
+#
+# create: a file, or with a slash after its name a folder, which is this from
+# then on. what is there already is left, and t says so.
+#
+# t % starts a terminal in the frame, with a shell or the command given, out of
+# sight, for only o moves you: o $(t %) goes to it, r $(t %) shows it, x $(t %)
+# % puts it beside you.
+#
+# t says the address of what it made.
+
+ifs='
+'
+fn fail { echo t: $* >[1=2]; exit 1 }
+
+if (~ $"* '') fail create what?
+if (~ $1 %) { shift; exec fr tab start $* }
+if (~ $1 %*) fail a terminal gets its name as it starts: t %
+if (! ~ $#* 1) fail one at a time: $*
+if (test -e $1 || /usr/bin/test -L $1) fail it is there already: $1
+
+if (~ $1 */) mkdir $1 || exit 1
+if not touch $1 || exit 1
+
+c $1 >/dev/null
+c -a

@@ -1,0 +1,55 @@
+#!/usr/bin/env -S 9 rc
+
+# carry verb takes command flag [address...] place
+#
+# x and y are carry: the command, mv or cp, takes the files and folders, or
+# those a pipe brings, into the folder named, or one to a new name, and the
+# last is this from then on.
+#
+# what is there already is left, and the verb says so and carries none.
+#
+# takes is what the verb can act on (sh/nouns).
+
+ifs='
+'
+
+who=$1
+takes=$2
+do=($3 $4)
+*=$*(5-)
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+if (~ $#* 0) fail where to?
+
+place=$*($#*)
+what=()
+while (! ~ $#* 1) { what=($what $1); shift }
+
+if (~ $place this - && ! test -e $place) place=`{c -n $place}
+if (~ $#place 0) exit 1
+
+from=`{nouns $who $takes $what | awk 'NR % 5 == 3'}
+if (~ $#from 0) exit 1
+
+if (~ $place %* || ~ `{c -k $place} line ||
+	! ~ $#from 1 && ! test -d $place)
+	fail it is no folder: $place
+
+# every place is looked at before the first thing goes
+all=()
+for (f in $from) {
+	to=$place
+	if (test -d $place) to=`{echo $place | sed 's|/*$||'}^/^`{basename $f}
+	if (test -e $to || /usr/bin/test -L $to || ~ $to $all)
+		fail it is there already: $to
+	if (~ `{realpath -ms $to} $f/*) fail it cannot hold itself: $f
+	all=($all $to)
+}
+
+for (to in $all) {
+	/usr/bin/^$do(1) $do(2) $from(1) $to || exit 1
+	from=$from(2-)
+	c $to >/dev/null
+	c -a
+}

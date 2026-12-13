@@ -1,0 +1,54 @@
+#!/bin/sh
+# build [test]
+#
+# build puts gio's window in sys's bin/ as window, where fr -w starts it;
+# build test runs the tests instead. fm and ed come from sys's bin, so the
+# root's ./build goes first.
+
+set -eu
+cd "$(dirname "$0")"
+
+# -- headers --
+
+# gio's C headers are the system's. one missing is a need, so the window
+# is skipped, as build goes on past any need: ../../build names it, and
+# the apt line that brings it
+export GOTOOLCHAIN=auto CGO_ENABLED=1
+pkg-config --exists egl fontconfig freetype2 glesv2 x11-xcb xkbcommon-x11 || {
+	echo "gio: skipped, its C headers are missing" >&2
+	exit 0
+}
+
+# the window is x11's (7-x11), drawn by gl, so gio is built without
+# wayland or vulkan
+tags=nowayland,novulkan
+
+# the tests are in the dark palette, whatever the shell says
+unset SYS_PALETTE
+
+# -- tangle --
+
+# tangle stitches the chunks into main.go, and go passes the root,
+# _main.go, by, so the folder is a package to go
+../../bin/tangle
+
+# -- test --
+
+if [ "${1-}" = test ]
+then
+	# the tests reach inside the window, which no test can drive from
+	# outside, so they are of its package: main.go is linked beside
+	# them, for go takes a package's files from one folder
+	ln -sf ../main.go test/main.go
+	cd test
+	go vet -tags $tags .
+	go test -tags $tags -count=1 .
+	exit
+fi
+
+# -- window --
+
+bin=$(cd ../../bin && pwd)
+go vet -tags $tags .
+go build -tags $tags -o "$bin/window" .
+echo bin/window

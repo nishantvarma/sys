@@ -1,0 +1,72 @@
+#!/usr/bin/env -S 9 rc
+
+# take [-c] path...
+#
+# take moves what the paths name into gone, this window's folder of what was
+# lost last, in place of what was there; -c copies the next one, for a text
+# about to change.
+#
+# a word and a key lose things by take alone, so each is undone the same way
+# (doc/design/language.md).
+#
+# what is in gone already goes for good, and so gone itself is emptied. a path
+# that is not there went with its folder.
+#
+# take says where each is now, a line each, or - for good.
+
+ifs='
+'
+
+gone=`{c -w | sed 's,/cur/,/gone/,'}
+new=$gone^.^$pid
+bad=()
+went=()
+
+# a folder in gone that lets nobody write is still to be emptied
+fn empty {
+	if (/usr/bin/test -d $1 -a ! -L $1)
+		/usr/bin/find $1 -type d -exec chmod u+rwx '{}' +
+	/usr/bin/rm -rf $1
+}
+
+while (! ~ $#* 0) {
+	how=(mv -T)
+	name=()
+	if (~ $1 -c) { how=(cp -pLT); shift }
+
+	switch ($1) {
+	case $gone $gone/*
+		if (~ $how(1) mv) { empty $1 || bad=1 }
+	case *
+		if (test -e $1 || /usr/bin/test -L $1) {
+			mkdir -p $new
+
+			name=`{basename $1}
+			# these is a file named by its window, and so is the
+			# text ed holds unsaved, which goes by its note's name
+			if (~ $1 */sys/these/*)
+				name=`{basename `{dirname $1}}
+			if (~ $1 */sys/text/*)
+				name=`{basename `{unsaved}}
+
+			# a second note is note.2
+			as=$name
+			n=1
+			while (/usr/bin/test -e $new/$name -o -L $new/$name) {
+				n=`{echo $n | awk '{ print $1 + 1 }'}
+				name=$as.$n
+			}
+
+			/usr/bin/^$how(1) $how(2) $1 $new/$name || bad=1
+		}
+	}
+	if (~ $#name 0) went=($went -)
+	if not went=($went $gone/$name)
+	shift
+}
+
+# what was gone before goes only once this is safe
+if (test -d $new) { empty $gone && /usr/bin/mv -T $new $gone || bad=1 }
+
+if (! ~ $#bad 0) exit 1
+for (i in $went) echo $i

@@ -1,0 +1,4 @@
+#!/bin/sh
+# writes down what told does, and the text it is handed
+echo "${0##*/}" "$@" "$FR_WINDOW$TMUX_PANE" $SYS_PALETTE >>"$ASKED"
+cat >>"$ASKED"

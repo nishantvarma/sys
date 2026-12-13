@@ -1,0 +1,5 @@
+#!/bin/sh
+# writes down a verb it is asked to run, and answers the rest as the c on the
+# path
+[ "$1" != -x ] || { echo c "$@" >>"$ASKED"; exit; }
+PATH=${PATH#*:} exec c "$@"

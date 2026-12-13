@@ -1,0 +1,39 @@
+#!/usr/bin/env -S 9 rc
+
+# i [thing]
+#
+# inspect: what this, or the thing given, is and what it can do (sh/lens).
+# into a pipe it is printed.
+#
+# of what runs, %10 or %fm, it is printed always, for no lens shows it: the
+# words it takes, and then, of a tool of ours, what the tool can be asked, by
+# key and by verb. m, d and h are not among the words: what runs is gone when
+# it ends, and nobody keeps what it was.
+
+ifs='
+'
+
+if (~ $1 %*) {
+	at=`{running $1}
+	if (~ $#at 0) exit 1
+	echo $at(4) runs in $at(1)
+	echo '
+o  open    go to it
+p  put     type in it
+r  read    show it, or into a pipe print what it said
+x  move    beside another, or with none alone
+X  remove  close it'
+	own=()
+	switch ($at(4)) {
+	case ed fm
+		own=($at(4) -v)
+	case ol
+		own=(ol -v $at(2))
+	}
+	if (! ~ $#own 0) { echo; $own }
+	exit
+}
+
+print=()
+if (! /usr/bin/test -t 1) print=-p
+exec lens $print inspect $*

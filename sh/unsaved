@@ -1,0 +1,10 @@
+#!/usr/bin/env -S 9 rc
+
+# unsaved
+#
+# unsaved prints the file that ed holds unsaved in this window, or nothing. p
+# and X ask it, for to write under ed would lose one text or the other.
+
+f=`{c -w | sed 's,/cur/,/unsaved/,'}
+if (test -s $f) cat $f
+status=()

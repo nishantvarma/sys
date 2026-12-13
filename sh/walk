@@ -1,0 +1,63 @@
+#!/usr/bin/env -S 9 rc
+
+# walk ] | [
+#
+# walk prints the address after cur in these, or for [ the one before, for c to
+# go to. where cur is in the list is all there is to know, so nothing else is
+# kept.
+#
+# cur may be no row: a line between two hits of a text is between their rows,
+# and from anything else ] starts at the first row and [ at the last. a row
+# whose file is gone is passed over.
+
+ifs='
+'
+fn fail { echo c: $* >[1=2]; exit 1 }
+
+way=$1
+cur=`{c -w}
+these=`{echo $cur | sed 's,/cur/,/these/,'}
+if (! test -s $these) fail these is empty
+at=`{cat $cur >[2]/dev/null}
+
+# every address that way, the nearest first
+*=`{awk -v 'way='$way -v 'at='$"at '
+	# an address is path or path:line, and a path alone is at line 0
+	function path(a) { sub(/:[0-9]+(,[0-9]+)?$/, "", a); return a }
+	function line(a) {
+		if (path(a) == a) return 0
+		sub(/.*:/, "", a)
+		return a + 0
+	}
+
+	# a hit is its address, what the search said after it left off
+	match($0, /:[0-9]+(,[0-9]+)?:/) {
+		$0 = substr($0, 1, RSTART + RLENGTH - 2)
+	}
+	/^\// && !had[$0]++ { row[++n] = $0 }
+
+	END {
+		for (i = 1; i <= n; i++) {
+			if (row[i] == at) { on = i; exact = 1; break }
+			if (path(row[i]) != path(at)) continue
+			if (!first) first = i
+			if (line(row[i]) <= line(at)) on = i
+		}
+		# on is the last row at or before cur
+		if (on) exact = exact || !line(row[on])
+
+		if (way == "]") {
+			i = on ? on + 1 : first ? first : 1
+			for (; i <= n; i++) print row[i]
+			exit
+		}
+		i = on ? on - exact : first ? first - 1 : n
+		for (; i > 0; i--) print row[i]
+	}' $these}
+
+while (! ~ $#* 0 && ! test -e $1 &&
+	! test -e `{echo $1 | sed 's|:[0-9]+(,[0-9]+)?$||'}) shift
+
+if (~ $#* 0 && ~ $way ']') fail that was the last of these
+if (~ $#* 0) fail that was the first of these
+echo $1

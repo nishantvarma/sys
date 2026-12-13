@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+
+# build [program]...
+#
+# build makes bin/: the scripts in sh/, and the programs, all of them or
+# those named.
+
+cd "$(dirname "$0")"
+
+# -- needs --
+
+# a need that is missing stops nothing here, and install is what gets it
+apt=()
+while read -r need get want; do
+	echo "build: no ${need%.pc}, for $want" >&2
+	case $get in
+	apt:*) apt+=("${get#apt:}") ;;
+	go:*) echo "	go install ${get#go:}" >&2 ;;
+	*) echo "	by hand, $get" >&2 ;;
+	esac
+done < <(./needs)
+if [ ${#apt[@]} -gt 0 ]; then
+	echo "build: ./install, or sudo apt install ${apt[*]//,/ }" >&2
+fi
+
+# -- layers --
+
+# ed's text is reached through 1-buffer's functions, never by its lines
+# field. go cannot refuse that, for tangle makes ed's layers one package
+if stray=$(grep -rn --include='*.go' --exclude-dir=1-buffer '\.lines' \
+	cmd/ed/[0-9]-*); then
+	echo "build: cmd/ed/1-buffer's lines reached from outside it:" >&2
+	echo "$stray" >&2
+	exit 1
+fi
+
+# -- scripts --
+
+mkdir -p bin
+cp sh/* bin/
+
+# a name in bin/ that nothing here makes any more is stale, and goes. window
+# is gio's
+for f in bin/*; do
+	name=${f#bin/}
+	[ -e "sh/$name" ] || [ -d "cmd/$name" ] || [ "$name" = window ] ||
+		rm "$f"
+done
+
+# -- tangle --
+
+go build -o bin/tangle cmd/tangle/main.go || exit 1
+
+for root in {cmd,lib}/*/_*.go; do
+	(cd "$(dirname "$root")" && ../../bin/tangle) || exit 1
+done
+
+# -- programs --
+
+[ $# -gt 0 ] || set -- ed fm fr gio ol tangle
+programs=() gio=false
+for p in "$@"; do
+	case $p in
+	gio) gio=true ;;
+	*) programs+=("$p") ;;
+	esac
+done
+
+# each folder is named, for ./... would take in the chunks, which are no
+# package
+go vet ./lib/*/ "${programs[@]/#/./cmd/}" || exit 1
+for p in "${programs[@]}"; do
+	go build -o "bin/$p" "./cmd/$p" || exit 1
+done
+
+# gio needs cgo and C headers, so it has a build of its own, and goes last
+# for the rest to be built without it
+if $gio; then cmd/gio/build; fi

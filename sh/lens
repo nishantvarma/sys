@@ -1,0 +1,48 @@
+#!/usr/bin/env -S 9 rc
+
+# lens [-p] name [thing]
+#
+# lens shows this, or the thing given, one way: render, diff, history or
+# inspect (doc/design/lens.md).
+#
+# -p prints it, a row a line, and leaves what a person sees as it is. r, d, h
+# and i are it by name: a terminal is shown the thing, and a pipe gets it
+# printed.
+
+ifs='
+'
+
+print=()
+if (~ $1 -p) { print=yes; shift }
+way=$1
+shift
+
+# what it cannot show it says, before c makes it cur.
+kind=`{c -k $*}
+name=$"*
+if (~ $#* 0) name=`{c}
+why=()
+if (~ $#kind 0) why='it names nothing: '$name
+if (~ $"kind url && ! ~ $way inspect) why='a url has no '$way
+if (~ $"kind commit && ~ $way render)
+	why='a commit has no render: d shows its change'
+if (! ~ $#why 0) { echo $why >[1=2]; exit 1 }
+
+if (~ $print yes) {
+	at=()
+	if (~ $kind line) at=`{c -a $*}
+	if (~ $#at 0 && ! ~ $#* 0) at=`{c -n $*}
+	exec ol -p $way $at
+}
+
+# a given thing goes to ol by its whole address, a commit with its repository.
+# with none ol is told none, and follows cur.
+at=`{c $*}
+if (~ $kind commit) at=`{c -a}
+if (~ $#* 0) at=()
+
+# in a frame the lens view has a tab a lens, which follows cur, and the eye
+# stays, for only o and e move you. out of a frame fr fails, and the lens
+# opens below, q leaving it.
+if (fr tab show $way >[2]/dev/null) exit
+spawn -t ol $way $at

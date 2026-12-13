@@ -1,0 +1,3 @@
+#!/bin/sh
+# writes down its slot, where it is told one, its name and what it is asked
+echo ${FR:+"$FR"} "${0##*/}" "$@" >>"$ASKED"

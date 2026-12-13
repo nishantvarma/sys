@@ -1,0 +1,29 @@
+func part(l line, under []line, id string) *Node {
+	at := At(id, l.n)
+	if m := marked.FindStringSubmatch(l.text); m != nil {
+		text, rest := hung(l.text[len(m[1]):], under, l.in+len(m[1]))
+		n := &Node{ID: at, Kind: "item", Text: text,
+			Kids: parts(rest, id)}
+		if box := m[3]; box != "" {
+			n.Kind = "step"
+			if box[1] == 'x' {
+				n.Tags = []string{"done"}
+			}
+		}
+		if num := m[2]; num != "" {
+			n.Text, n.Runs = numbered(num+" ", text)
+		}
+		return n
+	}
+	if name, said, col := row(l); said != "" {
+		said, rest := hung(said, under, col)
+		kids := append([]*Node{{ID: at, Kind: "para", Text: said}},
+			parts(rest, id)...)
+		return &Node{ID: at, Kind: "row", Text: name, Kids: kids}
+	}
+	if len(under) > 0 {
+		return &Node{ID: at, Kind: "section", Text: l.text,
+			Kids: parts(under, id)}
+	}
+	return &Node{ID: at, Kind: "para", Text: l.text}
+}

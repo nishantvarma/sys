@@ -1,0 +1,57 @@
+#!/usr/bin/env -S 9 rc
+
+# each verb [address...]
+#
+# each prints the nouns a verb was given, a line each: its words, or with none
+# what a pipe brings, blanks and all.
+#
+# what a search says after file:line: is left off.
+#
+# these is said as the addresses in it, but to p, which takes one text, the
+# list; and gone as the folder it is, so that a link in it is named and not
+# followed.
+#
+# a file of that name where you are comes first. where there is none, or an
+# empty one, it says so for the verb, and prints none.
+
+ifs='
+'
+
+who=$1
+shift
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+fn rows {
+	for (i in `{cat $*}) {
+		if (! test -e $i)
+			i=`{echo $i | sed 's|^([^:]*:[0-9]+(,[0-9]+)?):.*|\1|'}
+		echo $i
+	}
+}
+
+if (~ $#* 0 && /usr/bin/test -p /dev/stdin) *=`{rows}
+
+cur=`{c -w}
+all=()
+for (i) {
+	if (~ $i '') fail it names nothing: $i
+
+	if (~ $i these && ! ~ $who p && ! test -e these) {
+		i=`{rows `{echo $cur | sed 's,/cur/,/these/,'} >[2]/dev/null}
+		# these outlives the folder it was filled in, and in the next
+		# one a name that is not whole is another file's
+		for (a in $i) if (! ~ $a /* *://*)
+			fail it is no whole address: $a
+	}
+
+	if (~ $i gone gone/* && ! test -e gone) {
+		c -a gone >/dev/null # which makes it
+		i=`{echo $cur/$i | sed 's,/cur/([^/]+)/gone,/gone/\1,'}
+	}
+
+	all=($all $i)
+}
+
+if (~ $#all 0) fail nothing is named
+/usr/bin/printf '%s\n' $all

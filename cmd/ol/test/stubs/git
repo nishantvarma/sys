@@ -1,0 +1,4 @@
+#!/bin/sh
+# writes down a show it is asked, and runs the git behind it on the path
+[ "$1" != show ] || echo git "$@" >>"$ASKED"
+PATH=${PATH#*:} exec git "$@"

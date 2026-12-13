@@ -1,0 +1,57 @@
+#!/usr/bin/env -S 9 rc
+
+# running %name
+#
+# running says which tab of the frame an address means, four words, a line
+# each: its whole address, the name fr has for it, its slot, and the program
+# there. the verbs ask it.
+#
+# % alone is the one your keys go to, %next and %previous the tabs after and
+# before it in its slot, round, and %- the one there before it.
+#
+# a name is a tab's, %10 or %diff, or else a slot's, which says the tab it
+# shows, %panel the terminal below, or else the program's that runs in just
+# one, %ed.
+#
+# what runs is never cur, so c has no part in it (doc/design/language.md).
+
+ifs='
+'
+
+tabs=`{fr tab}
+if (~ $#tabs 0) exit 1
+at=`{{ for (t in $tabs) echo $t } | awk -v 'a='$1 '
+	{ name = substr(a, 2); row[NR] = $0 }
+	$1 == ">" { eye = NR; slot = $2 }
+	$3 == a || $3 == name { tab = NR }
+	$2 == name && $1 ~ /[>*_]/ { shown = NR }
+	$4 == name { runs = NR; n++ }
+	END {
+		if (name == "") tab = eye
+		if (name ~ /^(next|previous|-)$/) tab = beside(name)
+		if (tab == 0) tab = shown
+		if (tab == 0 && n == 1) tab = runs
+		if (tab == 0) exit
+		split(row[tab], f, " ")
+		print (f[3] ~ /^%/ ? "" : "%") f[3]
+		print f[3]; print f[2]; print f[4]
+	}
+	function beside(way,	i, f, first, last, before, after, was) {
+		for (i = 1; i <= NR; i++) {
+			split(row[i], f, " ")
+			if (f[2] != slot) continue
+			if (!first) first = i
+			if (i < eye) before = i
+			if (i > eye && !after) after = i
+			if (f[1] == "<") was = i
+			last = i
+		}
+		if (way == "next") return after ? after : first
+		if (way == "previous") return before ? before : last
+		return was
+	}'}
+if (~ $#at 0) {
+	echo no one thing runs as $1 >[1=2]
+	exit 1
+}
+for (i in $at) echo $i

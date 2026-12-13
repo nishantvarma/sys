@@ -1,0 +1,77 @@
+#!/usr/bin/env -S 9 rc
+
+# nouns verb takes [address...]
+#
+# the gate a verb goes through before it changes anything. it works out every
+# address (each), and if one is wrong it says why, for the verb, and prints
+# none.
+#
+# takes is what the verb can act on, with commas between:
+#
+#	whole	a file or a folder, a link as it stands
+#	lines	some lines of a text
+#	tab	what runs, %10
+#	unsaved	a file that ed holds unsaved too, for a verb that loses
+#		nothing; lines of one a verb changes in ed, which can undo it
+#
+# a noun is printed as five lines, - for none:
+#
+#	its kind  its address  its path   -          -
+#	its kind  its address  its path   its lines  -
+#	its kind  its address  fr's name  its slot   its program
+
+ifs='
+'
+
+who=$1
+takes=`{echo $2 | tr , '\012'}
+shift
+shift
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+*=`{each $who $*}
+if (~ $#* 0) exit 1
+
+held=()
+if (! ~ unsaved $takes) held=`{unsaved}
+
+all=()
+for (i) {
+	if (~ $i %*) {
+		if (! ~ tab $takes) fail it runs, and is no file: $i
+		at=`{running $i}
+		if (~ $#at 0) exit 1
+		all=($all tab $at)
+	}
+	if not {
+		a=`{c -l $i}
+		as=`{realpath -ms $i >[2]/dev/null}
+		if (/usr/bin/test -L $"as) a=$as
+		if not if (~ $#a 0) fail it names nothing: $i
+		if not if (! test -e $a(1))
+			fail it is no file, folder or line: $i
+
+		if (~ $#a 1) {
+			for (u in $held) if (~ $u $a(1) $a(1)^/*)
+				fail ed holds it unsaved: $u
+			if (test -e $"as) a=$as
+			all=($all whole $a $a - -)
+		}
+		if not {
+			if (! ~ lines $takes)
+				fail lines go by r, p and X: $i
+
+			text=$a(1)
+			if (~ $text `{unsaved})
+				text=`{c -w | sed 's,/cur/,/text/,'}
+			if (! test -f $text) text=$a(1)
+
+			last=`{awk 'END { print NR }' $text}
+			if (test `{echo $a(2) | sed 's|,.*||'} -gt $last)
+				fail it ends at line $last: $a(1)
+			all=($all lines $a(1)^:^$a(2) $a(1) $a(2) -)
+		}
+	}
+}
+for (i in $all) echo $i

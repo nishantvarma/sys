@@ -1,0 +1,9 @@
+#!/usr/bin/env -S 9 rc
+
+# y address... place
+# ... | y place
+#
+# copy: files and folders to a place (sh/carry). what ed holds unsaved is
+# copied as it was saved.
+
+exec carry y whole,unsaved cp -aT $*

@@ -1,0 +1,36 @@
+#!/usr/bin/env -S 9 rc
+
+# e [+line] [thing]
+#
+# edit: this, or the thing given, in ed, at its line.
+
+ifs='
+'
+if (~ $#EDITOR 0) EDITOR=ed
+
+# +line is ed's flag, passed on to it and said with the name, so cur
+# carries the line.
+at=()
+if (~ $1 +*) { at=$1; shift }
+if (! ~ $#at 0 && ~ $#* 1) *=$1^:^`{echo $at | sed 's,^.,,'}
+
+kind=`{c -k $*}
+if (~ $"kind url commit) {
+	echo 'ed edits no '$kind': '$"* >[1=2]
+	exit 1
+}
+
+# c says the name and prints its file; c -a is cur whole, its line with it.
+n=`{c $*}
+if (~ $#n 0) exit
+a=`{c -a}
+
+# in a frame the lens view's edit tab edits cur, for ed follows cur, so
+# while cur is this file fr shows that tab and nothing opens beside.
+# out of a frame fr fails, and ed opens below (doc/design/mouse.md).
+if (~ $"a $"n $"n^:*) if (fr tab edit >[2]/dev/null) exit
+
+# with no line given, cur's line is the line, but only while cur is this
+# file: a name that resolved to nothing would open at another file's line.
+if (~ $#at 0 && ~ $"a $"n^:*) at='+'^`{echo $"a | sed 's|.*:||; s|,.*||'}
+spawn -t $EDITOR $at $"n
