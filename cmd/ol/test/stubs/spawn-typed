@@ -1,0 +1,4 @@
+#!/bin/sh
+# runs its line in place, a verb typed into it
+shift
+echo typed | "$@"

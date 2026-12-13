@@ -1,0 +1,364 @@
+{
+  "grammar": {
+    "form": "subject, verb, object, result; with where, when and why",
+    "first": "pick a thing, then say what to do; cur remembers the thing",
+    "gestures": "left click select, right click open, middle click paste",
+    "parts": [
+      {
+        "part": "subject",
+        "is": "who",
+        "lacks": "nothing names them; cur is this, there is no I"
+      },
+      {
+        "part": "verb",
+        "is": "what is done",
+        "lacks": "keys clash with programs; no way to join verbs"
+      },
+      {
+        "part": "object",
+        "is": "to what",
+        "lacks": "subkinds; whether a commit is an object at all"
+      },
+      {
+        "part": "result",
+        "is": "addresses, a change, or a refusal",
+        "lacks": "no verb says what it returns"
+      },
+      {
+        "part": "where",
+        "is": "the place it runs in",
+        "lacks": "no name for it; we call it context"
+      },
+      {
+        "part": "when",
+        "is": "as it is, was, or is wanted",
+        "lacks": "past: m keeps the places the subject touched"
+      },
+      {
+        "part": "why",
+        "is": "the reason",
+        "lacks": "nothing; the goal is only in their head"
+      }
+    ]
+  },
+  "object": {
+    "address": {
+      "concept": "anything understood, pointed at by plain text that opens",
+      "forms": [
+        {
+          "form": "path",
+          "example": "sh/p",
+          "reaches": "a file or dir"
+        },
+        {
+          "form": "path:line",
+          "example": "sh/p:42",
+          "reaches": "a line, as grep -n prints it"
+        },
+        {
+          "form": "path:/pattern/",
+          "example": "tool.py:/def parse/",
+          "reaches": "a snippet found by its text; one match; unchecked"
+        },
+        {
+          "form": "url",
+          "example": "https://example.org",
+          "reaches": "a page, by its scheme"
+        },
+        {
+          "form": "commit hash",
+          "example": "7a3db2a",
+          "reaches": "a moment; in doubt, history is noise"
+        }
+      ],
+      "holds": [
+        "plain text: read it, paste it, pipe it, grep it",
+        "no hidden id and no object behind it that one program owns",
+        "the kind is not part of it; c -k looks when asked",
+        "cur is the one address held, per tmux window; the pronoun",
+        "screen text is untrusted: an address is an argument, not a command"
+      ],
+      "test": "a new kind looks normal on Unix and something opens it"
+    },
+    "subkinds": {
+      "concept": "a kind refined by convention, not a new kind",
+      "examples": [
+        {
+          "kind": "dir",
+          "subkind": "todo tree",
+          "sign": "leaves with a state: line"
+        },
+        {
+          "kind": "dir",
+          "subkind": "repo",
+          "sign": "a .git inside"
+        },
+        {
+          "kind": "file",
+          "subkind": "markdown",
+          "sign": "the .md name"
+        },
+        {
+          "kind": "file",
+          "subkind": "python",
+          "sign": "the .py name"
+        }
+      ],
+      "inherits": "its kind's rows plus its own, as program has file's",
+      "viewer": "a subkind may bring a viewer; one changes, nothing below",
+      "state": "idea, not decided",
+      "dir": "a dir is an outline: branches of ideas, a leaf one idea",
+      "dir_why": "so the todo tree is the structure of what you want"
+    }
+  },
+  "open": [
+    {
+      "item": "cur",
+      "is": "holds a file, a url, or a commit as repo:hash",
+      "decide": "",
+      "leaf": "doc/todo/01-words/01-cur",
+      "done": true
+    },
+    {
+      "item": "mark",
+      "is": "m -a keeps cur in memory",
+      "decide": "",
+      "leaf": "doc/todo/01-words/02-mark"
+    },
+    {
+      "item": "fold",
+      "is": "r shows all, so v goes; o opens all, so p goes",
+      "decide": "a click on a program: run, or edit? proposed: edit",
+      "leaf": "doc/todo/01-words/03-fold"
+    },
+    {
+      "item": "inspect",
+      "is": "i, short for r -i",
+      "decide": "",
+      "leaf": "doc/todo/01-words/04-inspect"
+    },
+    {
+      "item": "clip",
+      "is": "the set and the clip are files fm follows",
+      "decide": "",
+      "leaf": "doc/todo/01-words/05-clip"
+    },
+    {
+      "item": "intent",
+      "is": "fm, ol and ed take the verb, not the key",
+      "decide": "",
+      "leaf": "doc/todo/01-words/06-intent"
+    },
+    {
+      "item": "keys",
+      "is": "one letter a verb, in fm and ol",
+      "decide": "y, s and c, each in one place; the leaf proposes",
+      "leaf": "doc/todo/01-words/07-keys"
+    },
+    {
+      "item": "design",
+      "is": "what is settled goes into the design notes",
+      "decide": "",
+      "leaf": "doc/todo/01-words/08-design"
+    },
+    {
+      "item": "fr",
+      "is": "the new name of studio",
+      "decide": "",
+      "leaf": "doc/todo/04-studio/01-fr"
+    }
+  ],
+  "subject": {
+    "test": "can they say it in their terms, or learn ours first?"
+  },
+  "context": {
+    "concept": "where a verb acts, live; needs a setup the address lacks",
+    "needs_setup": "interpreter for a snippet, browser for a url, cwd",
+    "lives": "it outlasts one command: a repl, a shell, a test fixture",
+    "shape": "a verb is applied to an address in a context",
+    "examples": [
+      {
+        "address": "tool.py:/def parse/",
+        "context": "a Python with the file loaded and its imports working"
+      },
+      {
+        "address": "https://example.org",
+        "context": "a browser"
+      },
+      {
+        "address": "sh/p",
+        "context": "a working directory and an environment"
+      }
+    ],
+    "kin": [
+      "Plan 9 per-process namespace",
+      "Smalltalk and Oberon live image"
+    ],
+    "open": []
+  },
+  "todo": {
+    "concept": "a message not yet sent, waiting for the subject",
+    "time": {
+      "now": "cur",
+      "past": "m, weighed by age",
+      "future": "todo"
+    },
+    "why": "the subject's goal; outlives the verbs, which are tools",
+    "history": "without its why a commit is noise; does the why travel?",
+    "now": "a todo leaf is a file, so addressed; no verb, time or why"
+  },
+  "verbs": {
+    "principle": "least effect first: reads, then holds, then addresses",
+    "list": [
+      {
+        "verb": "select",
+        "key": "c",
+        "is": "pick the object",
+        "shell": "c"
+      },
+      {
+        "verb": "render",
+        "key": "r",
+        "is": "its content",
+        "shell": "r"
+      },
+      {
+        "verb": "inspect",
+        "key": "i",
+        "shell": "i, r -i",
+        "is": "its details: kind, and verbs"
+      },
+      {
+        "verb": "diff",
+        "key": "d",
+        "shell": "r -d",
+        "is": "its changes"
+      },
+      {
+        "verb": "history",
+        "key": "h",
+        "shell": "r -h",
+        "is": "its past, commit by commit"
+      },
+      {
+        "verb": "find",
+        "key": "f",
+        "is": "a name, to addresses",
+        "shell": "f"
+      },
+      {
+        "verb": "search",
+        "key": "s",
+        "is": "a text, to addresses",
+        "shell": "s"
+      },
+      {
+        "verb": "mark",
+        "key": "b",
+        "is": "keep the address",
+        "shell": "m -a"
+      },
+      {
+        "verb": "create",
+        "key": "t",
+        "shell": "touch",
+        "is": "a new address, empty"
+      },
+      {
+        "verb": "copy",
+        "key": "y",
+        "is": "a new address, the old stays",
+        "shell": "cp"
+      },
+      {
+        "verb": "paste",
+        "key": "p",
+        "is": "the clip, put here",
+        "shell": "—"
+      },
+      {
+        "verb": "edit",
+        "key": "e",
+        "is": "change the content",
+        "shell": "e"
+      },
+      {
+        "verb": "move",
+        "key": "x, p",
+        "is": "a new address, the old goes",
+        "shell": "mv"
+      },
+      {
+        "verb": "remove",
+        "key": "X",
+        "is": "no address",
+        "shell": "rm"
+      },
+      {
+        "verb": "open",
+        "key": "o",
+        "is": "act on it, by its kind",
+        "shell": "o"
+      }
+    ]
+  },
+  "primitives": [
+    {
+      "primitive": "subject",
+      "is": "who wants it done",
+      "one_of": "a human, a script, an agent"
+    },
+    {
+      "primitive": "object: address",
+      "is": "text that names it",
+      "one_of": "path, path:line, url, repo:hash"
+    },
+    {
+      "primitive": "object: kind",
+      "is": "what it is",
+      "one_of": "dir, file, line, program, url, commit"
+    },
+    {
+      "primitive": "object: held",
+      "is": "what the subject holds",
+      "one_of": "cur, the clip, memory"
+    }
+  ],
+  "place": {
+    "principle": "where you say it, and how",
+    "list": [
+      {
+        "place": "shell",
+        "is": "a line of words",
+        "pick": "type it, or cur",
+        "say": "a word",
+        "edit": "e README.md:5",
+        "why": "flags and pipes"
+      },
+      {
+        "place": "fm, ol",
+        "is": "rows: a folder's, a thing's",
+        "pick": "move to its row",
+        "say": "a key",
+        "edit": "j to the row, e",
+        "why": "easy to pick"
+      },
+      {
+        "place": "ed",
+        "is": "a file's text",
+        "pick": "select by a motion",
+        "say": "a key, or type",
+        "edit": "g 4j, then c",
+        "why": "typing, kept apart"
+      },
+      {
+        "place": "fr",
+        "is": "the places, side by side",
+        "pick": "name a tab",
+        "say": "l",
+        "edit": "l source",
+        "why": "one cur, all follow"
+      }
+    ]
+  }
+}

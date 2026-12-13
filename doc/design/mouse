@@ -1,0 +1,135 @@
+mouse: acme's three buttons, said in sys's verbs
+
+A button means one thing in every pane: the shell's, ed's and fm's.
+Each is a verb sys has already. The eye is the pane keys go to.
+
+	left     select   c       the text becomes cur, and every view on
+	                          cur goes there; the eye stays. A click
+	                          says it, as the button comes up
+	right    open     p, o    open what it names, by the first way its
+	                          kind has that asks nothing first, and the
+	                          eye goes there
+	middle   paste    p -a    put the text at the shell's prompt; Return
+	                          is yours
+
+The case, carried through: the shell in a frame prints sh/o:24, as
+grep -n prints a hit.
+
+	left     cur is sh/o at line 24: ed -f shows the line, the lens the
+	         item it is in, and fm -f stands in sh on o
+	right    the same, and the eye goes to ed, on line 24
+	middle   the path, whole, lands at the shell's prompt after what is
+	         typed there, git log -p; Return runs it
+
+In ed, left is the line, not the word
+  ed shows one file, and cur is that file at a line, so a click in it says
+  the line clicked, and the lens goes to the item it is in
+  (`cmd/ed/6-commands/06-file/04-say.go`). The word would not do: ed -f
+  follows cur, so a click on a path in a text would trade the text for the
+  file it names. A file cur is not on, as git's commit message, says
+  nothing.
+
+In a frame, the frame is where it lands
+  A frame's panes carry their slots' names, @slot (`cmd/studio/frame`), and
+  the three verbs name theirs: e reaches ed, o a folder's fm, and p -a
+  the shell. Each asks studio, which answers in tmux and in gio's
+  window alike: e for the source tab, o for fm, and p -a to hand the
+  text on (`cmd/studio/3-verbs/17-handverb.go`). So the rule is one: the
+  pane named for the verb, else, out of a frame, a pane of its own, for
+  p -a the pane beside, or the shell's own. ed and fm run with -f, following
+  cur, so opening a thing there is saying it and moving the eye: nothing
+  opens beside, and the frame keeps its shape. A plain window names no
+  pane, so there a verb opens one below, in the stack beside the shell
+  (`tmux/conf:/main-vertical/`). gio's frame hands a right click to p
+  too, run as the frame's programs run, so e and o ask its window as
+  they ask tmux (`cmd/gio/6-mouse/04-lookat.go`); and there the eye follows
+  the pointer into a pane, not while it rests there, and the pointer
+  follows the eye a key or a word gave it to, as tmux's does
+  (`doc/design/eye`).
+
+The frame goes only where it can show
+  cur is what a frame shows: a text, in ed, and a folder, in fm. A file
+  a viewer of its own shows, a PDF in zathura, opens there and is not
+  said: o names it, and cur stays (`sh/c:/-n names without saying/`),
+  so a reading list keeps its place while its books open. A file that
+  runs is said, for a frame shows it as text. Only a left click says a
+  word alone: a middle click names it for the shell, and cur stays. It says
+  a url or a commit too, whatever has a kind, so that the next verb means
+  it: fm stays where it is, and ed, which edits neither, lets its file go,
+  as it does at a folder (`cmd/ed/5-editor/16-chase.go`).
+
+o runs, look reads
+  o is handed a name someone chose, fm's row or m's line, and runs a
+  file that runs, in a terminal below that holds what it printed until
+  Return (`sh/o:/test -x/`). A right click on text is p's, handed what
+  was on screen, where a word is a reference: p gives a file that runs
+  to ed, so sh/o:24 opens at line 24 (`sh/p:/file that runs is read/`).
+  m offers a place to open, for a click after only selects. The price
+  is fm's: enter on w's row, or a right click there, runs the wipe.
+
+The click is the word, or the selection it falls in
+  As in acme, a right or a middle click inside a selection takes the
+  selection: ed's, one copy mode holds, or what a drag marked on a terminal
+  in gio's window (`cmd/gio/4-term/26-termclicked.go`). One word is
+  resolved to what it names, its punctuation stripped; several are a
+  phrase, which p -a hands on as it came, for it is a command, not a name.
+  A text reads a click from the file it is in
+  (`lib/outline/8-click/01-clicked.go:/func Clicked/`): between backticks it is
+  all they hold, when that names a file, so `sh/o:/test -x/` opens sh/o from
+  either of its words; on a markdown link it is the link's target, from its
+  text or its target alike, so [fm](../src/sys) opens the folder; and a name is
+  looked up in the file's folder, then, a path, in each folder above it,
+  so one written from the tree's root opens from any note in the tree.
+
+The text goes in as a paste
+  p -a pastes rather than types: a selection's lines come joined, and a
+  program that asks for brackets, bash among them, takes the paste as
+  text and never as its keys, so nothing in it runs. It goes only to a
+  shell at its prompt, unless the pane is the one you marked: a program
+  there would read typed text as its keys.
+
+Selected, and copied
+  Pointing only says which thing is meant: what is copied, what is edited and
+  what runs change when a verb is given, and never before. So selecting is
+  not copying, and it says nothing. X has a place for each:
+
+	primary      what was selected last, passing: a drag fills it, in any
+	             pane, and shift and a middle click pastes it
+	clipboard    what was copied, kept: a copy key fills it, and a paste
+	             key pastes it
+
+  A drag fills no clipboard, or selecting text to look at would lose what was
+  copied, and copy one, select another, paste over it could not be done. It
+  leaves cur, or a path dragged to paste into ed would first take ed to its
+  file (`tmux/conf:/MouseUp1Pane/`, `cmd/gio/9-window/29-term/05-mouse.go`).
+  A paste lands where typing goes, the pane with the eye, not under the
+  pointer, and it is text to every program: ed puts it in, fm and the lens,
+  which type nothing, drop it, and no letter of it is a key
+  (`lib/tty/4-term/16-paste.go`). In tmux the shifted click is st's own; in
+  gio's window it is the window's, reading primary through xclip
+  (`cmd/gio/9-window/25-paste/04-primary.go`).
+
+What is where
+	gesture    tmux/conf, ed's view, sys/view    which text, which button
+	resolve    sh/c                              text to an object
+	dispatch   sh/o, sh/e, sh/p -a               an address to a program,
+	                                             or to the frame's slot
+	views      ed -f, fm -f                      follow cur
+  Nothing new runs: no plumber, no socket, no table but o's, a type's
+  program, and c's, a kind's verbs (`doc/design/plumbing`,
+  `sh/c:/-v prints/`). A view hands its clicks on as ideas: fm hears a
+  right click as enter, its own open, which goes into a folder and opens
+  a file, and the lens hears it as enter, which opens the item's line in
+  ed. A key the screen shows is a button: a left click on fm's chip, t
+  layout, presses t, and one on the layout not in use turns to it; and
+  each name on the tab line over a frame's slot of tabs is a button
+  (`cmd/studio/cheatsheet`).
+
+Given up
+  acme's chords, 1-2 cut and 1-3 paste, are a shortcut and not its idea,
+  and are not here: tmux hands a chord only as one button's press and the
+  other's release (`doc/todo/04-studio/05-keys`). Nor is look's search for a
+  word that names nothing: p ends at its git check. A shifted middle click in
+  gio's window no longer hands a word on from a program that took the mouse:
+  it pastes, as in st. Nor does a drag over a name with blanks in it say it:
+  c at the prompt does.

@@ -1,0 +1,18 @@
+state: done
+c -k: the kind of a word
+
+c -k word prints its kind, the one resolver and the one owner
+(`doc/design/plumbing:/one owner/`): file, program, dir, line, url, commit,
+and later decl, a chunk by its declaration. outline.Clicked picks the span
+and asks c, as it does for a name. also as a filter over a stream, so
+`grep -n x | c -k` says each hit's kind. the check is the readme's table.
+
+done: c resolves a word once, for saying it and for its kind alike
+(`sh/c:/fn resolve/`), and c -k prints the kind (`sh/c:/fn kindof/`), an
+empty line for none, and with no word a kind a line read. a url names no
+file there now, so p asks nothing about it apart. the check:
+`cmd/studio/test/kind_test.go:/TestKind/`, a word a row, then a stream.
+
+a program is a file that runs, and is a file with rows of its own first: edit
+is its default and open, which runs it, asks (`sh/c:/fn rows/`). a folder is
+a link to one too, asked by `test -d $file/`.

@@ -1,0 +1,13 @@
+state: not built
+mark: m -a puts cur in memory
+
+m -v verb appends cur to the log, and the verb is never read back
+(`sh/m:/-v records/`). The verb of the language is mark, so the flag is -a
+and takes no verb: m -a [address], a bare one meaning cur, as every verb
+does. Only mark writes memory: e stops recording (`sh/e`), and fm's
+bookmark calls m -a. The log keeps its form, so old lines read as before
+and fade by their age. m and m n stay as they are, the reader: m 0 is cur whole
+(`sh/e`).
+
+the check: `cmd/studio/test/log_test.go:/TestLog/` gains a row for -a and
+loses the row where e records.

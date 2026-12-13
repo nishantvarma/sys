@@ -1,0 +1,19 @@
+#!/usr/bin/env -S 9 rc
+
+# r [name]
+#
+# r reads cur, or the name given, in the outline, as e edits it and v shows
+# its changes. it runs nothing and unpacks nothing, where o opens a file by
+# its kind. fm's right runs it.
+
+ifs='
+'
+
+n=`{c $*}
+if (~ $#n 0) exit
+
+# in a frame the lens view's render tab shows it, for it runs ol -f render,
+# as e's source tab does. out of a frame studio fails, and the render opens
+# below, q leaving it.
+if (studio tab render >[2]/dev/null) exit
+spawn -t ol render $"n

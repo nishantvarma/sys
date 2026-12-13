@@ -1,0 +1,20 @@
+a primitive is a piece the rest is built from and that is built from
+nothing of the system's own. keep them few, each doing one thing, none
+saying what another can.
+
+closure: what a combination of primitives returns can be combined again,
+as a primitive can. a list of lists is a list; a verb that returns the
+screen it lands on can be followed by the next verb. a combination that
+returns something nothing else takes is a dead end, and the next need
+grows a mechanism beside it.
+
+a missing primitive shows as the same few lines in many places that no
+combination can name; an extra one as two pieces that always come
+together, or one that only one caller uses. merge the pair; fold the
+lone one into its caller.
+
+`general/abstraction` is the order to try before adding one.
+
+the test: name each primitive in a line, and say for each what it
+returns and what takes that. a piece whose result nothing takes is the
+edit.

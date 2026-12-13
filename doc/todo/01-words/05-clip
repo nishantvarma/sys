@@ -1,0 +1,31 @@
+state: not built
+the set and the clip are files beside cur
+
+fm keeps its set (space) and its clip (copy, cut) in its own memory, so
+the shell and an agent cannot see what fm selected or copied, which is
+the problem cur was made to fix. The decision: both are files in
+~/.local/state/sys, one per tmux window as cur is, one address a line.
+
+fm follows both, as it follows cur with -f
+(`cmd/fm/3-main/33-follow.go:/follow goes where/`): a line something else
+writes shows in fm as selected, or as copied or cut. So all that fm's verbs
+act on is in files, and a program changes the file and never sends fm a key,
+wherever fm runs: a terminal, tmux, gio or the frame.
+
+    ```
+    the list        the folder     mv, cp, rm, touch     today
+    the row         cur            c b.txt               today, with -f
+    the selection   the set        a line an address     not built
+    the copied      the clip       a line an address     not built
+    ```
+
+the rules: a file is written only when it changes; a cut is marked as a
+cut, and cleared once pasted or dropped (u); a verb checks that each
+address still exists before it acts, so a stale line does nothing. The
+file names are open, and no folder holds them until a third kind comes.
+paste in the shell is then cp or mv from the clip.
+
+the check: `cmd/fm/test` selects with space and copies, and a second
+process reads the same set and clip; a cut is gone after its paste. the other
+way, a second process writes an address to each, and fm -f shows it selected,
+and copied, and p pastes it.

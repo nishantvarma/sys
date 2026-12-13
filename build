@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+
+# build [program]...
+#
+# sys into bin/: the scripts in sh/, and the programs, all of them or
+# those named, each tangled, vetted and compiled.
+
+cd "$(dirname "$0")"
+
+# what sys needs and lacks, from needs, said with how to get each, and
+# once the apt line for all of them; build goes on, for only go stops it,
+# and fetches nothing: install does
+apt=()
+while read -r need get want; do
+	echo "build: no ${need%.pc}, for $want" >&2
+	case $get in
+	apt:*) apt+=("${get#apt:}") ;;
+	go:*) echo "	go install ${get#go:}" >&2 ;;
+	*) echo "	by hand, $get" >&2 ;;
+	esac
+done < <(./needs)
+[ ${#apt[@]} -eq 0 ] ||
+	echo "build: ./install, or sudo apt install ${apt[*]//,/ }" >&2
+
+# ed keeps its text in `cmd/ed/1-buffer` and nowhere else: every layer
+# above asks through rows/line/lineLen/mapLine and never names lines
+# itself. Go cannot hold that line once tangle makes ed one package, so
+# this does. cmd/ed/N-*/ is the layers, however deep; cmd/ed/main.go is
+# not one.
+shopt -s globstar nullglob
+stray=$(grep -n '\.lines' cmd/ed/[0-9]-*/**/*.go |
+	grep -v '^cmd/ed/1-buffer/')
+if [ -n "$stray" ]; then
+	echo "build: cmd/ed/1-buffer's lines reached from outside it:" >&2
+	echo "$stray" >&2
+	exit 1
+fi
+
+mkdir -p bin
+cp sh/* bin/
+
+# a script gone from sh/ goes from bin/ too, or it runs on, stale: a
+# script is a file in bin/ that starts #!, not a link, with no sh/ twin
+for f in bin/*; do
+	[ -L "$f" ] || [ -e "sh/${f#bin/}" ] ||
+		[ "$(head -c2 "$f")" != '#!' ] || rm "$f"
+done
+
+# tangle must exist before it can tangle, so the tree keeps its main.go,
+# and bin/tangle is built from it first, whatever bin/ held, so every
+# tree is tangled by its own tangle
+go build -o bin/tangle cmd/tangle/main.go || exit 1
+
+t=(tangle fm ed ol studio gio)
+[ $# -gt 0 ] && t=("$@")
+
+# every tree is tangled first, a program's and a package's alike: its
+# root, _name.go, makes name.go. a package keeps that file in git, as
+# tangle keeps its main.go, so go, gopls and gio's module read it as any
+# package; check says when one is not what tangle makes
+for r in cmd/*/_*.go lib/*/_*.go; do
+	(cd "${r%/*}" && ../../bin/tangle) || exit 1
+done
+
+# the packages and programs named are vetted together, each by its folder:
+# go passes a root by, as it does any file whose name starts with _, but
+# the chunks are no package, so go vet ./... chokes on them. gio needs
+# cgo and its headers, so it builds itself (cmd/gio/build), and comes
+# last: the rest is built whether or not it is
+p=()
+for r in lib/*/_*.go; do
+	p+=("./${r%/*}")
+done
+for x in "${t[@]}"; do
+	[ "$x" = gio ] || p+=("./cmd/$x")
+done
+[ ${#p[@]} -eq 0 ] || go vet "${p[@]}" || exit 1
+for x in "${t[@]}"; do
+	[ "$x" = gio ] || go build -o "bin/$x" "./cmd/$x" || exit 1
+done
+case " ${t[*]} " in *" gio "*) cmd/gio/build ;; esac

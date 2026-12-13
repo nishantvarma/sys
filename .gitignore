@@ -1,0 +1,7 @@
+/bin/
+/cmd/ed/main.go
+/cmd/fm/main.go
+/cmd/ol/main.go
+/cmd/studio/main.go
+/cmd/gio/main.go
+/cmd/gio/test/main.go

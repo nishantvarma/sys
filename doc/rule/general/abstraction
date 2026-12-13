@@ -1,0 +1,27 @@
+a system is three things (SICP): its primitives, the means to combine
+them, and the means to name a combination so it can be combined again.
+a new need is met by combining what is there; only when no combination
+says it does it earn a new primitive.
+
+the order to try:
+  fit       the idea already has a home, a leaf, a word, a piece: grow
+            it there; a new name for an old idea is a second way to say it
+  combine   two existing pieces, composed, say the new thing
+  name      the combination recurs: give it a name, now it is a piece
+  data      the variation is in values, not in steps: a table, not code
+            (`programming/datanotcode`)
+  language  the data grew a grammar: name it a language, with a parser,
+            a printer and errors that cite a line (`programming/dsls`)
+  primitive none of the above says it: add one, the smallest
+            (`programming/primitives`)
+
+a mechanism added where a combination would do is the smell: a second
+way to say a thing the system can already say. delete one.
+
+yet pragmatic: an abstraction pays when it makes today's work simpler or
+safer, now. one that waits for a future case, or costs more to learn than
+the copies it removes, is left out (`programming/encapsulation`: the
+second instance; a grammar waits for the third).
+
+the test: list the system's primitives and its means of combination in a
+few lines. if the list is long, or a piece fits neither, that is the edit.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# writes a message, or keeps the one there
+grep -q '^[^#]' "$1" ||
+	echo the selection >"$1"

@@ -1,0 +1,16 @@
+// folder is the folder fm stands in as a node, its rows its children; how
+// it looks is the view's.
+func (m *fm) folder() *outline.Node {
+	n := &outline.Node{ID: m.cwd, Kind: "dir", Text: m.cwd}
+	for i, f := range m.files {
+		n.Kids = append(n.Kids, &outline.Node{
+			ID:   id(m.cwd, f.name),
+			Kind: kind(f),
+			Text: f.name,
+			Tags: facts(f),
+			Cur:  i == m.idx,
+			Sel:  m.sel[f.path],
+		})
+	}
+	return n
+}

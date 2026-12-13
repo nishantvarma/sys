@@ -1,0 +1,34 @@
+state: done
+studio: the object tab, to see the options
+
+in studio, the lens view has a fifth tab, object, after source render
+diff log, a lens on cur like them (`doc/design/lens`). it shows the id
+and kind, then the kind's table as a list (`03-menu`), and the row to type a
+verb. the tab is there to show what can be done, the delete among
+it, and to take a typed verb; studio already shows every lens as a tab,
+so it repeats none, and no named-by or history: nothing is asked of it
+beyond the options.
+
+an operation in it is studio's own language: render, diff and log turn
+the lens view to that tab, edit lands in the slot beside, delete asks.
+the tab is reached as the others are, by its name on the tab line.
+
+its rows are text with addresses, so enter on one runs it through p, a
+look, a lens of ol's own, turning ol to it in place where no frame holds
+the tabs (the object lens's own enter, `cmd/ol/7-object/04-objectkeys.go`)
+(`doc/design/direction:/The target/`). the diff, as it is, is the
+repository's changes, the same wherever cur is
+(`cmd/ol/5-diff/01-diffed.go`); a diff of one path is a small change to
+the lens, to take one, and is not this leaf's.
+
+done: ol object, a lens of ol's (`cmd/ol/7-object`), and the lens view's
+fifth tab (`cmd/studio/frame`): a list, as fm's folder is, the object's
+row its name and kind, named by its address, then a row a verb, its key
+beside it and a * where it asks, named object#key, and a row to type a
+verb. enter on a verb runs p -v with its key, one that asks on enter
+again, as the diff's d; on the object's row p looks; the typed verb runs
+in the panel on the object's path, as `{c} gives it. the check:
+`cmd/ol/test/lens_test.go:/TestLensObject/`, a kind a row, and
+`cmd/ol/test/lens_test.go:/TestLensPick/`, a row and its keys a row, its
+ask `cmd/ol/test/lens_test.go:/TestLensAsk/`, a look turning in place
+`cmd/ol/test/lens_test.go:/TestLensTurn/`.

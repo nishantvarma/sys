@@ -1,0 +1,3 @@
+#!/bin/sh
+# writes down its name, what it is asked, and where it was run from
+echo "${0##*/}" "$@" "$STUDIO_WINDOW$TMUX_PANE" $SYS_PALETTE >>"$ASKED"

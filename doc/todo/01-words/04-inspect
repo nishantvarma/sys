@@ -1,0 +1,19 @@
+state: not built
+after: fold
+inspect: i, short for r -i, and the key i
+
+What a thing is, and what can be done to it, is a render like the rest: r -i,
+beside r -d, diff, and r -h, history (`doc/todo/01-words/03-fold`). The shell
+says it two ways, r -i and i, which is one line that runs r -i. It draws what
+c says, as the object lens does now, so the kind and its verbs stay c's
+(`sh/c:/-v prints/`).
+
+  - c -k and c -v, bare, mean cur whole, its line too, as every verb does.
+    Today c -v lists the verbs of the repository's root, and c -k reads
+    lines, which is then c -k -.
+  - the key is i, in fm and in every lens, with the rest of the keys
+    (`doc/todo/01-words/07-keys`).
+
+the check: in `cmd/studio/test/kind_test.go`, cur at note:4, bare c -k says
+line, and i prints what r -i does; in fm's tests and ol's, i shows the object
+lens.

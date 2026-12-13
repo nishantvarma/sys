@@ -1,0 +1,320 @@
+lens: the thing at cur, seen its ways, as the tabs of one slot
+
+A lens is a way to see the thing at cur, made from it and never typed in
+(`doc/design/studio:/a lens shows a thing/`). The lens view is a slot of the
+frame whose tabs are the thing's source and its lenses, one shown at a
+time, Tab going back to the one shown before, or with none the next:
+
+	source     the text as written, the one tab typed in: ed -f
+	render     what the text makes for a person to see: its parts as
+	           rows that fold, each set for the eye, or a note's
+	           picture when it is written as parts and messages:
+	           ol -f render
+	diff       what git holds changed in the repository, as magit's
+	           status has it: untracked, unstaged, unmerged and
+	           staged, each file, hunk and line a row that folds, and
+	           unpushed, the commits P pushes; its keys stage, discard,
+	           commit and push, as the act rule has them: ol -f diff
+	log        the commits that made it, as gitk draws them: on the
+	           repository a graph, a lane a branch, HEAD, origin and
+	           main named on their commits; on a folder or a file,
+	           those that touched it; a row each, whose patch git
+	           show reads as enter opens it: ol -f log
+	object     what can be done to it: its kind and the verbs of that
+	           kind, as c says them (`sh/c:/-v prints/`), a list, the
+	           first what a right click does, and a row to type a
+	           verb; enter runs one through p: ol -f object
+
+The reader, by kind
+  The render is the tree the reader for the thing's kind makes of it,
+  the right tool, picked by a line as sh/o picks an opener
+  (`cmd/ol/4-render/02-readers.go:/var readers/`):
+	a note     its parts as its writer marks them (outline.Parts)
+	Go         its declarations, by go/parser (outline.Go)
+	Python     its classes and defs, by python's ast, a script ol runs,
+	           as pic is troff's
+	the rest   its lines, by their indent, the fallback (outline.Text)
+	a folder   read whole: its README's parts, the folder's own, then
+	           each entry, its NN- off, a folder's entries under it and
+	           a file's parts by its kind, unless its reader is a
+	           program; but a name with a dot first, as ls hides it,
+	           and what git ignores, as git status does; level by
+	           level, to a megabyte in all, each entry's path and each
+	           file's text, so that where it runs out each level above
+	           is whole, and what is left waits
+	           (`cmd/ol/4-render/05-listed`)
+  The render draws the tree's parts as rows that fold, as the page's
+  nodes do, each whole at the start, its text set as nroff sets a page:
+  h shows a part less, and l more
+  (`cmd/ol/cheatsheet:/the keys/`, `doc/design/fold`).
+  The lens says what each part is, and how is the view's
+  (`doc/design/view:/Kinds, never looks/`). A reader joins as a line, and a
+  way to see a thing joins the lenses as one
+  (`cmd/ol/1-lens/02-lenses.go:/var lenses/`) and the lens view as a tab.
+
+The idea: a frame is slots, and a slot is tabs
+	frame      slots in the order they take room, laid out as a golden
+	           spiral, over the panel (layout)
+	slot       a place in the frame, by name; its tabs take turns there
+	tab        one program, by name; the slot's tab line names its tabs
+	panel      the slot shell, across the frame's bottom: its tabs are
+	           terminals, each a shell or a command
+	studio     owns all four, in tmux and in gio's window alike; no
+	           program knows of them
+The lens view is a slot of tabs, and so is the panel: l new opens a
+terminal as a tab of it, and what spawn opens in a frame comes there
+too. More terminals are tabs, and the panel's tab line numbers them,
+1 2 3; a slot shows tabs together too, l split, l join and l break,
+tmux's words for its panes, and l stack
+(`doc/todo/04-studio/10-panes`). Their keys are in `cmd/studio/cheatsheet`.
+
+The case, carried through: design/tree at fm's cursor
+	the frame   fm at the left, a side bar, 24% of the width, and the
+	            lens view at its right, over the panel across the
+	            bottom, 38% of the height; ` t hides the panel and
+	            shows it
+	source      ed edits design/tree; its tab line, source  render
+	            diff  log  object, is the border over the slot, source
+	            lit, and in gio's window a line of its own
+	Tab         in ed runs l last, and with none shown before, the
+	            render shows in the slot's place, from the text as ed
+	            holds it, unsaved lines too
+	j, enter    the next part, said to cur, so ed's cursor goes to its
+	            line; l shows a part more, its text too, h less, and
+	            enter opens it, the source showing there
+	Tab Tab     the source, then the render again: back and forth;
+	            l diff, or a press on the tab line, turns to another,
+	            and Tab then goes back from it
+
+Layout: the golden spiral, over the panel
+  The panel, the first slot that keeps a shell, goes across the frame's
+  bottom, 38% of its height, hidden and shown by studio panel, its room
+  going to the slots above. The rest take the room above it: the first
+  1/φ of it, 62%, at its right, so that a side bar, fm's, stands at the
+  left; each after it 62% of what is left, down and across in turn; the
+  last what remains, so the rest go on toward the bottom left and the
+  first never shrinks for them (`cmd/studio/1-frame/15-layout.go`). It is one
+  tree for every host: tmux carves it, gio lays it out from studio slots, and
+  the page draws it. A slot's place in the order is its room, unless
+  its line writes a share, as fm's does, 24%, a side bar: it keeps that
+  much of the room it shares with the slot beside it, which takes the
+  rest (`cmd/studio/1-frame/18-shared.go`).
+
+What ed says, and how the lens follows
+  ed is an editor: it holds the text and changes it, and says nothing of
+  its structure. In a frame it does three things more, which any program can
+  use: a left click in it says its line to cur; it puts what it holds
+  unsaved in the window's text file, once a burst of keys is done
+  (`cmd/ed/7-loop/14-share.go`), and its Tab runs l last, as a right click
+  runs p (`cmd/ed/6-commands/07-frame/01-tab.go`).
+  Each lens tab follows cur, as fm -f and ed -f do, and reads the text file in
+  place of the note while the window's unsaved file names it, or names a note
+  in the folder it is on (`cmd/ol/2-thing/03-noted.go`). A key on a row says
+  the row to cur, and ed -f, whose file it is, puts its cursor there,
+  unsaved or not (`cmd/ed/5-editor/16-chase.go:/Within its own file/`). The
+  key moves the lens's cursor and never the lens. On a folder it says
+  nothing: fm is a folder's outline, the one that picks, and the lens
+  there is a view of it, so a move is the lens's own, and enter opens
+  what the row names (`cmd/ol/9-run/05-reach.go:/But not on a folder/`).
+
+The tabs in tmux
+  A slot's pane shows its first tab; the rest wait in a window each of
+  the frame's back session, out of the window list, and a tab shown trades
+  places with the one there (`cmd/studio/2-term/14-show.go`), or joins it,
+  a pane of the frame's window beside it or under it, and breaks away
+  again (`cmd/studio/2-term/27-join.go`, `cmd/studio/2-term/28-only.go`). Each
+  tab's pane
+  carries its slot, @slot, its name, @tab, and its frame, @frame; e asks
+  studio to show the source tab, by its name (`sh/e:/studio tab source/`).
+  The tab line is the slot's, drawn on the border over it in the
+  palette's chips (`cmd/studio/2-term/12-bar/01-bar.go`), and each name on it
+  is a button: tmux marks ranges on a border line, each with a mouse key
+  of its own, and a press on one sends studio tab what l would, the tab
+  at that place, or the panel's new terminal or close
+  (`tmux/conf:/a frame's tab line/`). A tab that ends gives its place to
+  the next, or its room to those shown with it
+  (`cmd/studio/2-term/21-died.go`), and the frame's end ends the
+  tabs waiting with it, but a terminal running a command, which comes
+  back to the window (`cmd/studio/3-verbs/08-closeverb.go`).
+
+The tabs in gio's window
+  The window runs each tab and shows one in its slot's place, or some
+  together (`doc/todo/04-studio/10-panes`), the slot's line over them, each
+  tab's name a button, as tmux's border has them
+  (`cmd/gio/2-look/04-tabbar.go`), and takes the words tmux's
+  frame takes, as sys/tabs says them
+  (`lib/tabs/1-turn/05-turn.go:/func Turn/`). It has no tmux to ask, so
+  studio's verbs, tab, panel, hand, send and read, put what they ask to the
+  window's socket, a line an ask (`cmd/studio/3-verbs/15-ask/01-ask.go`), which
+  the window does in order as it hears it and answers on the same connection,
+  what it says or why it does not (`cmd/gio/5-host/23-answer.go`); ed and the
+  lens tell l the slot they run in, which the window has no pane to say, and
+  what the window starts is told its frame, $STUDIO_WINDOW none, so that a
+  program in no frame asks nothing of it, and one outside the window
+  says that name to reach it (`cmd/studio/3-verbs/15-ask/02-windowed.go`).
+  Whether the panel is hidden the window
+  alone keeps, and it starts with it hidden, where tmux's frame starts
+  around the shell it was run from. The panel's terminals are the
+  window's own, each a shell or a command on a pty, its screen st's as
+  sys/vt keeps it
+  (`cmd/gio/4-term`), and its tab line has + and ×, as tmux's has. A shell
+  is told no slot, so that what runs from it is in no frame, and l typed
+  there asks of the slot with the eye, the one it was typed in.
+
+Read, never typed: the act rule
+  A view never types text, so no key changes the text out of sight. A
+  key on a row reads; or it hands the row's address to a verb; or it
+  acts on what the view shows, and keeps the cursor on the result. An
+  act that loses work says what it would take, and the same key again
+  takes it, as acme's Del does, another key taking it back. A prompt
+  asks on the view's own line, and what needs a terminal runs on one:
+  the view's own, the view suspended, as fm's picks and its F do, or
+  one spawn opens, a tab of the panel in a frame, as the lens's C, A, P
+  and E do. Every key of a view is a case of the rule:
+	reads         a move, a fold, a search, y: every view's
+	              (`doc/design/keys:/One set for reading/`); and the diff's
+	              and the log's R, git read again, as ed's R reads its
+	              file, for a change the watch misses
+	hands on      enter hands the row to a verb, the lens's to p and
+	              fm's to o, or a folder to cd; a right click is enter,
+	              and a middle click hands the row to the shell's prompt
+	              (`cmd/ol/8-keys/06-open.go`)
+	acts          fm's p d r i I L * on the folder it shows, the cursor
+	              on the result, c and x only filling the clip; the
+	              diff's s and u on git's index, and its d on the work
+	              tree, d again taking what d said, as fm's d and q
+	              do, the cursor on the row that took the one acted on
+	              (`cmd/ol/5-diff/19-took.go`); what an act would take lit,
+	              Sel, as fm's selected files are
+	              (`cmd/ol/5-diff/29-scope.go`)
+	on a terminal C, A and P, commit, amend and push; E, a hunk edited,
+	              then staged; and git show on a commit, for git asks
+	              what a view cannot: the message and the hunk, in
+	              $EDITOR, and whether to force a push
+  So fm's acts and the diff's s, u and d are the rule's cases, not its
+  exceptions, and C A P and E its last clause; a view's acts need no
+  program of their own.
+  A move in a note says where it is to cur, and on a folder nothing
+  (above); enter, or a right click, opens what the row names, the file
+  it starts with, where that names one from the note's own folder, else
+  its line (`cmd/ol/9-run/06-opens.go`); and a right click on a part's text
+  set whole opens the word it falls on, as in ed. Every row holds the
+  cursor, and one that names no place, a diff's removed line or a
+  hunk's head, says nothing, the head naming the repository
+  (`cmd/ol/9-run/05-reach.go:/func (l *lensing) reach/`). Run alone,
+  outside a frame, ol has every lens, the one named, or the render, Tab
+  going to the diff and back, its state saying the one shown.
+  The diff's s and u stage and unstage the hunk the cursor is in, by its
+  patch, git apply --cached, a file by git add or git reset, a section
+  file by file, as magit's s and u do, and d discards it, as magit's k
+  does, the patch reversed in the work tree, a file by git restore, an
+  untracked one by git clean (`cmd/ol/5-diff/27-apply.go`), only while git
+  holds it as it was when d said it, or a change saved since would go
+  with it unseen (`cmd/ol/5-diff/30-still.go`); git is read again. E is git
+  add -p's e: the hunk's patch in a file, in $EDITOR in the panel, then
+  git apply --cached --recount on what is left, the file kept, its path
+  said, where git takes none of it (`cmd/ol/5-diff/26-edited.go`). Each
+  reads the row the one way, part (`cmd/ol/5-diff/24-part.go`), and what the
+  cursor's row would give it is lit as it moves. C and A run git commit
+  and its amend; P runs push, which asks, only where the branch and its
+  upstream went apart, whether to force it (`sh/push`,
+  `cmd/ol/5-diff/20-steps.go`). R reads git again, as any key but a move
+  does (`cmd/ol/5-diff/23-reload.go`).
+  The log reads what the diff wrote: its rows are commits, which name no
+  place now, so a move says nothing, and enter runs git show in the
+  panel, which reads the commit's patch as it opens it, on a file the
+  file's change alone (`cmd/ol/6-log/10-shown.go`); C, A and P are the
+  diff's steps.
+
+What is where
+	ed                    the source: the text, and what it holds
+	                      unsaved, said
+	ol lens               one lens of the lens view (`ol`)
+	ol -p lens thing      its tree once, as text, a part a line, for
+	                      any other tool (`cmd/ol/9-run/10-print.go`)
+	cmd/ol/cheatsheet         the lens's keys, for use
+	studio tab, l         a slot's tabs turned, shown, opened, closed
+	                      (`cmd/studio/3-verbs/14-turn.go`)
+	sys/tabs              what each of those words means, once, for
+	                      tmux and gio's window alike
+	studio panel          the terminals hidden and shown
+	cmd/studio/cheatsheet     the keys, the tab line and l, for use
+	the frame's layout    the golden spiral over the panel
+	                      (`cmd/studio/1-frame`)
+	sys/view              the render as rows that fold, its text set as
+	                      nroff sets a page, and the diff's rows too,
+	                      its lines as written
+	gio's window          the same tabs, its tab line's names buttons
+	sys/vt                a terminal, st's: the window's panel's
+	                      terminals
+	outline.Note          the note an address names, for ed and the lens
+	the readers           a thing's tree, by its kind
+	                      (`cmd/ol/4-render/02-readers.go`)
+	listed                a folder's tree, read whole
+	                      (`cmd/ol/4-render/05-listed`)
+	sys/picture           a note's picture, its render when it is
+	                      written as parts and messages
+
+What it costs
+  - a program a lens, each following cur, and a file between them and ed:
+    what ed holds unsaved, put whole at each pause in typing
+  - a reader's run each time the text changes, and only then; Python's
+    is a program, a third of a second for a file of a thousand lines
+  - git's five reads of the repository, its top and what it holds
+    untracked, unstaged, unmerged and staged, 29 ms on sys with 900
+    lines changed, the unmerged, by name, some 10 ms more, at each
+    change but a move, which only marks the cursor again, in 1 ms, and
+    lights what the diff's acts would take there: the mark is 0.13 ms on
+    904 lines changed, 2148 rows, where the cursor alone was 0.11; a
+    move into another part moves the light, which the cursor alone does
+    not carry down a pipe, so the tree goes whole to gio's window, 4 ms
+    and 367 KB, where a move within a part stays 0.5 ms and 112 bytes;
+    two more, its branches and what is unpushed, a commit a row and no
+    patch, 10 ms with 36 unpushed, where the patches were 0.3 s; an
+    untracked file named alone, not read, and a folder of them folded
+    into a row, as git status lists them: 2000 small files in a folder
+    are 0.02 s and 2 rows, where each read whole made 0.09 s and 8001;
+    and a watch on git's own folder, a worktree's own in one, as the run
+    that finds the top names it, woken by a stage or a commit anywhere,
+    and once more by git diff itself, as it refreshes the index, and on
+    each remote's, woken by a push
+  - the log's two reads of git, its branches and the newest 300 commits,
+    a row each and no patch, which git show reads as enter opens it:
+    0.02 s on sys, its 8 commits, 8 rows, where their patches, read to a
+    megabyte, made it 0.12 s and 1134 rows; at each change to git's own
+    folder, a stage's too, for the index is there, or a remote's, which a
+    push writes, but a move, which marks the cursor again
+  - a folder's read, to a megabyte, when something in it is newer than
+    its tree, as make asks (`cmd/ol/3-tree/10-stale.go`), and a watch on
+    each folder in it; a move is no change. A Python file in it is named,
+    not read, for its script costs some 35 ms a file; its name pays all the
+    same, so a tree of many such, a buildout's, stops at the megabyte too
+    and does not walk, and watch, its every folder
+  - a line over the frame for the tab lines, once a slot has one
+  - outside a frame ed keeps no text file, and has no tabs: Tab there says
+    so
+
+Not built
+  - the tabs on the page
+
+Given up
+  - the lens in ed, Tab turning ed's pane: each way to see the text made
+    ed bigger, and ed is an editor
+  - the lens in a slot of its own under ed: two panes showed one note
+  - the order alone giving every slot its room: a side bar wants less
+    than the spiral's 38%, so one slot may write its share
+  - the first slot at the left, where tmux's main pane stands: fm's side
+    bar belongs at the left, where the eye starts
+  - a lens file turned by its own verb: the slot's tabs are the lenses
+  - a menu of a slot's tabs on a press on its line: two presses to show
+    one, once tmux could mark each name a button
+  - Tab turning to the next tab, round: fm's tab and ` tab go back to the
+    one before, as a desktop's alt-tab does, so one key meant two things;
+    the next is l's, and the tab line's
+  - an outline beside the render, a tab each: once the outline started
+    whole, set as the render set it, the two showed one thing, and fm is
+    a folder's outline already; the render took the outline's folds, and
+    its nroff page went
+  - the slot's name on gio's tab line, its tabs at the right: tmux's
+    border names the tabs alone, from the left, and a program finds a
+    slot by the frame's note, not its line

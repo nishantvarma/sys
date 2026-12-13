@@ -1,0 +1,21 @@
+a language server, beside ed and not in it
+
+ed stays an editor. what a server knows reaches the person by what sys
+has already, so the terminal and gio show it alike:
+  symbols, diagnostics   a lens on the thing at cur, from the text
+                         as ed holds it, derived and read only
+                         (`cmd/ol/1-lens/02-lenses.go:/var lenses/`)
+  go to definition       an address said to cur, which ed -f follows
+                         (`doc/design/pronoun:/Verbs default their noun/`):
+                         built: `sh/def`, its name pending
+  a word's meaning       p asks for it before the files, as it asks c
+                         (`sh/p:/c is asked what the word names/`)
+  marks on ed's lines    a run's kind or a line's tags on the wire
+                         (`lib/outline/1-node/01-node.go:/type Node struct/`),
+                         from beside ed, by studio's socket
+
+go to definition is built, and thin: go only, by gopls's command line,
+no protocol in sys. the word is said, for cur has no column; gopls reads
+the file as saved, not as ed holds it; def moves cur, as a click does,
+and records no visit. not built: symbols, diagnostics, a word's
+meaning, marks, and any language but go.

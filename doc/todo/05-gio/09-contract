@@ -1,0 +1,31 @@
+state: done
+the host contract: where tmux and the window do a word apart
+
+One table run in both hosts found these, and went: it saved no lines.
+
+decided
+  a terminal's name   % and a number no tab had before, in both
+                      (`lib/tabs/1-turn/02-do.go`): tmux's is the pane's
+                      id, which tmux never gives again
+                      (`cmd/studio/2-term/19-newtab.go`), and the window
+                      counts (`cmd/gio/4-term/08-newterm.go`)
+  l new's answer      both say the name; a press on +, which has no
+                      terminal to say it on, says nothing, and spawn
+                      drops it (`sh/spawn:/studio tab new/`)
+  studio tab, bare    tabs.List, in both: every slot's tabs, in the order
+                      of its tab line, each with its mark and program
+                      (`cmd/studio/2-term/33-listed.go`,
+                      `cmd/gio/5-host/33-listed.go`)
+  the eye, as the     back to the pane it came from, as tmux gives it: the
+  panel hides         window keeps the last pane outside the panel the eye
+                      was on (`cmd/gio/5-host/25-hide.go`)
+  the start           apart, for each starts from a different place:
+                      tmux's frame around the shell studio was typed in,
+                      the eye on it, and the window, run from no shell,
+                      with the panel hidden and the eye on fm
+                      (`doc/design/lens:/starts with it hidden/`)
+
+done: the name, the answer and the list are what tabs says, a word in
+Turn's table (`lib/tabs/test/tabs_test.go:/tabs.List/`) or the doc of the
+Do; the eye as the panel hides is the window's alone, for the panel is no
+tab word; the start stays apart, by reason.

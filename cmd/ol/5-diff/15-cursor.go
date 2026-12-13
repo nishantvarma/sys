@@ -1,0 +1,14 @@
+// cursor is the row the lens's cursor is on: the one a move put it on, while
+// the tree holds it, even before mark runs, for a right click is a move and
+// enter in one key; else the one mark put it on, else the first, where a view
+// puts the cursor then; "" for none.
+func (l *lensing) cursor() string {
+	t := l.made.tree
+	if holds(t, l.row) {
+		return l.row
+	}
+	if at := marked(t.Kids); at != "" || len(t.Kids) == 0 {
+		return at
+	}
+	return t.Kids[0].ID
+}

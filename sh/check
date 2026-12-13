@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+
+# check [target]...
+#
+# every check the tree ships, in one run:
+#
+#	references open (general/reference)
+#	lines fit (layout/vertical)
+#	prose has no title case (general/naming/case)
+#	a tangled file git keeps is what tangle makes (programming/artifacts)
+#	a package's tests pass (general/check)
+#
+# run from the tree root. with no target, the tree as git sees it: what it
+# tracks and what it would, so .git, bin and what tangle makes stay out.
+#
+#	stdout	violations, path:line first. plumbable.
+#	exit	1 if dirty
+
+set -u
+unset SYS_PALETTE # the tests are in the dark palette, whatever the shell says
+
+# -- files --
+
+[ $# -eq 0 ] && set -- $(git ls-files -co --exclude-standard |
+	while read -r f; do [ -e "$f" ] && echo "$f"; done)
+
+files=$(find -L "$@" -type f | sed 's|^\./||' | sort)
+[ -n "$files" ] || { echo "check: no files in $*" >&2; exit 2; }
+
+# html and markdown are exempt from the width, and so is a file whose lines
+# are items a program owns: go.sum is go's, a keep list is rsync's
+wide=$(echo "$files" | grep -v '\.\(html\|md\)$' |
+	grep -v '\(^\|/\)\(go\.sum\|keep\)$')
+
+# a leaf, a name with no extension, is prose unless #! on its first line
+# makes it a script. a dotted name is code, but for markdown and html
+prose=$(awk 'FNR == 1 && !/^#!/ {print FILENAME} {nextfile}' \
+	$(echo "$files" | grep -v '\.[^/]*$') /dev/null)
+md=$(echo "$files" | grep '\.md$')
+html=$(echo "$files" | grep '\.html$')
+
+rc=0
+
+# -- references --
+
+# ref says a broken reference on stderr, and that is the violation; what
+# opens is not. general/reference's examples are shapes, and -x skips them
+ref -x general/reference "$@" 2>&1 >/dev/null || rc=1
+
+# -- width --
+
+# a line fits in 79 columns as a terminal shows it: a rune is one column,
+# however many bytes it takes, and a tab runs on to the next multiple of 8
+LC_ALL=C awk '
+{
+	s = $0
+	gsub(/[\200-\277]/, "", s)
+	while (i = index(s, "\t")) {
+		pad = sprintf("%" (8 - (i - 1) % 8) "s", "")
+		s = substr(s, 1, i - 1) pad substr(s, i + 1)
+	}
+}
+length(s) > 79 { print FILENAME ":" FNR; bad = 1 }
+END { exit bad }' $wide /dev/null || rc=1
+
+# -- case --
+
+# prose is in sentence case, so title case is what breaks it: three
+# capitalized words in a row. a `code span` is spelling not ours to fix,
+# and in html so is style, script, pre and a <code> span
+title='[A-Z][a-z]+ [A-Z][a-z]+ [A-Z][a-z]+'
+{
+	awk -v t="$title" '
+	{ s = $0; gsub(/`[^`]*`/, "", s) }
+	s ~ t { print FILENAME ":" FNR ":" $0 }' $prose $md /dev/null
+
+	awk -v t="$title" '
+	/<(style|script|pre)[ >]/ { code = 1 }
+	{ s = $0; gsub(/<code>[^<]*<\/code>/, "", s) }
+	!code && s ~ t { print FILENAME ":" FNR ":" $0 }
+	/<\/(style|script|pre)>/ { code = 0 }' $html /dev/null
+} | grep -v '~/' && rc=1
+
+# -- tangled --
+
+# a tangled file that git keeps, a package's or tangle's own main.go, is
+# what tangle makes of its chunks now, for go reads it and never them. the
+# tangle that says so is built from this tree's own main.go: one on the
+# path may be another tree's, older
+made=$(mktemp -d)
+trap 'rm -rf "$made"' EXIT
+roots=$(echo "$files" | grep '\(^\|/\)_[^/]*\.go$')
+if [ -n "$roots" ] && ! go build -o "$made/tangle" cmd/tangle/main.go; then
+	echo "cmd/tangle/main.go:1: does not build"
+	rc=1
+	roots=
+fi
+for r in $roots; do
+	d=$(dirname "$r")
+	f=$d/$(basename "$r" | cut -c2-)
+	git ls-files --error-unmatch "$f" >/dev/null 2>&1 || continue
+	(cd "$d" && "$made/tangle" -o "$made/file.go" >/dev/null) &&
+		cmp -s "$made/file.go" "$f" ||
+		{ echo "$f:1: not what tangle makes of its chunks"; rc=1; }
+done
+
+# -- tests --
+
+# go speaks on stderr, so stdout stays violations alone. a folder with a
+# go.mod of its own, or under one, is another module's, which go cannot
+# test from here. each runs afresh: a program's tests tangle it in a
+# child, whose reads of the chunks go's cache never sees, so a cached
+# pass would outlive a chunk's change
+pkgs=$(echo "$files" | grep '_test\.go$' | sed 's|/[^/]*$||' | sort -u |
+	while read -r d; do
+		m=$d
+		while [ "$m" != . ] && [ ! -f "$m/go.mod" ]; do
+			m=$(dirname "$m")
+		done
+		[ "$m" != . ] || echo "$d"
+	done)
+[ -z "$pkgs" ] || go test -count=1 $(printf './%s ' $pkgs) >&2 || rc=1
+
+exit $rc

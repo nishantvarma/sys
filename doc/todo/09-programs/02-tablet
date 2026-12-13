@@ -1,0 +1,19 @@
+studio on the tablet, in place of the shelf
+
+medium left sys: the shelf, a reader of ~/Data in a browser, with the
+two pages its check reads, is its own repository, ~/src/shelf, and its
+page/py is ol's Python reader (`cmd/ol/4-render/07-python/03-script.py`).
+the tablet still reads with the shelf, so this is what would retire it.
+
+termux is a terminal, and ed, fm, ol, studio and tangle are pure Go, so
+GOOS=linux GOARCH=arm64 builds them for it; gio's window stays on the
+laptop. pull still copies what keep names; bootstrap installs tmux and
+the programs, not node. fm walks the library, ol renders a note, and o
+hands a pdf, a picture or a video to android through termux-open, a
+plumb rule. a tap reaches fm and ol as a click. lost: the shelf's
+ticks, its pdf and epub drawn in the page, and reading by touch alone;
+gained: one reader on both machines.
+
+the check, first: build for arm64, copy over the ssh the tablet has
+(port 8022), run studio in termux on the library. if fm, ol and taps
+feel right, ~/src/shelf can go.

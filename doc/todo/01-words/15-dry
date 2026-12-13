@@ -1,0 +1,13 @@
+state: done
+where cur lives: one fact, three owners
+
+where cur is kept was worked out in sh/c, sh/m and sys/state, and how
+the window is found in the same three, sys/state alone knowing a
+frame's tab out of sight by $STUDIO_WINDOW. three edits for one fix, and
+`doc/design/plumbing:/one owner/` is the answer already written.
+
+done: c -w prints this window's cur file (`sh/c:/-w prints/`), the one
+owner: m asks it, and so does `lib/state/1-window/01-pane.go:/c", "-w/`,
+for fm, ed, the lens and studio, keeping only the eye. c now knows the
+tab out of sight too. the check: `lib/state/test/state_test.go:/TestPane/`,
+a host a row, c -w and Pane to the same window.

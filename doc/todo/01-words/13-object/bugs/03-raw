@@ -1,0 +1,24 @@
+state: done
+the object lens takes a place only
+
+`ol object HEAD` and `ol object https://example.org` both say `c knows no
+kind of it`, though `c -v HEAD` lists the commit's verbs. ol turns the
+word into a path under the folder it is in before it asks c
+(`cmd/ol/7-object/01-objected.go`, `cmd/ol/2-thing/01-thing.go`), and cur
+holds places only, so the object tab cannot show a commit or a url either.
+
+so a mouse reaches the verbs of a file, a folder and a line, by a left
+click and the object tab, and of nothing else; for a commit or a url the
+way is `c -v word` then `p -v key word`.
+
+fix, the smallest: ol hands c the word as it came where it is no place.
+check: `ol object HEAD`'s rows are a commit's. a gesture that opens the
+object lens on any word, Ctrl and the right click, is a second step and
+waits on this one.
+
+done: `ol` makes a word absolute as before, and keeps it as it came
+only where it is no file and `c -k` names a kind, a commit or a url
+(`cmd/ol/9-run/02-show.go:/goes on as it came/`). the object lens names
+such a word whole (`cmd/ol/2-thing/04-folder.go:/func nameOf/`); check:
+`cmd/ol/test/lens_test.go:/func TestLensObjectWord/`. the gesture to open
+the object lens on any word, ctrl and the right click, is still not built.

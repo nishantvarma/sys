@@ -1,0 +1,20 @@
+state: done
+a look that finds no object does nothing and says nothing
+
+a right click on a word that is no object, a left click that sets nothing,
+`p word` at a shell: none show anything. a person cannot tell a click that
+missed from one that worked and was slow. it is also how the tmux menu and
+ed's K, both taken out, could not be seen to work (`03-menu`, `06-ed`).
+
+where: `sh/p:/c -x/` runs the verb and drops what c said, and c -x says
+nothing for a kind it has no rows for (`sh/c:/-x/`).
+
+fix, the smallest: p says `no object` on tmux's message line, or on the
+window's, when c -k says none. check: a word with no kind to p, its
+message the want.
+
+done: `p` asks `c -k` first and says `no object`: on tmux's message line in
+tmux, ending well, and on stderr at a shell, failing (`sh/p:/no object/`;
+check: `cmd/studio/test/kind_test.go:/func TestLookNone/`, both ways). gio
+has no message line, so a right click there that misses still shows
+nothing; that waits for a line in gio's window.

@@ -1,0 +1,3 @@
+#!/bin/sh
+# writes down its words
+echo "e $*" >>"$ASKED"

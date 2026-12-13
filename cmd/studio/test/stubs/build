@@ -1,0 +1,3 @@
+#!/bin/sh
+# marks that it was run, in the folder it is run in
+touch built

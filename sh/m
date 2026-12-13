@@ -1,0 +1,50 @@
+#!/usr/bin/env -S 9 rc
+
+# m [n]
+# m -v verb
+#
+# m is memory: here, then the places you touched, the most worth first. a
+# place is a file, and each day it was touched is worth 2^(-days/7), so a
+# habit outranks a burst: thirty opens today are one day, and a file
+# opened every day of a week is worth five. below a sixteenth, a place
+# touched once four weeks ago, a place is not offered. a line is a place's
+# newest address, so bare m prints places, to pick one: its kind says what
+# can be done to it. m n prints the nth address alone, a noun for a script
+# to read; 0 is here. back is not memory: it is c's (c -).
+#
+# -v records cur: the time, the verb and cur whole, a line appended to the
+# log, so two at once both land. the verb is kept in the line and is not
+# read back. what is meant is kept: e and fm's bookmark record; c only sets
+# cur, and o, p and lint are previews.
+
+ifs='
+'
+
+log=$HOME/.local/state/sys/log
+here=`{cat `{c -w} >[2]/dev/null}
+if (~ $#here 0) here=`{pwd}
+
+if (~ $1 -v) { echo `{date -n} $2 $"here >> $log; exit }
+
+# a place's worth is summed over the days it was touched, a day once, and
+# its line is its newest. here's place leads, and is listed once.
+rank='$1 ~ /^[0-9]+$/ {
+	a = $0; sub(/^[^ ]* [^ ]* /, "", a)
+	k = a; sub(/:[0-9]*$/, "", k)
+	d = int(now / 86400) - int($1 / 86400)
+	if (!((k, d) in day)) { day[k, d] = 1; worth[k] += 2 ^ (-d / 7) }
+	if ($1 >= at[k]) { at[k] = $1; line[k] = a }
+}
+END {
+	for (k in worth)
+		if (k != place && worth[k] >= 1 / 16)
+			print worth[k] "\t" at[k] "\t" line[k]
+}'
+place=`{echo $"here | sed 's,:[0-9]*$,,'}
+ranked=`{awk -v now=`{date -n} -v place=$"place $rank $log >[2]/dev/null |
+	sort -t'	' -k1,1rn -k2,2rn | cut -f3}
+
+if (~ $#* 0) { echo $"here; for (l in $ranked) echo $"l; exit }
+if (~ $1 0) { echo $"here; exit }
+l=$ranked($1)
+if (! ~ $#l 0) echo $"l

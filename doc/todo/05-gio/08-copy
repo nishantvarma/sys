@@ -1,0 +1,21 @@
+state: done
+copy: a terminal in the window copies as tmux's does
+
+a terminal in gio's window pastes, ctrl-shift-v as in st, but copies
+nothing: a drag selects no cells, and there is no ctrl-shift-c
+(`cmd/gio/9-window/24-input.go:/clipboard.ReadCmd/`). in tmux a drag
+selects, and its end puts the text in X's primary selection and says it
+to p, a copy in copy mode in the clipboard (`tmux/conf:/MouseDragEnd1Pane/`).
+
+the same in the window: a drag over a terminal's cells marks them, on
+the selection's ground; its end copies them, to the clipboard, as gio
+has no primary, and to primary through xclip as tmux does, and says
+them to p -c. ctrl-shift-c copies what is marked. a middle click stays
+p's, the shell's hand, as in tmux.
+
+done: a drag marks a span of a terminal's lines on the pane, drawn on the
+selection's ground (`cmd/gio/4-term/24-span.go`); its end makes it X's
+primary selection, and ctrl-shift-c copies it. the next press or key clears
+it. neither the clipboard nor p -c hears of a drag, as first built: selecting
+is not copying, and says nothing (`doc/design/mouse:/Selected, and copied/`).
+the check: TestDrag (`cmd/gio/test/term_test.go`).

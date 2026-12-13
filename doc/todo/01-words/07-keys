@@ -1,0 +1,45 @@
+state: not built
+after: fold inspect clip intent
+keys: one letter a verb, the same in fm and in every lens
+
+A key is a way to say a verb (`doc/todo/01-words/06-intent`), and one letter
+means one verb wherever things are read. ed types, so it keeps its own.
+
+    ```
+    key     verb      in fm today     what was there goes to
+    c       select    copy            y
+    r       render    rename          x then p, in its own folder
+    i       inspect   add file        t
+    d       diff      delete          X
+    h       history   out, left       the left arrow, backspace
+    t T     create    nothing         a file, and a folder, I today
+    y       copy      the address     open, below
+    x p     move      cut, paste      as they are
+    X       remove    nothing         asks, and X again removes, as d does
+    ```
+
+e, f, s, b, o and m, open by memory, stay. v goes, for d and h are its two
+halves (`doc/todo/01-words/03-fold`).
+
+  - rename needs no key: x then p in the same folder asks the name today
+    (`cmd/fm/2-actions/14-paste.go`). r offers the old name to edit, and p
+    offers none, for a default would write over a file; a cut pasted where
+    it stands can offer its own, for that destroys nothing.
+  - in the diff d discards today (`cmd/ol/5-diff/12-diffkeys.go`), so
+    discard moves to X, remove, and asks twice as it does now.
+
+open
+  - y copies the row's address to the clipboard, in every view
+    (`lib/view/7-keys/05-reads.go`). proposed: in fm it does both, the file
+    to the clip and its address to the clipboard.
+  - s stages in the diff, and searches in fm. proposed: it stays, for the
+    diff has no search but /.
+  - c in fm says what moving there said. proposed: it is for the log and a
+    folder's render, whose rows moving does not say to cur.
+
+all keys move in one change, for half of them moved is a d that deletes where
+diff is meant.
+
+the check: in fm's tests and ol's, each key of the table does its verb; d
+removes nothing; x then p in one folder renames; and every cheatsheet and ?
+says the same.

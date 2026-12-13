@@ -1,0 +1,127 @@
+direction: one small language a layer, and nothing between them
+
+sys is small programs around one shared thing, cur. Each layer speaks
+one language, whole; an idea that fits no layer's language falls out,
+for a fragment is how a design breaks. The test of every change: neither
+of its references would call it bad, and it is the smallest thing that
+does the job. sys stays homegrown and can host itself: gio and vt are its
+own host and terminal, kept beside tmux, which it borrows.
+
+    ```
+     a click ─► host ─► p ─► c ──► cur ───► ed -f   fm -f   ol -f
+               tmux or  resolve    one a     each follows cur, draws,
+               gio                 window    and hears keys
+     e o v l ─► studio tab ─► a slot of the frame
+    ```
+
+The references
+  Two systems are the precedents a choice is checked against, never
+  features to copy:
+	Plan 9   acme, sam's addresses, the plumber, rc; everything is text
+	         or a file
+	Oberon   Wirth and Gutknecht's: any text is a command, M.P run where
+	         it is clicked; the display tiled into viewers in tracks, a
+	         user track and a system track; a whole system one person
+	         can understand
+  A layer below names the one it follows, where it follows one.
+
+The layers
+	address  where, then what: path[:line], repo:hash, or a url, and
+	         :/re/ later, one resolver, c's (`sh/c`); sam's
+	object   an address and its kind, c -k says it; the kind's verbs, a
+	         table in c: a look names a lens, a do a line of rc
+	         (`doc/todo/01-words/13-object`)
+	verb     verb [address], bare meaning cur, logged as verb address:
+	         c e m o p r v (`sh/`); Oberon's commands, p the plumber
+	act      a view never types text (`doc/design/lens:/the act rule/`)
+	key      ed's keys type, and a view's read, one set, a kind's acts a
+	         table beside it (`doc/design/keys:/One set for reading/`)
+	wire     draw ask copy, then key answer size (`doc/design/view`)
+	node     the closed list of kinds a node says it is, each view draws
+	         them by its own looks (`doc/design/view:/Kinds, never looks/`)
+	frame    slot [share] [command], its tabs indented under it; l and
+	         studio tab turn them, by name (`cmd/studio/frame`); Oberon's
+	         tracks, the slots a user track and the panel a system one
+	host     one contract, two hosts: tmux, borrowed, and gio, its own.
+	         both read the frame note, take the same tab words, keep the
+	         same eye and cur, and draw the same messages; a feature is in
+	         both or in neither. sys/tabs decides what a word does for
+	         both, by one table (`lib/tabs/test/tabs_test.go`); they start
+	         apart, by reason (`doc/todo/05-gio/09-contract`)
+	state    ~/.local/state/sys/{cur,unsaved,text}/<window>, and log
+	         (`doc/design/state`); Plan 9's, a file each
+	chunk    a program, and a package too, is a tree of small files, a
+	         declaration a chunk, read in fm a folder at a time and typed
+	         in ed a declaration at a time; <<name>> and <<others>> stitch
+	         it, NN- its order, into the one Go file go reads
+	         (`cmd/tangle/`,
+	         `README.md:/Programs are trees of small files/`)
+
+The view, emerging
+  Every tab that reads is a view: the render, the diff, the log, and
+  fm's list. As every acme window reads alike, every view reads alike;
+  a program adds only its few acts. ed is where text is typed, and keeps
+  its own keys; it grows no modes. So a want for ed's keys while reading
+  is a gap in the view, never a mode in ed.
+
+    ```
+    ed     typing                 its own keys
+    view   reading anything       one set
+      render   + nothing
+      diff     + A C P d E R s u
+      log      + A C P R
+      object   + nothing
+      fm       + its file acts
+    ```
+
+The target
+  Text with addresses is the one data shape. Every reader turns its
+  thing into indented lines, as ol -p does now: a row that names a place
+  ends in its address, and one that names none, a hunk, a removed line
+  or a commit, in the lens's own id. A tree is how indented text reads,
+  not a structure of its own. The readers are filters, each a step from
+  a thing to text, `ol -p lens thing`: the render, of a file or a
+  folder, the diff and the log. A new kind of thing is a new reader and
+  a key table, never a new program.
+
+    ```
+    thing ─► reader ─► lines, indented, ─┬─► ed      types
+             folder    an address or id  └─► viewer  reads, folds
+             render                                  by indent
+             diff log
+    ```
+
+  There are two faces. ed types text, with its own keys, and grows no
+  modes. The view reads indented text, with one key set and folds by
+  indent, and adds a small table of acts a kind. fm and ol become one
+  viewer, later: fm is a view on the folder reader, with fm's file acts.
+  Then sys is two programs to live in, ed to type and the viewer to
+  read. The verbs, c e m o p r v, act on addresses from either face or a
+  shell, and the frame and its host, tmux or gio, lay the faces out, one
+  contract.
+
+  Two faces and not one, because typing is hard and reading is simple:
+  folds and act tables inside ed would bury the simple in the hard.
+
+  Open: the base could be the tree, text a tree of lines and ed the
+  view with typing; or text, the tree a reading of it by indent, as in
+  acme. Text is the target. The test that would show it wrong: hand the
+  view a reader's text alone, read by its indent. Where it cannot fold
+  or act as it does on the tree, because a kind needs more than a
+  line's indent, its words and its address, the base is the tree.
+
+What falls out, and so decides what comes up till the target
+  - a page world beside the terminal: medium went, to ~/src/shelf, its
+    idea kept (`doc/rule/general/medium`)
+  - git's own tools rebuilt in the lens: blame, word diff, line staging
+    and branch work are git's and gitk's
+  - a program for a new kind of thing, as a split of the git lenses
+    would be: a kind gets a reader and a key table, and the act rule
+    covers the acts that were the split's only reason
+  - a mode in ed, and ed and the viewer made one
+  - a host feature that is one host's alone
+  - a reader that stops printing addresses
+
+Next, in order
+  later: fm's list a kind of the view; studio tried on the tablet
+  (`doc/todo/09-programs/02-tablet`); c resolves path:/re/

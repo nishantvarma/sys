@@ -1,0 +1,111 @@
+the diff lens, a change view: magit's status, in the lens
+
+the diff lens showed git diff HEAD of cur as one flat list of rows, a
+line each; on a folder that list was long, and its rows pointed at no
+file line. now it is the changes git holds in the whole repository cur
+is in, as magit's status has them, a tree that folds
+(`cmd/ol/5-diff/01-diffed.go:/func diffed/`). magit and
+gitlens are the powerhouses here: take what fits a lens, leave what
+types.
+
+prior art
+  magit     a status buffer for a whole repository: sections that fold,
+            untracked, unstaged, staged, unpushed; s and u stage and
+            unstage a hunk or a line; enter visits the line
+  gitlens   blame on the line the cursor is on; a file's history and a
+            line's; a branch compared with this one
+  gitk      history as a graph of commits, a commit's files and diff
+            beside it
+  git gui   a staging window: unstaged and staged lists, a hunk or a
+            line staged from the diff, a message box and commit
+
+what to take, by value for its cost
+  1  fold, built: section, then file, then hunk, then lines, each part
+     with +n −n; l opens one, h closes it. diffed builds a tree, and the
+     render's folds do the rest (`doc/design/fold`), a diff's lines drawn as
+     written (`lib/view/2-tree/16-written.go:/func written/`)
+  2  a hunk's head names its declaration, built: git's @@ line names
+     it, cut before its parameters, so the head reads func diffed +3 −1;
+     with none, the line it starts at
+  3  changed words inside a line, git diff --word-diff, on w: later.
+     most of sys is prose, where one word marks a whole line
+  4  what it is against, HEAD, the index, or a branch, on a: gone. a
+     past state is a commit, opened in the log (`doc/todo/04-studio/16-log`)
+  5  magit's sections, built: untracked, unstaged, unmerged, staged, a
+     section with nothing left out, the cursor starting on cur's file;
+     and unpushed, the commits P pushes, a row each, enter showing one
+     (`cmd/ol/5-diff/01-diffed.go:/unpushed/`)
+  6  gitk's history, built, the log, a tab of its own; the commits
+     ahead of the upstream are the diff's unpushed, a row each, their
+     patches git show's as enter opens one, for a branch long unpushed
+     made the diff ten times slower
+  7  the blame of the line at the cursor, faint at its end, as gitlens
+     has it: later
+
+fm stays as it is
+  fm moves between things and knows no git but V, gitk
+  (`cmd/fm/3-main/10-bind.go:/gitk/`). the diff is the whole repository
+  that cur is in, wherever fm is in it. a mark in fm's listing would be
+  git in fm: not now.
+
+staging, decided and built
+  a case of the act rule (`doc/design/lens:/the act rule/`): s and u
+  change git's index, never the text, from the lens itself, for git asks
+  nothing of them, the hunk by git apply --cached, a file by git add or
+  git reset, a section file by file; the cursor keeps its place, as
+  magit's does. C, A and P, commit, amend and push, are steps run in the
+  panel, a terminal's tab, for git asks there: the message in $EDITOR, a
+  password, whether to force a branch gone apart from its upstream
+  (`cmd/ol/5-diff/20-steps.go`, `sh/push`).
+
+a developer's flow, built
+  edit, see    ed; the diff, R reading git again where the watch
+               missed a change, as ed's R reads its file again
+  stage        s and u on a hunk, a file or a section, what they take
+               lit as the cursor moves
+  part of one  E, git add -p's e: the hunk's patch in $EDITOR, git apply
+               --cached --recount on what is left; a line is staged so,
+               by ed, not by the lens
+  throw away   d, magit's k, d saying what and d again taking it:
+               the hunk reversed in the work tree, a file restored, an
+               untracked one cleaned
+  a conflict   the section unmerged names it; ed resolves it, and s
+               marks it so, git add
+  commit, push C, A and P, in the panel
+  look back    the log; enter's git show
+
+what stays in the shell, and why
+  pull, branches, stash, and a conflict's resolution are git's own, run
+  where git asks what it needs: a merge's message, a branch's name,
+  which side wins. a lens step for each would be git's porcelain again,
+  a key a command, for no view of them the shell lacks. P, refused for
+  being behind its upstream, says to pull in git's own words, in the
+  panel, and git pull runs there.
+
+the check: the lens tests (`cmd/ol/test/lens_test.go:/func TestLensDiff/`
+and the eleven after it), on a repository of three files, one in each
+section: its rows, and in sys/view folded and unfolded; a move and
+another window's cur reading no git; s and u, the cursor keeping its
+place, under diff.context=0, and u before the first commit; d saying
+what, d again discarding, another key keeping it, a change saved since
+refusing it, a pattern's name discarding that file alone; E through a
+spawn and an editor that drops one of two rows added, and only the other
+staged, and the file of the edit kept where git takes none of it; C and
+E saying so where no spawn is found; C, A and P through the same spawn,
+each to its exact want, unpushed coming and going with them; a merge in
+conflict, unmerged, and s marking it so; a worktree heard; a hunk staged
+without its file's mode; a submodule read as a hunk, whatever
+diff.submodule says; the light on a line's hunk, a file and a section,
+down a pipe; and on the log's history, unpushed, a merge and the commit
+it brought; and R listed by ?, as it does what any key but a move does
+(`cmd/ol/test/lens_test.go:/func TestLensHelp/`).
+
+later
+  - the git readers in one folder ahead of both lenses: git, topOf,
+    diffArgs, changed, named, hunk, within, tallied, commit, commits,
+    branches and refs, for 5-diff and 6-log call each other, and trail,
+    marked, cursor and took into 3-tree; chunks moved, no code changed
+
+not now: a line's history, gitlens'; side by side, for a terminal is
+narrow. a file's history is the log's, on the file
+(`doc/todo/04-studio/16-log`).

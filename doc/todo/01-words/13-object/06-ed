@@ -1,0 +1,13 @@
+state: dropped
+ed: look with a key
+
+a key on the word under the cursor is look, with no mouse, so reading a
+path in a text opens it. ed grows no mode: the key is p, handed what
+Clicked names (`lib/outline/8-click/01-clicked.go:/func Clicked/`).
+
+dropped: K, vi's look-up key, was built and taken out. a look that finds
+no object does nothing and says nothing, so the key could not be seen to
+work, and the right click and the middle click already look and do in ed.
+if the keyboard is missed, K is about fifteen lines: the caret's word or
+the selection, handed to p as the mouse hands it, with the message line
+saying `no object` when c -k finds none.

@@ -1,0 +1,25 @@
+#!/usr/bin/env -S 9 rc
+
+# lint [-f] [name]
+#
+# lint checks the python of cur, or of the name given, with ruff: the diff
+# its format would make, and what its check finds. -f makes the fixes
+# instead, as fm's F asks.
+
+ifs='
+'
+
+# -f is lint's, not a noun: held aside, or c would resolve it as text.
+flag=()
+if (~ $1 -f) { flag=$1; shift }
+*=`{c $*}
+if (~ $#* 0) exit
+
+if (~ $flag -f) {
+	ruff format $*
+	ruff check --fix --select I,F,E,W $*
+}
+if not {
+	ruff format --diff $*
+	ruff check --select I,F,E,W $*
+}

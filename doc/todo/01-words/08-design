@@ -1,0 +1,19 @@
+state: not built
+after: keys
+design notes: record what the review settled
+
+The review page (`scratch/review.json`) settles the language a line at a
+time. Each settled line goes into the design notes, `doc/design/pronoun`
+and `doc/design/direction`, last, once the review is done:
+
+- the verb letter is the command, and a program sits behind it: ol
+  behind r, ed behind e.
+- memory is what you mark: only mark writes it, and editing does not.
+- p goes: select is c, open is o, and the middle button pastes at the
+  prompt. Text found on screen may not run: o takes the first row of the
+  kind that asks nothing first.
+- a click is two messages: select the word through c, then the verb of
+  its kind. The word travels in a pane option, never in a command line.
+- create is a verb: an address where there was none, a file or a folder by
+  its kind. edit needs an object, so something brings it into being first;
+  create mirrors remove, and sits before copy in the order by effect.

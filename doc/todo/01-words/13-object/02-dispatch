@@ -1,0 +1,15 @@
+state: done
+p dispatches on the kind
+
+p's chain of tests becomes a case on c -k. nothing changes for a user:
+the same word goes to the same program. the right click is p, so the
+default thing a kind does is the first entry of its table
+(`03-menu`), said once.
+
+done: p hands a look to the first verb of the word's kind, and p -v to
+the verb its key picks, as c -x runs them
+(`sh/p:/a look hands the word on/`), so the default is said once, in c's
+table. a file that runs is still read, by e, where its first verb, o,
+would run it: that is the gesture's, a word on the screen being a
+reference. the check: `cmd/studio/test/kind_test.go:/TestLook/`, a kind
+a row, which the p before passes too, but for -v.

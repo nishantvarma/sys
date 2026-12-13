@@ -1,0 +1,96 @@
+state: not built
+intent: a message says the verb, and a key is one way to say it
+
+What passes between a view and its program is to be ideas, by name
+(`doc/design/view:/ideas, by name/`), and today it is keys: fm is sent c, and
+its own table knows that c is copy (`cmd/fm/3-main/26-loop.go:/m.keys/`). So a
+script that says c breaks when the key moves. The message says the verb and
+its object, the node, and the table turns a key into that verb, no more:
+
+    ```
+    y on b.txt  ──► table: y is copy ──┐
+    a click     ───────────────────────┼─► copy b.txt ──► fm copies
+    a script    ───────────────────────┘
+
+    {"verb":"copy","node":"/w/b.txt"}
+    ```
+
+Every tool takes it, with the object it knows:
+
+    ```
+    tool      object              today         to do
+    the shell an address          verb address  nothing
+    fr        a slot, a tab       verb slot     the one shape
+    fm        a row, b.txt        a key         the verb
+    ol        a row, a hunk       a key         the verb
+    ed        a line, a.txt:2     a key         the verb
+    ```
+
+What a verb still needs comes as text, and what is missing is asked, so a whole
+sentence runs and a part of one asks for the rest, as / does in a view now
+(`lib/view/7-keys/02-handle.go:/unless the line came/`):
+
+    ```
+    {"verb":"move","node":"/w/a.txt","text":"notes/a.txt"}   moves
+
+    {"verb":"move","node":"/w/b.txt"}                        asks
+    ◄── {"ask":{"prompt":"mv: ","def":"b.txt"}}
+    ──► {"answer":{"text":"c.txt","ok":true}}                moves
+    ```
+
+Which one is meant is the place, said as slot, and left out where it is
+plain:
+
+    ```
+    @3/fm   copy b.txt      the fm in window @3's frame
+    fm      copy b.txt      the one in my window's frame
+    %4      copy b.txt      the program in that pane, or tab
+            copy b.txt      the one with the eye
+
+    {"slot":"@3/fm","verb":"move","node":"/w/a.txt","text":"notes/a.txt"}
+    ```
+
+The design allows all of it, and owes none: first the verb, in fm, ol and ed,
+then a place once something has to say one.
+
+  - it is one shape, for the two there are now: an ask on the window's socket,
+    verb slot words (`lib/state/3-socket/02-asked.go`), and a key, name node
+    text (`lib/outline/1-node/02-key.go`).
+  - the names are there: a window is cur's file, @3, or none for gio's, and a
+    slot or a tab is what the frame calls it
+    (`cmd/gio/5-host/`, func paneOf).
+  - fr carries a message and never reads its verb, so it does not grow into
+    the programs. a program in no frame has no name, and follows cur alone.
+  - in tmux a place waits on fr running the programs, for there their other
+    end is the terminal (`doc/todo/04-studio/02-slots`).
+  - no node is the cursor's row, as no address in the shell is cur.
+  - no text, where the verb needs it, is an ask: move its target, create its
+    name, find and search their words. an answer not ok does nothing.
+  - the verbs are the language's, one word each, the same in every tool:
+    select render inspect diff history find search mark create copy paste edit
+    move remove open. what one tool alone does, clone, stage or save, keeps a
+    word of its own.
+  - each table has a key, a word or a sentence, and an act a row already
+    (`cmd/fm/3-main/02-binding.go`, `cmd/ol/8-keys/01-binding.go`,
+    `cmd/ed/3-mode/02-binding.go`), and the words become these verbs.
+  - a key still works as a message, for a view hands on what it does not
+    know, and the program's table turns it into a verb.
+  - in ed a verb said on a line takes the whole line. its keys stay a way to
+    type, 3w, x d, and . to repeat (`doc/design/view:/keys are its language/`):
+    a person builds with them, and a program says the verb.
+  - remove asks first, whoever says it, as d does now.
+  - objects stay in files, cur, the set and the clip
+    (`doc/todo/01-words/05-clip`): a program changes those, and needs a
+    message only where it holds the program's other end, fm -s.
+
+tried, on a copy, 2026-12-19: verb beside name in the key message
+(`lib/outline/1-node/02-key.go`), and each loop finding the row by its word,
+some 25 lines in all. fm copied b.txt, ed deleted a.txt:2 and saved, ol
+staged a file, no key sent, and the tests of all three passed. with fm's copy
+moved from c to C, the verb still copied and c did nothing. in fm, move with
+its text moved and asked nothing, and without it asked.
+
+the check: in fm's, ed's and ol's tests, each verb said as a message does
+what its key does, and still does once its key in the table is another; and
+each verb that asks is said twice, with its text, which asks nothing, and
+without.

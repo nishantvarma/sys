@@ -1,0 +1,7 @@
+#!/usr/bin/env -S 9 rc
+
+# f [flag]... [pattern] [path]...
+#
+# f finds files by name, with fd: hidden ones too, and through links.
+
+fd -H -L $*

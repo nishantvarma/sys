@@ -1,0 +1,117 @@
+ol — cheatsheet
+
+A lens is one way to see a thing, a file or a folder, as a tree of rows
+that fold: render, its parts; diff, what git holds changed in its
+repository; log, the commits that made it, as a graph; or object, a list
+of what can be done to it, the verbs of its kind as c says them
+(`doc/design/lens`). ol shows the thing at cur, or the one it is
+given, as fm and ed take theirs. A frame runs it as four tabs of its
+lens view, ol -f render, ol -f diff, ol -f log and ol -f object; alone it
+runs in any terminal, the render and the diff a Tab apart, the log and
+the object by their names.
+
+run it
+  ol [lens] [thing]     thing, else cur as it starts, seen as the lens
+                        named, or with none the render, Tab going to
+                        the diff and back
+  ol -f [lens] [thing]  the same, following cur, as fm -f does
+  ol -w, ol -s          in gio's window; down a pipe, to a host
+  ol -p [lens] [thing]  the tree once, as text, a part a line, for grep,
+                        a script or an agent
+
+the keys, in the order ? lists them — the view's, as in fm
+(`doc/design/keys:/One set for reading/`); then the diff's and the log's, in
+their tables' order: the steps, A C P, then their own, d E R s u; then
+every lens's, e q ? esc enter tab left
+  g G          the first row and the last; in a picture, its top and
+               bottom, j k scrolling it
+  j k          move, arrows too; in a note the row moved to is said to
+               cur, and ed's cursor goes to its line, as in the diff a
+               file's row or a line added or kept; on a folder it is
+               the lens's own, for fm is a folder's outline, as it is
+               in the log, whose rows are no file as it is now
+  / n N        search the rows shown, as typed, then the next match
+               and the one before, round; the foot says what / searched
+               for
+  y            yank the address of the cursor's row, where it names a
+               place
+  l h          the render's part shown more, and less, as on the page:
+               h shows it as its parts' names, then folds it, then goes
+               up and shows that less; l unfolds it, then shows it
+               whole, its text too, then goes in. A code or a table,
+               which holds no part, h shows as its row and l whole
+               again. The diff's section, file and hunk fold at once,
+               for its lines are rows as written; a commit, the log's
+               or one unpushed, is a row, a row of the log's graph, and
+               holds nothing to fold
+  L H          every part whole, as the render opens, and every part
+               folded, the cursor going to the part it is in that shows
+  { }          the part that folds before the cursor's row and the
+               next, among the rows shown, as ed's { and } go to the
+               blank line before and the next: the render's section,
+               the diff's section, file and hunk; past the first or the
+               last the cursor stays
+  A C P        in the diff and the log: amend the last commit, commit
+               what is staged, push, each in the panel, a terminal's
+               tab, where git asks for the message in $EDITOR, and
+               P's push (`sh/push`), only where the branch and its
+               upstream went apart, whether to force it, with lease;
+               behind its upstream, git refuses it and says to pull
+  d            in the diff: discard the hunk the cursor is in, its file
+               or its section, as magit's k: d says what, the light
+               showing it, and d again discards it, as acme's Del
+               does, another key keeping it; staged, it says u
+               unstages it, and changed since d said it, it keeps it
+               and says so
+  E            in the diff: edit the hunk the cursor is in, its patch
+               in $EDITOR in the panel, then stage what is left, as git
+               add -p's e; where git takes none of it, the file of the
+               edit is kept, and the panel says where
+  R            in the diff and the log: read git again, as ed's R
+               reads its file, for a change the watch misses, a save
+               outside the folders it follows, or one made on another
+               machine
+  s u          in the diff: stage the hunk the cursor is in, its file
+               or its section, and unstage it, as magit's s and u; the
+               cursor keeps its place, on the row that took the one
+               staged. On a commit unpushed they say why not: a commit
+               is not the index
+  e            edit the row's line in ed, in the lens's place in a
+               frame; on a removed line or a hunk's head, its hunk's
+               first line
+  q            done here: in a frame, back to fm; outside one, quit
+  esc          back to fm, and outside a frame nothing; after d's first
+               press, or enter's on a verb that asks, it only takes that
+               back
+  left         h, on a top row with nothing left to fold: back to fm too,
+               and outside a frame nothing
+  ?            the keys of the lens shown, the view's first
+  enter        open what the row names: the file it starts with, as o
+               opens one, where it names one from the note's folder,
+               else its line; a right click does the same, and on a
+               part's text set whole opens the word it falls on. On a
+               commit, git show runs in the panel, which reads its patch
+               as it opens it, in a file's log the file's change alone.
+               In the object, on a verb p runs it on the object by its
+               key (`sh/p`), a * one, which asks first, on enter again,
+               as d does; on the object's own row p looks, as a right
+               click does; and on the row to type a verb the panel asks
+               for one and runs it on the object's path, holding what it
+               printed
+  tab          the lens before, or with none the next; a lens named as
+               ol starts turns the frame's tabs instead, as ed's Tab
+               does (`cmd/studio/cheatsheet`), and outside a frame has none
+
+In the diff, what d, s and u would take on the cursor's row, its hunk,
+its file or its section, is lit, as fm's selected files are; E takes the
+hunk alone.
+
+No key types in a lens (`doc/design/lens:/the act rule/`).
+
+change it: keys and help are one table each, which dispatch and ? both
+read: the view's, `lib/view/7-keys/05-reads.go` and its folds,
+`lib/view/7-keys/06-folds.go`; the diff's, `cmd/ol/5-diff/12-diffkeys.go`, and
+the log's, `cmd/ol/6-log/08-logkeys.go`, both from the steps,
+`cmd/ol/5-diff/20-steps.go`; every lens's, `cmd/ol/8-keys/02-lenskeys.go` —
+edit, ./build ol. The object's verbs are c's, one table for every kind,
+which the right click reads too (`sh/c:/-v prints/`): edit it, ./build.

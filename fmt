@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+
+# fmt formats the tree in place: gofmt for the go files, every tree's
+# chunks too, and prettier for the html and mjs files. a go line wider
+# than 79 columns, which gofmt never wraps, is printed, and fmt fails.
+
+cd "$(dirname "$0")"
+
+# a root, _name.go, holds tangle's <<name>> lines, which gofmt cannot
+# read, and a chunk is done below
+find . -name '*.go' ! -name '_*' ! -name '[0-9]*' -exec gofmt -w {} +
+
+# a chunk has no package line, so gofmt reads it under one, taken off
+# again; a chunk that is no declaration it cannot read, and that one stays
+for f in $(find . -name '[0-9]*.go'); do
+	c=$(printf 'package p\n\n'; cat "$f")
+	g=$(printf '%s\n' "$c" | gofmt 2>/dev/null) || continue
+	[ "$g" = "$c" ] || printf '%s\n' "$g" | tail -n +3 >"$f"
+done
+
+npx --yes --loglevel=error prettier@3.9.9 --log-level warn \
+	--print-width 79 --single-quote --arrow-parens avoid \
+	--write $(find . -name '*.html' -o -name '*.mjs')
+
+# the chunks are counted, not the tangled file made from them, the one
+# with its root beside it; a link is counted where it leads. a rune is one
+# column, however many bytes it takes, as check counts it
+over=$(find . -name '*.go' ! -type l | while read -r f; do
+	b=${f##*/}
+	[ -e "${f%/*}/_$b" ] && continue
+	expand -t8 "$f" | LC_ALL=C awk -v f="$f" '{
+		s = $0
+		gsub(/[\200-\277]/, "", s)
+	}
+	length(s) > 79 {print f ":" FNR}'
+done)
+[ -z "$over" ] || { echo "$over"; exit 1; }

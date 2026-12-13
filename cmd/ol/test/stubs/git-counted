@@ -1,0 +1,4 @@
+#!/bin/sh
+# writes down a line a run, and runs the real git
+echo >>"$ASKED"
+exec "$REAL_GIT" "$@"

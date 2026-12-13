@@ -1,0 +1,65 @@
+#!/usr/bin/env -S 9 rc
+
+# o [name]
+#
+# o opens cur, or the name given, by its kind: a folder in fm, a text in
+# ed, and the rest in a viewer of its own. it unpacks an archive, and runs
+# a file that runs, in a terminal below that holds what it printed until
+# Return (pause). o is handed a name someone chose, fm's row or m's line;
+# a word off the screen is p's, which reads a file that runs instead
+# (doc/design/mouse).
+
+ifs='
+'
+
+# the name is resolved without being said (c -n), so cur stays: a file
+# for a viewer of its own leaves the frame where it was. what a frame
+# shows, a folder, a text or a file that runs, is said (doc/design/mouse).
+said=$*
+*=`{c -n $said}
+if (~ $#* 0) exit
+
+# a url and a commit are no path, and open by the first verb of their kind
+if (! ~ $1 /*) {
+	if (~ $#said 0) said=`{m 0}
+	exec c -x $"said
+}
+fn say { c $said >/dev/null }
+
+# a folder is said, and in a frame the fm tab, which runs fm -f, shows
+# it, as e's source tab does. out of a frame studio fails, and fm opens
+# below.
+fn folder {
+	say
+	if (! studio tab fm >[2]/dev/null) spawn -t fm `{readlink -f $1}
+}
+
+file=`{file $1 >[2]/dev/null}
+mime=`{file -m $1 >[2]/dev/null}
+
+if (~ $1 *.djvu) spawn zathura $1
+if not if (~ $1 *.chm) spawn xchm $1
+if not if (~ $1 *.epub) spawn foliate $1
+if not if (~ $1 *.gz) spawn -t tar -xf $1
+if not if (~ $1 *.html) spawn microsoft-edge $1
+if not if (~ $1 *.jpeg) spawn page $1
+if not if (~ $1 *.jpg) spawn page $1
+if not if (~ $1 *.m4a) spawn mpv $1
+if not if (~ $1 *.mkv) spawn mpv $1
+if not if (~ $1 *.mobi) spawn foliate $1
+if not if (~ $1 *.mp3) { mocp -S >[2]/dev/null; mocp -l $1 }
+if not if (~ $1 *.mp4) spawn mpv $1
+if not if (~ $1 *.pdf) spawn zathura $1
+if not if (~ $1 *.png) spawn page $1
+if not if (~ $1 *.ps) spawn zathura $1
+if not if (~ $1 *.tar) spawn -t tar -xf $1
+if not if (~ $1 *.tgz) spawn -t tar -xf $1
+if not if (~ $1 *.url) spawn microsoft-edge `{cat $1}
+if not if (~ $1 *.webm) spawn mpv $1
+if not if (~ $1 *.xz) spawn -t tar -xf $1
+if not if (~ $file *directory*) folder $1
+if not if (test -x $1) {
+	say
+	spawn -t 9 rc -c '$*; pause' `{readlink -f $1}
+}
+if not if (~ $mime *text*) e $said

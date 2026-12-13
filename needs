@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+
+# needs
+#
+# what sys needs, read nowhere else, and each row that is missing printed
+# as it stands: what is looked for (a command, or a C library by
+# pkg-config, .pc), how to get it, and what wants it. build says them,
+# install makes them true.
+#
+# how to get it: apt:a,b the packages; go:m go install m; pipx:p, src:u and
+# web:u by hand, a tool's own way.
+
+while read -r need get want; do
+	case $need in
+	*.pc) pkg-config --exists "${need%.pc}" ;;
+	*) command -v "$need" >/dev/null ;;
+	esac || echo "$need $get $want"
+done <<'EOF'
+go                apt:golang-go                       the build
+git               apt:git                             the diff and log lenses
+tmux              src:github.com/tmux/tmux            studio in a terminal
+9                 src:github.com/9fans/plan9port      the scripts in sh/, by rc
+xclip             apt:xclip                           copy
+python3           apt:python3                         ol on a .py
+wmctrl            apt:wmctrl                          f11 in the window
+xdotool           apt:xdotool                         warp, the window's
+fd                apt:fd-find                         w
+rg                apt:ripgrep                         fm's search, b and s
+fzy               apt:fzy                             fm's pick
+zoxide            apt:zoxide                          fm's jump
+zathura           apt:zathura,zathura-pdf-poppler     o on a pdf
+mpv               apt:mpv                             o on a video
+foliate           apt:foliate                         o on an epub
+mocp              apt:moc                             o on an mp3
+gopls             go:golang.org/x/tools/gopls@latest  def
+ruff              pipx:ruff                           lint
+claude            web:claude.ai/install.sh            b and w
+egl.pc            apt:libegl-dev                      the window
+glesv2.pc         apt:libgles-dev                     the window
+x11-xcb.pc        apt:libx11-xcb-dev                  the window
+xkbcommon-x11.pc  apt:libxkbcommon-x11-dev            the window
+EOF

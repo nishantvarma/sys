@@ -1,0 +1,4 @@
+#!/bin/sh
+# writes down a show it is asked, and runs the real git
+[ "$1" != show ] || echo git "$@" >>"$ASKED"
+exec "$REAL_GIT" "$@"

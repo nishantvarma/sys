@@ -1,0 +1,20 @@
+#!/usr/bin/env -S 9 rc
+
+# l [next | prev | last | number | name | close | new [command...] |
+#	split [command...] | stack [command...] | join number |
+#	join name | break]
+#
+# l turns a frame's tabs, as vi's l steps right (cmd/studio/cheatsheet). bare,
+# it shows the next tab of the slot this pane is in; prev the one before;
+# last the one shown before, as Tab is in ed and in the lens; a number the
+# tab at that place, from 1, as the tab line numbers them; a name that
+# tab, wherever it waits. close ends the one shown, the next taking its
+# place, and new opens a terminal in the panel, with a shell or the
+# command given.
+#
+# tabs stand together, in tmux's words for its panes: split opens a
+# terminal beside the one shown and stack one under it, join puts a tab
+# with it, and break leaves the one shown alone.
+
+if (~ $#* 0) exec studio tab next
+exec studio tab $*

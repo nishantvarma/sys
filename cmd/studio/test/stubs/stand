@@ -1,0 +1,4 @@
+#!/bin/sh
+# says its slot, then shows what it is typed, as fm and ed do in frame
+echo in $STUDIO
+exec cat

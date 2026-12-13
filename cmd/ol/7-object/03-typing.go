@@ -1,0 +1,4 @@
+// typing is the line the panel runs for the row to type a verb: on asks for a
+// verb and runs it on "$1", the object's path, as `{c} hands a tool its name
+// (`sh/on`).
+const typing = `on "$1"`

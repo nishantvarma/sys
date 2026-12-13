@@ -1,0 +1,30 @@
+install: sys makes its own needs true, and dotfiles keep only taste
+
+build compiles into bin/ and reports a need missing, never fetching it
+(`needs`, which build says): a side effect no one asked for. install is the
+one that asks: a command named for its side effects, reading the same
+table build checks, so the needs stay one list.
+
+    sys/build     bin/ only; says what is missing, and the apt line
+    sys/install   makes the table true: apt rows, go rows, the source builds
+    dotfiles      taste alone, then sys/install
+
+built: the table, `needs`, a script that prints each row missing, every
+tool sys calls listed (tput, tac, sed and awk are the base system's);
+build says those rows, and install runs the apt and go rows, then build
+(`install`). left: the pipx, web and src rows, named, not run; o on a
+djvu or ps wants zathura's other plugins, which no command shows.
+
+next, the source builds. tmux and plan9port are sys's needs, so they
+move from `~/dotfiles/install`; there they come from tarballs in ~/Data,
+which no other user has, so install builds them from upstream at a
+pinned version, ~/Data's copy an override.
+
+what moves from dotfiles, by one test: would another user of sys want
+it? the tmux settings and the rc profile sys's scripts assume, yes; bspwm,
+wallpapers, mpv's keys, yt-dlp and the PATH's order, no.
+`~/dotfiles/install` stays as it is until sys/install has run on a fresh
+machine.
+
+the check: build on a machine missing a row says that row, with how to
+get it; install on a fresh one makes build say nothing.

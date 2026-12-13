@@ -1,0 +1,3 @@
+#!/bin/sh
+# writes down its slot and its words
+echo "$STUDIO l $*" >>"$ASKED"

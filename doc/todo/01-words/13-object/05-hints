@@ -1,0 +1,22 @@
+hints: the objects on the screen, by keyboard
+
+the mouse already names what is under the pointer, and the object lens
+reaches every operation, so this is only the choosing of an object
+by keyboard, the smallest, and the current pane or frame only.
+
+  a key captures the pane and gives each found object a letter, in a
+  popup that redraws the text: a letter is this, Shift look, Alt the
+  paste, so the keyboard reaches the buttons. only a word c resolves is
+  an object, so a mark is a promise, as a link's is. detection stats the
+  disk, so it reads the visible lines and no more.
+
+the marks, where a view draws its own text (ed, fm, the lens, gio's
+terminal); tmux cannot mark another program's cells, so a shell pane is
+marked only inside the popup:
+    underline  found: what a click could make cur
+    pointed    the one a click would take; the chip line names its kind
+    cur        the one chosen, marked apart from the underline
+a chip line on the pane's border, tmux's own @cur, names cur and its kind;
+tmux has no hover event, so it never names what the pointer rests on.
+
+not first: a shell's output is the program's, and the lens is the need.

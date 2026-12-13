@@ -1,0 +1,4 @@
+#!/bin/sh
+# writes down what it asks, and answers y
+echo "$@" >>"$ASKED"
+echo y

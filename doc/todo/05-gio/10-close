@@ -1,0 +1,6 @@
+state: not built
+a middle click closes gio's terminal
+
+a middle click on a terminal tab in gio's window closes it, as a middle
+click closes a tab in a browser. wanted, and thought simple: not looked
+at, so what the click does there today is not known.

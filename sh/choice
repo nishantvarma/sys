@@ -1,0 +1,16 @@
+#!/usr/bin/env -S 9 rc
+
+# choice question options default
+#
+# choice asks the question, its options in brackets, and prints the
+# reply, or the default when the reply is empty. the question goes to
+# stderr, so `{choice ...} is the reply alone.
+
+cue >[1=2]
+echo -n $1 '['$2'] ' >[1=2]
+reply=`{read}
+
+if (~ $#reply 0)
+	echo $3
+if not
+	echo $reply

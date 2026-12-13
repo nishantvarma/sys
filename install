@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+# install
+#
+# makes what sys needs true, the one command here with side effects, and
+# only those it is named for: what needs says is missing, the apt rows in
+# one apt line and the go rows by go install; the rest it names, for each
+# is got by hand. then build, which says what is still missing.
+
+cd "$(dirname "$0")"
+
+apt=()
+go=()
+while read -r need get want; do
+	case $get in
+	apt:*) IFS=, read -ra p <<<"${get#apt:}"; apt+=("${p[@]}") ;;
+	go:*) go+=("${get#go:}") ;;
+	*) echo "install: ${need%.pc} by hand, ${get}, for $want" >&2 ;;
+	esac
+done < <(./needs)
+
+[ ${#apt[@]} -eq 0 ] || sudo apt install -y "${apt[@]}" || exit 1
+for m in "${go[@]}"; do
+	go install "$m" || exit 1
+done
+exec ./build

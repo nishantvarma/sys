@@ -1,0 +1,14 @@
+state: not built
+studio becomes fr, the frame
+
+The frame is the layout of places, slots and tabs, and the docs already
+call it the frame (`doc/design/direction:/frame/`). fr is its name, two
+letters like fm and ed. The command you type stays l (`sh/l`).
+
+what moves: cmd/studio to cmd/fr, the program, its tests and cheatsheet;
+the calls to studio in `sh/spawn`, `sh/p`, `sh/l`, `sh/v`, `sh/r`,
+`sh/e`, `sh/o` and `sh/c`; the build list in `build`; every doc that names
+it (about 175 files mention it).
+
+the check: grep finds no studio left but in this leaf and the history, and
+sh/check passes.

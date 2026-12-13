@@ -1,0 +1,32 @@
+state: done
+a commit's pane comes up and goes
+
+seen in gio's window: a right click on a commit opens a tab that shows at
+once and is gone before it can be read. checkout and cherry-pick are the
+same, and they are the ones that print an error you need to read.
+
+cause, from the table: the commit rows are `spawn -t git show $1`,
+`git checkout $1` and `git cherry-pick $1`
+(`sh/c:/verbs are what each kind can do/`), and a terminal's tab closes when
+its program exits (`sh/spawn:/studio tab new/`).
+nothing holds what git printed. git holds it only when its pager does: with
+GIT_PAGER empty, or output that fits a screen under less -F, it exits at once.
+shown in tmux with the pager off: the pane was gone at 0.3 s. not shown in
+gio itself, only that its tab closes the same way, so what a person's window
+does depends on their git's pager.
+
+the other rows that spawn a terminal hold it: o runs a program as
+`rc -c '$*; pause'` (`sh/o:/test -x/`), and the typed verb ends in pause
+(`sh/on`).
+
+fix, the smallest: the three rows hold what git printed, as o does, by
+`spawn -t sh -c 'git show "$1"; pause' sh $1`, or by a verb that does it
+once for all three. check: a row in `cmd/studio/test/kind_test.go` for what
+each commit row runs.
+
+done: the three rows run `held git ...` (`sh/c:/fn held/`): spawn -t sh -c
+'"$@"; pause', the words as arguments, so a terminal keeps what git printed
+till Return. the check: `cmd/studio/test/kind_test.go:/func TestDo/`, each
+row's exact line, and it fails on the old `spawn -t git`. in tmux with git's
+pager off the pane stayed where it was gone at 0.3 s. not tried in gio's
+window itself.

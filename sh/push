@@ -1,0 +1,23 @@
+#!/usr/bin/env -S 9 rc
+
+# push
+#
+# push pushes the branch of the repository it runs in to its upstream, as
+# the diff's and the log's P do, at the repository's top, in the panel.
+# where the branch and its upstream went apart, as an amend of a commit
+# pushed leaves them, it asks first whether to force it, with lease.
+
+# the counts are asked one at a time, a word each, for an ifs the caller
+# exports, as an rc does a newline alone, would leave one line of two
+# counts one word. with no upstream, both are nothing, and git push says so.
+behind=`{git rev-list --count 'HEAD..@{u}' >[2]/dev/null}
+ahead=`{git rev-list --count '@{u}..HEAD' >[2]/dev/null}
+if (~ $#behind 1 && ! ~ $behind 0 && ! ~ $ahead 0) {
+	r=`{choice 'force?' Y,n y}
+	if (~ $r [yY]) {
+		git push --force-with-lease --force-if-includes
+		exit
+	}
+	exit 0
+}
+git push

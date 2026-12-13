@@ -1,0 +1,63 @@
+the log lens: the commits, a tab beside the diff
+
+the diff is what changed now; the log is what changed before. each is a
+tab of the lens view, source render diff log: the diff draws its changes
+as a tree that folds, and the log its commits, a row each, as a graph,
+git show reading a commit's patch as enter opens it. Tab goes between
+the two (`doc/design/lens:/Tab going back/`). built: ol log,
+the lens's sixth section (`cmd/ol/6-log/01-logged.go:/func logged/`), the
+frame's fourth tab, ol -f log.
+
+prior art
+  gitk      the commit graph: lanes, refs, a commit's files and diff
+  gitlens   a file's history: only the commits that touched it
+  magit     unpushed to the upstream, a section of the status
+
+on cur, as every lens is, built
+  the repository   the graph: each branch a lane, HEAD, origin and main
+                   named on their commits, a row a commit, as gitk and
+                   tig lay one out (`cmd/ol/6-log/06-lanes.go`)
+  a folder, a file only the commits that touched it, one lane
+
+what it takes from the diff, built
+  - the diff keeps one section of history, unpushed: what P pushes, a
+    row a commit, as the log's are
+  - a, against, goes: to see a past state, open its commit in the log
+
+keys, built: the diff's. enter on a commit runs git show in the panel,
+which reads its patch as it opens it, on a file its change there alone
+(`cmd/ol/6-log/10-shown.go`). C A P work here as in the diff, its steps
+(`cmd/ol/5-diff/20-steps.go`), and R reads git again.
+
+decided otherwise than above
+  - enter on a commit shows it: enter opens what a row names everywhere
+    else, and git show is what p does with a hash
+  - a commit is a row, no patch read: gitk, tig and magit read a
+    commit's patch as it opens, as git show does here. Each commit's
+    patch, read up front to a megabyte, held its files, hunks and lines
+    under it, folded; on sys a read was 0.12 s and 1134 rows, where its
+    commits alone are 0.02 s and 8
+  - unpushed holds no patch: on sys, 36 commits ahead of origin, the
+    patches made a read of the diff ten times slower, and its tally
+    theirs
+  - alone, ol's Tab goes back to the lens before, as a frame's does, so
+    of three lenses it reaches two, and the log is named, ol log
+
+what it costs: the newest 300 commits read, a row each and no patch; on
+sys a read is 0.02 s (`doc/design/lens:/the log's two reads/`).
+
+the check: the lens tests (`cmd/ol/test/lens_test.go:/func TestLensLog/` and
+the two after it), on a repository of a merge, origin behind it: its
+graph, and on a file one lane; C, A and P through the diff's spawn, the
+log hearing each, A's amend parting HEAD from origin, a lane each, P's
+force joining them; enter's git show of a commit, a right click's too,
+and on a file's log of the file's change alone; and on a history of 301,
+its word saying it read the newest 300.
+
+later
+  - its tree made again only when a branch moved, as make asks: a stage
+    or a save, which writes the index, reads it all again
+  - alone, a key to turn to the log
+
+not now: a branch's lane picked to check out, rebase, cherry-pick; a
+line's history, gitlens'.

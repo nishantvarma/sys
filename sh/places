@@ -1,0 +1,25 @@
+#!/usr/bin/env -S 9 rc
+
+# places curates the log, as w's wipe asks, for the log outlives what it
+# names. what is gone goes, and a place keeps one line a day, its newest,
+# for m counts a day once (`sh/m:/a day once/`).
+
+ifs='
+'
+log=$HOME/.local/state/sys/log
+if (! test -s $log) exit
+
+keep=()
+newest='$1 ~ /^[0-9]+$/ {
+	a = $0; sub(/^[^ ]* [^ ]* /, "", a)
+	k = a; sub(/:[0-9]*$/, "", k)
+	d = int($1 / 86400)
+	if (!((k, d) in day)) { day[k, d] = 1; print }
+}'
+for (l in `{tac $log | awk $newest}) {
+	p=`{echo $"l | sed 's,^[^ ]* [^ ]* ,,; s,:[0-9]*$,,'}
+	if (test -e $"p) keep=($"l $keep)
+}
+
+{ for (l in $keep) echo $"l } > $log^.^$pid
+mv $log^.^$pid $log

@@ -1,0 +1,48 @@
+every piece a program alone, a short name each
+
+composition is sys's core: small programs, plain text between them, each
+started alone in any terminal, as ed and fm are. studio, the program,
+only lays them out (`doc/design/studio:/studio, the program, only lays/`).
+the lens ran only inside it, as studio show; it is ol now. the change:
+each that a person runs becomes a program of its own, with a name as
+short as ed's and fm's, and studio's frame starts those programs as it
+starts ed -f and fm -f.
+
+the names
+	ed     the editor, as now
+	fm     the file manager, as now
+	ol     the outliner: a thing's parts as rows that fold, the render
+	       lens alone. it replaces sh/outline, which is tree | less,
+	       leaving out what git ignores, as its --gitignore did
+	v      a verb, as e is, not a program: it shows the frame's diff
+	       tab, else ol diff below (`sh/v`)
+  a name a person types is a program's; a library keeps its package name:
+  outline, view, tty, picture. no name hides a common command; ol and v
+  clash with none on this PATH.
+
+each runs alone
+	ol README.md       its parts, folding; q quits
+	v                  the diff of the repository cur is in
+	ol log             its commits, the graph
+	ed -f and ol -f follow cur, as fm -f does: the frame's tabs
+  so the lens view's tabs are programs the frame starts: source ed -f,
+  render ol -f, diff ol -f diff, log ol -f log; Tab and the tab line as
+  now.
+
+done: the lens's Tab runs l last, as ed's does (`cmd/ol/9-run/09-tab.go`); ol
+takes a thing to show, and follows cur only with -f, as fm does; ol -p
+prints the tree once as text (`cmd/ol/9-run/10-print.go`); the window lays out
+the frame it is given, studio slots | window -studio; and the lens left
+studio as ol, and sh/outline went.
+
+the git split falls out (`doc/design/direction:/What falls out/`): the act
+rule covers the acts that were its only reason, so ol keeps the diff and
+the log, its sections 5 and 6 (`doc/todo/04-studio/16-log`).
+
+stays a library: outline palette picture state tabs tty view vt watch.
+each has a text front already where one is wanted, c and m for state, l
+for tabs, or nothing to compose. vt as a terminal waits: st is the
+terminal.
+
+the check: a table, each program started in a bare terminal outside
+tmux and outside a frame, to the first screen it draws.

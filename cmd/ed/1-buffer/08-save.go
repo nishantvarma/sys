@@ -1,0 +1,17 @@
+// save refuses when the file has changed since ed last read or wrote it:
+// R reads it, and then u brings the buffer back over it. A file that is
+// gone is written anew.
+func (b *buffer) save() error {
+	on, err := os.ReadFile(b.path)
+	if err == nil && sha256.Sum256(on) != b.disk {
+		return errors.New("changed on disk — " +
+			"R reads it, u brings yours back")
+	}
+	data := b.bytes()
+	if err := put(b.path, data); err != nil {
+		return err
+	}
+	b.disk = sha256.Sum256(data)
+	b.dirty = false
+	return nil
+}

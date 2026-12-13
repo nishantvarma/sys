@@ -1,0 +1,5 @@
+#!/bin/sh
+# drops program's row from a hunk, and writes a message if none is there
+sed -i '/^+  program/d' "$1"
+grep -q '^[^#]' "$1" ||
+	echo the selection >"$1"

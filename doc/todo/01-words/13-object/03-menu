@@ -1,0 +1,55 @@
+state: done
+the menu: the kind's table, and where it is shown
+
+the table is one, in c, and the object lens shows it (`04-object`): no menu
+is drawn of its own. each entry is a verb sys has, run as it would be
+typed, and its place is the host's: an opener goes to a normal viewer
+below the shell, or in a frame to studio's slot.
+
+    kind    operations (a * moves or destroys state, and asks)
+    commit  show, paste at prompt, copy hash, checkout *, cherry-pick *
+    line    open, edit, render, diff, log, paste, copy address,
+            rename *, delete *
+    file    the line's
+    dir     open in fm, diff, render, log, paste, copy, rename *, delete *
+    url     open, paste, copy url
+
+  - the first entry is the default, what a right click does
+  - a * asks, y or n, in the lens; delete leaves cur at the parent
+    (`doc/design/pronoun:/rm, making nothing/`); rename and delete are
+    fm's r and d, copy its c, the verb shown where a key has it
+  - one more entry, type a verb: a line on this object, bare meaning cur,
+    so `r` or `git blame` with the object appended, its output in a normal
+    pane (`doc/todo/01-words/11-row`)
+  - paste puts the word at the shell's prompt for flags and pipes,
+    Return yours (`p -a`)
+  - the table is listed once; the right click, the keys and the object
+    tab read it
+
+a row is a look or a do: a look names a lens, render diff or log, and a do
+is a line of rc. c lands a look once (`sh/c:/fn lens/`): in a frame the
+lens view's tab turns to it, else a viewer opens below; so the log needs no
+l, which fails outside a frame, and ol alone turns to the lens in place
+(`04-object`). v on a commit shows its patch, not the repository's
+changes: the kind picks what a verb does.
+
+done: the table, listed once, in c, each entry a key, a * where it
+asks, a name and the rc that does it, which c -v lists and c -x runs
+(`sh/c:/-v prints/`); the right click runs its first, and the object tab
+lists it, each through p -v
+(`sh/p:/a look hands the word on/`). a line's first is open, not edit:
+o owns which program opens a file, so edit first would send a right
+click on a pdf or an html file to ed, where today o opens it in its own
+viewer; a file that runs is still read, by e, as p reads it. rename is
+mv at the shell's prompt, its second noun typed there.
+
+not built, on purpose: a menu drawn by each host. tmux's display-menu on
+the prefix's i, with confirm-before for the * and command-prompt for the
+typed line, and an overlay in gio's window were built and taken out. they
+drew the table a second time, so each host needed its own tests and its
+own look, and in tmux the key said nothing when no word had been said, so
+it could not be seen to work. the object lens is the menu, a tab in a
+frame and `ol object word` outside one. a menu at the pointer may come
+back as a modifier on the right click: a hold would be timed by gio and
+not by tmux, which sees only a button's down and up
+(`doc/design/mouse:/chord/`).

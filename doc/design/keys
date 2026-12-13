@@ -1,0 +1,107 @@
+keys: a plain editor's, said by name, and one set for reading
+
+A key means one thing in every text, whatever edits it: what it means in
+a plain editor, a browser's text box or gedit. Each is an idea every
+editor has, and the view hands it on by name, as it hands on a click.
+
+	arrows      a rune, a line; with ctrl a word
+	home end    the line's start, its end; with ctrl the text's
+	pgup pgdn   a page
+	shift       on any of these: the anchor stays, and the selection
+	            grows or shrinks to where the caret goes
+	backspace   the rune before the caret, and delete the one after, or
+	delete      what is selected; with ctrl a word
+	ctrl-a      all
+	ctrl-x c v  cut, copy, paste, through X's clipboard
+	ctrl-z y    undo, redo
+	ctrl-s      save
+
+A word is a run of letters, digits and _, or of other marks, blanks
+between (`lib/tty/6-line/05-class.go:/func Class/`). Ctrl's step goes a word
+along the line and stops at its start and end, crossing the break only from
+there, as a plain editor's does.
+
+The case, carried through: the caret at the start of Its lines ran short.
+
+	shift-right        I is held
+	ctrl-shift-right   Its and the space after it
+	shift-end          the line, but its break
+	X                  X is the line
+	home, delete       the line is empty
+
+The name is the message
+  A view names a key and what is held with it: C- for ctrl and S- for
+  shift, ctrl first, C-S-RIGHT (`lib/tty/1-key/05-held.go:/func Held/`). tty
+  reads them from the bytes a terminal sends, as xterm sends them, which st
+  does once a program asks, as ed does (`lib/tty/2-code/01-codes.go:/KeysOn/`),
+  and backspace is the terminal's erase, as stty says it, the other of ^H
+  and ^? being ctrl and backspace
+  (`lib/tty/4-term/03-erases.go:/func erases/`); gio reads them from its
+  window's events (`cmd/gio/9-window/23-keyname.go`). A program binds the names
+  and never the bytes, so a key reaches it alike from a terminal, a window or a
+  test, and a name it has no use for is nothing
+  (`doc/design/view:/ideas, by name/`).
+
+The caret sits between runes
+  So do a selection's two ends, and what lies between them is held, so
+  one shift and arrow holds one rune. A modal editor's normal mode sits
+  on runes instead, its caret holding one, and there the same keys mean
+  the same ideas in its terms: shift-right holds the caret's rune and the
+  next. ed's insert is a plain editor's (`doc/design/ed:/in insert the ends/`),
+  and its normal reads these keys too, but backspace, which is insert's.
+
+A prompt's line is a text too
+  ed's / and :, and fm's asks, edit their line by these keys, on the
+  terminal and in gio's window alike, through one function
+  (`lib/tty/6-line/02-edit.go:/func Edit/`): the arrows, home and end, ctrl's
+  words, backspace and delete, a paste, ctrl-v's too. A line holds no
+  selection, so shift, ctrl-a, ctrl-x and c, and ctrl-z and y are a
+  text's.
+
+One set for reading
+  A view reads and ed types (`doc/design/direction:/The view, emerging/`).
+  The view's reading set is its own table, which its dispatch reads and
+  every program's ? lists first, fm's and the lens's
+  (`lib/view/7-keys/05-reads.go:/var reads/`). Each key means what it meant
+  in ed's table and fm's, counted there before it moved:
+
+	g G         first and last: ed's line, fm's file, the view's row,
+	            or a picture's top and bottom
+	j k         down and up a line, or a row
+	pgup pgdn   a page
+	/ n N       search, as typed, then the next match and the one
+	            before, round: ed in its text, a view in its rows
+	y           copy: ed the selection, a view the address of the
+	            cursor's row, where it names a place, as a middle click
+	            sends it
+
+  enter ? q Tab are each program's own, in its table, and mean one
+  thing everywhere: open what the row names, the keys, done here, and
+  back. Done in a frame is back to fm, from a lens and from ed, and in fm,
+  twice, the frame's end (`cmd/studio/cheatsheet:/the keys/`). Esc is the way
+  out of what is read, a lens's to fm; ed, which types, is the exception
+  (`doc/todo/04-studio/05-keys:/esc in ed/`).
+
+  fm's g went to its first file, past . and ..; the view's goes to the
+  first row, ., as G goes to the last, and a first visit still lands
+  past them (`cmd/fm/3-main/17-land.go`). A key that asks a line, as / asks
+  what to find, says so in the table: on the terminal the view asks it
+  at its bottom line, and in gio's window, where the view has no
+  terminal, the window asks it and hands it back with the key
+  (`cmd/gio/3-model/09-pressed.go:/Asks/`).
+
+  An outline adds its folds, l and h, in and out, as fm's are, and L and H,
+  every part whole and every part folded; h on a top row that shows no less
+  is the program's, and a lens goes out to fm on it
+  (`lib/view/2-tree/43-outermost.go`). e edits the row, in fm and in a lens;
+  c, o and z are fm's acts and no view's (`doc/design/pronoun:/fm's keys/`).
+  A kind's own table follows the view's in ?: fm's file acts, the diff's A C
+  P d E R s u, the log's A C P R, and every lens's
+  (`cmd/ol/8-keys/02-lenskeys.go:/func lensKeys/`). A git lens's table is
+  the steps, A C P, which run in the panel, then its own, each in fm's
+  order, the letters as a reader looks them up
+  (`cmd/ol/5-diff/12-diffkeys.go:/var diffKeys/`).
+
+Not here
+  ctrl and home in st: st has no row for it in its config.h, and sends
+  home.

@@ -1,0 +1,6 @@
+state: not looked at
+ed's edge cases, tested thoroughly
+
+ed seemed a bit off, to its user. no case was named and no cause looked
+for, so this is a bug unverified: write the edge cases of each key as a
+table, run them, and the ones that fail are the bugs.

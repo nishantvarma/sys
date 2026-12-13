@@ -1,0 +1,3 @@
+#!/bin/sh
+# writes down its name, what it is asked and what it is given
+echo "${0##*/}" "$@" "$(cat)" >>"$ASKED"

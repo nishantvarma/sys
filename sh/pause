@@ -1,0 +1,9 @@
+#!/usr/bin/env -S 9 rc
+
+# pause waits for Return under a green [continue], so a terminal holds
+# what its command printed until it is read.
+
+bracket -n green continue
+stty -echo
+read
+stty echo

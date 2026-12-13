@@ -1,0 +1,32 @@
+state: not built
+after: cur
+one command a verb: v folds into r, p goes
+
+v shows a thing's changes and r reads it in the outline, both through ol
+(`sh/v`, `sh/r`): r -d is the changes lens, and r -i the object lens, the
+kind and its verbs as c -v says them (`sh/c:/-v prints/`). r -h is
+the thing's history, the commits that touched it, ol's log lens; -h is not
+help here, for no command of sys has it: a script's help is its first lines,
+and a view's is ?.
+
+r prints, always, as c, f, s and m do: text, a part a line, each ending in
+its address, which is what ol -p prints now
+(`cmd/ol/cheatsheet:/the tree once, as text/`). It opens no view: ol shows
+one, and l turns a frame's tab to it. r -i is inspect, and i is short for it
+(`doc/todo/01-words/04-inspect`). fm's right and v open their view
+through r and v today, and open it themselves then.
+
+p goes. Its three jobs are the three buttons (`doc/design/mouse`): left
+is select, c; right is open, o, which asks c -k and dispatches on the
+kind (`doc/todo/01-words/13-object/02-dispatch`); middle is paste at the
+shell's prompt, which the frame's hand does. p -v key is c -x, a row of
+the kind run by key. Text found on screen may not run: o takes the first
+row that asks nothing first, and a word reaches it in a pane option,
+never in a command line (`sh/p`). p's letter is then free for paste.
+fm's keys follow (`cmd/fm/3-main/10-bind.go`).
+
+open: a click on a program, or on a script, runs it or edits it. Proposed: it
+edits, for text on a screen may not run, and o at the prompt runs it.
+
+the check: the callers of v and p run the one command, and the tests of
+ol and fm pass.

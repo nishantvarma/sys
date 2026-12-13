@@ -1,0 +1,72 @@
+object: what a click names, and a lens to act on it
+
+an object is an address and what it is: a commit, a file, a url on the
+screen. a click names a place (`doc/todo/04-studio/14-click`) and the
+place has no kind, the one fact that picks its operations. p finds it by
+trying, a url, a file that runs, a file, a commit
+(`sh/p:/a look hands the word on/`), and o by an extension. so the kind
+is found where a verb runs and nowhere a view could ask: ed and fm
+cannot say what is under the cursor, only act on it.
+
+a kind here is not a view's kind, how a thing is drawn
+(`doc/design/view:/Kinds, never looks/`).
+
+the idea is Smalltalk's, without its machinery. there the object holds
+its methods and a click pops the menu of what you can do to it. sys has
+no stored objects and takes the want only: the object is the text, as in
+Oberon and the plumber; its kind is looked at, never stored; and the
+verbs are a table beside the keys, as a view's acts are
+(`doc/design/keys:/One set for reading/`).
+
+the gestures, and no mini studio in any of them:
+
+    left click   this        cur, nothing opens
+    right click  look        the default thing, what p does now: the
+                             kind's first entry; a viewer, nothing more
+    middle       do          the word at the prompt
+
+no gesture draws a menu of its own: the kind's operations are the object
+lens, `ol object word`, which a frame shows as its fifth tab, object, the
+list of what can be done, the delete among it, and a row to type a verb
+on the object. studio's other tabs, source render diff log, are the
+lenses already, so none is repeated. a menu drawn by each host was built,
+as tmux's display-menu on the prefix's i and as an overlay in gio's
+window, and taken out: it drew the one table a second time, and its key
+could not be seen to work (`03-menu`).
+
+a shell is a line system, good for a word with flags and bad for picking,
+so the lens does the picking and the shell is left to what it is good at.
+
+the host decides where an operation lands and nothing else: an opener in
+a plain shell goes to a normal viewer below it, in a frame it asks studio,
+which lands it in its slot, as `e` and `o` do now
+(`doc/design/mouse:/In a frame/`). no new dispatch.
+
+the case, carried through, a line of a note:
+
+    3f2a9c1 fixed sh/o:24, see https://example.org
+
+    text                kind     look (right)
+    3f2a9c1             commit   git show
+    sh/o:24             line     ed at 24
+    https://example.org url      the browser
+
+    the lens    commit   show, paste, copy hash, checkout *, cherry-pick *
+                line     open, edit, render, diff, log, paste, copy,
+                         rename *, delete *
+                url      open, paste, copy url
+
+the steps, in the order they are built, each a leaf: 01-kind,
+02-dispatch, 03-menu, 04-object, 05-hints, 06-ed, 07-fm.
+
+the check: one table, each text to its exact kind and the kind's
+operations in order, then p's and ed's each kind to the program that
+opens it. and one day lived: the default thing you wanted per kind. it is
+wrong if that depends on which program printed the word (a folder wants
+its diff after git status and its render after ls): then the gesture
+chooses the default, not the kind.
+
+not now: kinds by content, a number or a colour; objects in pixels, an
+image's parts found by a detector, which is
+`doc/todo/04-studio/12-render`'s image and a model of its own; a viewer
+inside the lens; and a shell of our own.

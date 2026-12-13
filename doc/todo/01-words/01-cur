@@ -1,0 +1,40 @@
+state: done
+cur holds any address, a url and a commit too
+
+Handed a url or a hash, c printed it and cur stayed on the thing before
+(`sh/c:/that has none comes back raw/`), so the next verb acted on the wrong
+one. cur holds whatever has a kind, and a verb the kind has no row for
+refuses, as p says no object (`sh/p:/no object/`). What changes:
+
+    kind     c          r        r -d       e        o
+    dir      -          -        -          refuses  -
+    url      the url    refuses  refuses    refuses  the browser
+    commit   full hash  refuses  its patch  refuses  git show
+
+the edges:
+  - HEAD, or a branch, is held as its hash, so it does not move.
+  - only a path has a line: http://localhost:8000 is read as line 8000 by c,
+    m, places and `lib/outline/3-note/03-address.go`.
+  - wipe keeps only files (`sh/places:/test -e/`); it keeps these too.
+  - bare fm, where cur is no path, opens the folder you are in
+    (`cmd/fm/3-main/23-here.go:/func here/`).
+
+decided: an address is where, then what, always. A hash means nothing outside
+its repository, so cur keeps repo:hash, as it keeps path:line, and c prints
+the hash, as it prints the path without its line. A new kind of thing is held
+the same way, and the form does not change.
+
+done: c holds whatever has a kind and prints the thing alone
+(`sh/c:/said is what c prints/`), and reads repo:hash back, so c `{c -} goes
+back to a commit from any folder. c -n, which holds nothing, keeps the name
+HEAD. o opens a url and a commit, and v shows a commit's patch, each by c's
+table, git in the commit's repository.
+
+not yet, for nothing needs it: the refusals, so e and r take a url for a
+file's name; the port in m and wipe, for no url is marked; and ol, which says
+no such file.
+
+the check: a rule a test in `cmd/studio/test/kind_test.go`, what c holds
+(`/func TestHeld/`) and says (`/func TestBare/`), and what is shown
+(`/func TestShow/`), where (`/func TestShowWhere/`); bare fm in
+`cmd/fm/test/fm_test.go:/func TestHere/`.

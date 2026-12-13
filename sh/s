@@ -1,0 +1,7 @@
+#!/usr/bin/env -S 9 rc
+
+# s [flag]... pattern [path]...
+#
+# s searches the files' text with rg, as f finds their names.
+
+rg $*

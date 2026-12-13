@@ -1,0 +1,15 @@
+state: undecided
+the diff on a clean tree is still a place to act
+
+with nothing changed the diff shows "no change since the last commit"
+and nothing can be selected, so a commit already pushed, the one to
+amend, is not on screen. the diff is the platform where a thing is
+selected and the verbs act on it, empty or not.
+
+what to show is the decision:
+
+  1  the working changes first, "now", then the last commits under it,
+     each folding out into its diff, as gitk does
+  2  how many commits: the unpushed ones and a few above
+  3  the scope follows the selection: the repository, a folder, a file
+  4  the log lens goes, its history moving into the diff

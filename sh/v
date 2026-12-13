@@ -1,0 +1,25 @@
+#!/usr/bin/env -S 9 rc
+
+# v [name]
+#
+# v shows what git holds changed in the repository cur is in, or the
+# name given is in: the lens's diff (`cmd/ol/5-diff/01-diffed.go`), whose
+# keys stage, discard, commit, amend and push (`cmd/ol/cheatsheet:/the keys/`).
+# a commit's change is its patch, which git shows. fm's v runs it.
+
+ifs='
+'
+
+n=`{c $*}
+if (~ $#n 0) exit
+
+if (! ~ $"n /*) {
+	if (~ $#* 0) *=`{m 0}
+	exec c -x $"* s
+}
+
+# in a frame the lens view's diff tab shows it, for it runs ol -f diff,
+# as e's source tab does. out of a frame studio fails, and the diff opens
+# below, q leaving it.
+if (studio tab diff >[2]/dev/null) exit
+spawn -t ol diff $"n

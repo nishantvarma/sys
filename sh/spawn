@@ -1,0 +1,52 @@
+#!/usr/bin/env -S 9 rc
+
+# spawn [-t] command [arg...]
+#
+# spawn starts a program in a window of its own, titled verb:file for the
+# window manager. -t starts it in a terminal: in a frame a tab of its
+# panel, in tmux a pane, and else an st window. spawn asks for a pane and
+# never says where; tmux lays it out (tmux/conf).
+
+ifs='
+'
+
+# the window is the one whose pid column is the program's, polled for
+# rather than slept on, so a window is titled as soon as it shows and a
+# slow one still in time. the last word is the noun: e puts ed's +line
+# between the verb and the file, and tar its -xf.
+fn title {
+	win=() tries=(1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1)
+	while (~ $#win 0 && ! ~ $#tries 0) {
+		win=`{wmctrl -lp | awk -v pid=$1 '$3==pid{print $1; exit}'}
+		if (~ $#win 0) { sleep 0.1; tries=$tries(2-) }
+	}
+	shift
+	verb=st
+	if (! ~ $#* 0) { verb=$1; shift }
+	f=`{pwd}
+	if (! ~ $#* 0) f=$*($#*)
+	if (test -f $f) f=`{realpath $f}
+	if (! ~ $#win 0) wmctrl -ir $win -T $verb:$f
+}
+
+if (~ $#* 0) exit
+
+term=()
+if (~ $1 -t) {
+	shift
+	# in a frame a terminal's program opens as a tab of its panel; out
+	# of one studio fails, and it opens beside (doc/design/lens)
+	if (studio tab new $* >/dev/null >[2=1]) exit
+	if (! ~ $#TMUX 0) {
+		dir=`{pwd}
+		tmux split-window -c $"dir $*
+		exit
+	}
+	term=st
+}
+
+# both run on in the background. & sets no status, so spawn sets its own,
+# or a test above would decide it.
+$term $* </dev/null >/dev/null >[2=1] &
+title $apid $* </dev/null >/dev/null >[2=1] &
+status=0

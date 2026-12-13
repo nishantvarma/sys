@@ -1,0 +1,8 @@
+#!/usr/bin/env -S 9 rc
+
+# cue prints a green >, the mark before each question that choice and
+# prompt ask.
+
+tput setaf 2
+echo -n '> '
+tput sgr0

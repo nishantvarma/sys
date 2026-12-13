@@ -1,0 +1,56 @@
+studio: the idea, in five lines
+
+Built on sys, not beside it
+  The studio is ed, fm and the rest of sys; studio, the program, only lays
+  them out (cmd/studio/frame). ed edits a thing, fm moves between things, tty
+  is the terminal both stand on, and tangle stitches a page from its parts.
+  A lens shows a thing one way. What is typed is ed's
+  (`doc/design/todo:/typed at rest/`); each other way to see it is a lens, a
+  program that follows cur, its render, its diff and its log, and ed and
+  the lenses take turns as the tabs of one slot, the lens view
+  (`doc/design/lens`). Each lens is derived from the thing, never typed.
+  A need goes into one of those first, as a few lines, and becomes a new
+  piece only when it fits none of them. The terminal pane runs fm and ed
+  as they are; the thing every lens is on is fm's cur, which c names
+  (`README.md:/One current thing/`).
+
+  1  a thing is a file or a folder
+  2  a lens shows a thing          render, graph, run, diff
+  3  an id joins the lenses
+  4  the terminal acts, and a view on what it shows; either writes a
+     file a lens shows (`doc/design/lens:/the act rule/`)
+  5  nothing reads a lens          a lens reads the thing, never another
+
+The todo is where it starts (`doc/design/todo`): the things you mean to do,
+as a tree, in the order you do them. All five lines hold there already:
+its nodes are files and folders, its walk is a lens, an id is the path
+down, ed types the state, and a card's tally is read from the folders.
+What the studio can take from it, still open: `doc/todo/04-studio/06-entry`.
+
+The case, carried through, as it stood: medium/page/py, node
+  medium/page/ was the studio's own source: the renderers, their check, a
+  README. The lens drew it in the terminal; it is gone since, its Python
+  reader moved into ol (`doc/todo/09-programs/02-tablet`).
+
+  thing     page/py : node                             the id
+  source    node as written, lines 311..328            nothing makes it
+  render    def node(d, lines, marks)  18, 1 in 6 out  page/py
+  graph     held -> node -> esc heading held hover skyline source
+            held calls node again: a tree, so a cycle  ast, one file
+  run       45 checks, 0 failed                        node run.mjs
+  diff      node before the refactor, +12 -11          difflib
+
+  folder    the same thing one level up: lens = rows | changes
+
+A new idea fits if it is a lens on a thing, or a verb the terminal runs.
+If it is neither, it does not belong.
+
+Not built: follow (callers and callees at the edge), the graph, the run lens.
+After the goal: follow. It needs no new lens; it is the join of diff and
+graph. Then: run, starting with tests, which already write a file.
+
+Open
+  - a trace needs something to run: a test, a script, a request.
+
+See `doc/design/view`, a program and its view; ~/src/shelf/design, the page's
+side; and `doc/todo/04-studio`, what is open of the studio.

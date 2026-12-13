@@ -1,0 +1,8 @@
+state: done
+fm: a row is an object
+
+a row's kind is its type, c's table (`sh/c`), and fm already looks with
+enter and a right click, and hands the path to the shell with a middle
+click. it needs nothing more: the object lens follows cur, and in fm the
+row under the cursor is cur, so the object tab shows the row's operations
+(`04-object`).

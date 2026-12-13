@@ -1,0 +1,18 @@
+#!/usr/bin/env -S 9 rc
+
+# step [-ab] word...
+#
+# step marks a step of a longer script, its words in yellow brackets, as
+# v and w do: -a puts a blank line above it, and -b one below.
+
+a=() b=()
+while (~ $1 -*) {
+	~ $1 -*a* && a=1
+	~ $1 -*b* && b=1
+	shift
+}
+
+if (~ $a 1) echo
+bracket yellow $*
+if (~ $b 1) echo
+true

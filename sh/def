@@ -1,0 +1,36 @@
+#!/usr/bin/env -S 9 rc
+
+# def word [address]
+#
+# def goes to where a go word is defined. the word's first match on the
+# address's line, cur's by default, or in its file when it has no line, is
+# handed to gopls, and the place it names is said to c, so every view
+# that follows cur goes there. it moves cur, as a click does, and
+# records nothing: a visit is e's and b's (sh/m:/-v records/). what it
+# cannot find it says in a line, and cur stays.
+
+ifs='
+'
+
+fn fail { echo def: $* >[1=2]; exit 1 }
+
+# cur carries a line and no column, so the word is said, never guessed.
+if (~ $#* 0) fail which word?
+word=$1
+addr=$2
+if (~ $#addr 0) addr=`{m 0}
+file=`{c -n $addr}
+line=`{echo $addr | sed -n 's,^[^:]*:,,p' | sed 's,[^0-9].*,,'}
+
+if (! which gopls >/dev/null) fail no gopls
+if (! ~ $"file *.go) fail $"file is not go
+
+# gopls counts a column in bytes, as 9's awk does.
+find='(l == "" || FNR == l) && (i = index($0, w)) { print FNR ":" i; exit }'
+at=`{awk -v 'w='$word -v 'l='$"line $find $file}
+if (~ $#at 0) fail $word is not on $addr
+
+to=`{gopls definition $"file^:^$"at >[2]/dev/null |
+	sed -n '1s,^([^:]*:[0-9]*):.*,\1,p'}
+if (~ $#to 0) fail no definition of $word
+exec c $to
