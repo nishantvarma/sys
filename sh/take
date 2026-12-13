@@ -1,0 +1,79 @@
+#!/usr/bin/env -S 9 rc
+
+# take [-c] path...
+#
+# take moves what the paths name into gone, this window's folder of what was
+# lost last, in place of what was there; -c copies the next one, for a text
+# about to change.
+#
+# a word and a key lose things by take alone, so each is undone the same way
+# (doc/design/language.md).
+#
+# what is in gone already goes for good, and so gone itself is emptied. a path
+# that is not there went with its folder.
+#
+# where one cannot go none does (sh/together), and gone is as it was.
+#
+# take says where each is now, a line each, or - for good.
+
+ifs='
+'
+
+gone=`{c -w gone}
+new=$gone^.^$pid
+last=() # what is in gone already
+moved=$gone # what goes, and all in it goes along
+go=() # each as together takes it
+went=()
+
+# a folder in gone that lets nobody write is still to be emptied
+fn empty {
+	if (/usr/bin/test -d $1 -a ! -L $1)
+		/usr/bin/find $1 -type d -exec chmod u+rwx '{}' +
+	/usr/bin/rm -rf $1
+}
+
+while (! ~ $#* 0) {
+	how=(mv -T)
+	name=()
+	if (~ $1 -c) { how=(cp -pLT); shift }
+
+	switch ($1) {
+	case $gone $gone/*
+		if (~ $how(1) mv) last=($last $1)
+	case $moved $moved^/*
+	case *
+		if (test -e $1 || /usr/bin/test -L $1) {
+			name=`{basename $1}
+			# these is a file named by its window, and so is the
+			# text ed holds unsaved, which goes by its note's name
+			if (~ $1 */sys/these/*)
+				name=`{basename `{dirname $1}}
+			if (~ $1 */sys/text/*)
+				name=`{basename `{unsaved}}
+
+			# a second note is note.2
+			as=$name
+			n=1
+			while (~ $new/$name $go) {
+				n=`{echo $n | awk '{ print $1 + 1 }'}
+				name=$as.$n
+			}
+
+			if (~ $how(1) mv) moved=($moved $1)
+			go=($go $how $1 $new/$name)
+		}
+	}
+	if (~ $#name 0) went=($went -)
+	if not went=($went $gone/$name)
+	shift
+}
+
+# what was gone before goes only once this is safe
+if (~ $#go 0) for (i in $last) empty $i || exit 1
+if not {
+	mkdir -p $new
+	together $go || { /usr/bin/rmdir $new; exit 1 }
+	empty $gone && /usr/bin/mv -T $new $gone || exit 1
+}
+for (i in $went) echo $i

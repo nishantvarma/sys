@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+
+# build [program]...
+#
+# build makes bin/: the scripts in sh/, and the programs, all of them or
+# those named.
+
+cd "$(dirname "$0")"
+
+# -- needs --
+
+# a need that is missing stops nothing here, and install is what gets it. the
+# window waits for its C headers, the .pc rows, and the rest is built without
+apt=() headers=true
+while read -r need get want; do
+	echo "build: no ${need%.pc}, for $want" >&2
+	[ "$need" = "${need%.pc}" ] || headers=false
+	case $get in
+	apt:*) apt+=("${get#apt:}") ;;
+	*) echo "	by hand, $get" >&2 ;;
+	esac
+done < <(./needs)
+if [ ${#apt[@]} -gt 0 ]; then
+	echo "build: ./install, or sudo apt install ${apt[*]}" >&2
+fi
+
+# -- layers --
+
+# only layer pattern dir... stops the build where a layer but that one holds
+# the pattern. go cannot refuse it, for tangle makes a program's layers one
+# package
+only() {
+	local layer=$1 pattern=$2 stray
+	shift 2
+	stray=$(grep -rnE --include='*.go' --exclude-dir="$layer" \
+		"$pattern" "$@") || return 0
+	echo "build: only $layer may hold $pattern:" >&2
+	echo "$stray" >&2
+	exit 1
+}
+
+# ed's text is reached through its buffer's functions, never by its lines
+only 1-buffer '\.lines' cmd/ed/[0-9]-*
+
+# X is a view's, so a program tells its view what to copy
+only 4-view 'tty\.(Put|Get)\(' cmd/{ed,fm,ol}/[0-9]-*
+
+# -- scripts --
+
+mkdir -p bin
+cp sh/* bin/
+
+# a name in bin/ that nothing here makes any more is stale, and goes
+for f in bin/*; do
+	name=${f#bin/}
+	[ -e "sh/$name" ] || [ -d "cmd/$name" ] || rm "$f"
+done
+
+# -- tangle --
+
+go build -o bin/tangle cmd/tangle/main.go || exit 1
+
+for root in {cmd,lib}/*/_*.go; do
+	(cd "$(dirname "$root")" && ../../bin/tangle) || exit 1
+done
+
+# -- programs --
+
+[ $# -gt 0 ] || set -- ed fm fr ol tangle window
+programs=()
+for p in "$@"; do
+	[ "$p" = window ] && ! $headers || programs+=("./cmd/$p")
+done
+[ ${#programs[@]} -gt 0 ] || exit 0
+
+# each package is named, for ./... would take in the chunks, which are none
+go vet $(go list -deps "${programs[@]}" | grep '^sys/') || exit 1
+go build -o bin/ "${programs[@]}"

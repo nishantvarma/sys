@@ -1,0 +1,6 @@
+/bin/
+/cmd/ed/main.go
+/cmd/fm/main.go
+/cmd/fr/main.go
+/cmd/ol/main.go
+/cmd/window/main.go

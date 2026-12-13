@@ -1,0 +1,66 @@
+#!/usr/bin/env -S 9 rc
+
+# carry verb word takes command flag [address...] place
+#
+# x and y are carry: the command, mv or cp, takes the files and folders, or
+# those a pipe brings, into the folder named, or one to a new name, and the
+# last is this from then on.
+#
+# what is there already is left, and the verb says so and carries none, as it
+# does where one of them cannot go (sh/together).
+#
+# word is the verb in full, for it to ask with, and takes is what it can act
+# on (sh/nouns).
+
+ifs='
+'
+
+who=$1
+word=$2
+takes=$3
+do=($4 $5)
+*=$*(6-)
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+if (~ $#* 0) fail 'where to?'
+
+place=$*($#*)
+what=()
+while (! ~ $#* 1) { what=($what $1); shift }
+
+# a word alone is the place
+if (~ $#what 0 && ! /usr/bin/test -p /dev/stdin)
+	fail $word what to $place^'?'
+
+from=`{nouns $who $takes $what | awk 'NR % 5 == 3'}
+if (~ $#from 0) exit 1
+
+# a place is a noun, or else a new name, which no word of ours is
+if (~ $place %*) fail it is no folder: $place
+at=`{c -l $who $place >[2]/dev/null}
+if (~ $#at 0 && ~ $place - ']' '[') exec c -l $who $place
+if (~ $at(1) line url || ! ~ $#from 1 && ! ~ $at(1) folder)
+	fail it is no folder: $place
+if (~ $at(1) file folder program) place=$at(3)
+
+# every place is looked at before the first thing goes
+all=()
+go=() # each as together takes it
+for (f in $from) {
+	to=$place
+	if (~ $at(1) folder) to=$place/^`{basename $f}
+	if (test -e $to || /usr/bin/test -L $to || ~ $to $all)
+		fail it is there already: $to
+	if (~ `{realpath -ms $to} $f/*) fail it cannot hold itself: $f
+	all=($all $to)
+	go=($go $do $f $to)
+}
+
+why=`{together $go >[2=1]}
+if (! ~ $#why 0) fail $why
+
+for (to in $all) {
+	c $to >/dev/null
+	c -a
+}

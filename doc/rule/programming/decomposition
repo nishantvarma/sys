@@ -1,0 +1,12 @@
+split a function where it holds two ideas, not where it is long. a piece
+is worth its name when the caller then reads as an outline.
+
+the test: name the piece in plain words, without "and". no such name,
+and it was one idea: leave it whole.
+
+a split that worked leaves the longest body shorter, the nesting
+shallower, and the whole no longer than it was.
+
+length only says where to look. take its limit from a gap in your own
+tree, not from taste: three functions at 59 statements or more, the next
+at 44, so 50.

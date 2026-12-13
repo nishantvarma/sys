@@ -1,0 +1,4 @@
+#!/bin/sh
+# runs its command, as pause does, and writes down that it waited
+"$@"
+echo pause >>"$ASKED"

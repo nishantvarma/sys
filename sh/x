@@ -1,0 +1,29 @@
+#!/usr/bin/env -S 9 rc
+
+# x address... place
+# ... | x place
+# x %name...
+#
+# move: files and folders to a place (sh/carry).
+#
+# of what runs, its slot shows these tabs, side by side, and no others. your
+# keys stay where they are, unless you leave their tab out. x says the address
+# it moved, of tabs the first.
+
+ifs='
+'
+
+if (~ $1 %*) {
+	said=()
+	names=()
+	for (i) {
+		at=`{c -l x $i}
+		if (~ $#at 0) exit 1
+		said=($said $at(2))
+		names=($names $at(3))
+	}
+	fr tab only $names && echo $said(1)
+	exit
+}
+
+exec carry x move file,folder mv -nT $*

@@ -1,0 +1,460 @@
+#!/usr/bin/env -S 9 rc
+
+# c [text...]		print cur, or make it what the text names
+# c -			go back to what cur was, and so back again
+# c ] | [		go to the next of these, or the one before (sh/walk)
+# c -a [text]		print the address whole, its lines or repository too
+# c -h line		print the address that a search's line starts with
+# c -k [text...]	print the kind of thing it is
+# c -l verb [text]	as -n, of a text that is all an address
+# c -n verb [text...]	print what a verb asks of its noun, or say why there is
+#			none, for the verb
+# c -v [text]		print the verbs of that kind, a row each
+# c -w [name]		print the file that cur is in, or this window's these,
+#			gone, unsaved, text or said
+# c -x text [key]	run the verb with that key, or the first
+#
+# c is the pronoun: it keeps cur, the one thing a tmux window is about
+# (doc/design/language.md). with no text a flag is of cur.
+#
+# an address is where, then what: path, path:line, path:from,to, path:/text/,
+# the first line that has the text, a url, or repo:hash, a commit, for a hash
+# means nothing outside its repository. what c prints is the thing alone, a
+# path with no line and a hash with no repository, so that any tool takes it.
+#
+# a noun is five lines, for cur may move between two questions, - for none:
+#
+#	kind     address     the thing  its place  what is in it
+#	commit   repo:hash   as named   repo       -
+#	file     whole       path       -          the file its text is in
+#	folder   whole       path       -          -
+#	line     whole       path       its lines  the file its text is in
+#	program  whole       path       -          the file its text is in
+#	tab      %name       fr's name  slot       its program
+#	url      whole       whole      -          -
+#
+# the path keeps a link, where the address says what it leads to. cur keeps the
+# link too, as fm's row does, or X this would take what it leads to.
+#
+# the text of a note that ed holds unsaved is in the file ed shares it by.
+
+ifs='
+'
+
+# only the first word is a flag, for a word clicked may look like one
+flag=()
+if (~ $1 -a -h -k -l -n -v -w -x) { flag=$1; shift }
+who=c
+if (~ $flag -l -n) { who=$1; shift }
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+# there is true of a path that is there, a link that leads nowhere too.
+fn there { /usr/bin/test -e $1 -o -L $1 }
+
+# -- a printed line --
+
+# hit sets at to the address that a printed line starts with, a name and the
+# lines after it. a name may hold a colon, so it is the longest that is there,
+# or with none there the shortest.
+fn hit {
+	at=$1
+	cut=`{echo $1 | awk '{
+		name = $0
+		while (name ~ /:/) {
+			last = name
+			sub(/^.*:/, ":", last)
+			sub(/:[^:]*$/, "", name)
+			if (last ~ /^:[0-9]+(,[0-9]+)?$/)
+				print name "\n" name last
+			if (last ~ /^: /) print name "\n" name
+		}
+	}'}
+	while (! ~ $#cut 0) {
+		at=$cut(2)
+		if (there $cut(1)) cut=()
+		if not cut=$cut(3-)
+	}
+}
+
+if (~ $flag -h) { hit $1; echo $at; exit }
+
+# -- cur --
+
+# cur is a file per window. outside tmux the window is none, as in sys's.
+#
+# in tmux a frame's program is told its frame's window, $FR_WINDOW, which is
+# still its window when its tab is out of sight in another. any other pane's is
+# asked of tmux with -t, for without it tmux answers about the window in sight.
+dir=$HOME/.local/state/sys
+id=none
+if (! ~ $"TMUX_PANE '') {
+	id=$"FR_WINDOW
+	if (~ $id '')
+		id=`{tmux display -t $TMUX_PANE -p '#{window_id}' \
+			>[2]/dev/null}
+	if (~ $"id '') id=none
+}
+cur=$dir/cur/$"id
+prev=$dir/prev/$"id
+
+if (~ $flag -w) {
+	if (~ $#* 0) *=cur
+	echo $dir/$1/$"id
+	exit
+}
+
+# whole is cur whole. before anything is said, it is the folder you are in.
+fn whole {
+	cat $cur >[2]/dev/null || pwd
+}
+
+# alone is an address without its line or its repository, so `{c} is a name any
+# tool takes. a url's port is no line, and nor is the end of a file's own name.
+fn alone {
+	if (! ~ $1 /*:* || there $1) echo $1
+	if not echo $1 | sed '/^\//s|:[0-9]+(,[0-9]+)?$||
+		/^\//s|^.*:([0-9a-f]+)$|\1|'
+}
+
+if (~ $#* 0 && ~ $flag -a) { whole; exit }
+if (~ $#* 0 && ~ $#flag 0) { alone `{whole}; exit }
+
+# -- an address --
+
+# ours sets text to what a word of ours stands for, and is false of any other.
+# a file of that name where you are comes first, as for HEAD, and a click asks
+# for none, for its words are prose.
+#
+#	this		cur whole, so that x this doc can say it
+#	-		what cur was
+#	] [		the next of these, and the one before
+#	marks these	what m keeps, and what is chosen: lists of addresses
+#	gone		the folder of what X and p took last (sh/take)
+#
+# the last three are made, empty, where there is none yet. ~/ is home's, in
+# prose too.
+fn ours {
+	text=()
+	if (~ $1 '~/'*) text=$home^`{echo $1 | sed 's,^~,,'}
+	if not if (~ $#prose 0) switch ($1) {
+	case this
+		text=`{whole}
+	case -
+		if (test -s $prev) text=`{cat $prev}
+	case ']' '['
+		text=`{walk $who $1}
+	case marks marks:*
+		kept marks $dir/marks $1
+	case these these:*
+		kept these $dir/these/$"id $1
+	case gone gone/*
+		kept gone $dir/gone/$"id $1
+	}
+	! ~ $#text 0
+}
+
+# kept sets text to the word $3 with the path $2 in the place of its name $1
+fn kept {
+	if (! there $1) {
+		if (~ $1 gone) mkdir -p $2
+		if not if (! test -e $2) { mkdir -p `{dirname $2}; touch $2 }
+		text=`{echo $3 | sed 's|^'^$1^'|'^$2^'|'}
+	}
+}
+
+# path sets the noun of a path that is there. a folder is asked with a slash,
+# which follows a link. what cur needs is all that c works out to say one.
+fn path {
+	kind=file
+	addr=`{readlink -m -- $1}
+	it=$1
+	if (test -d $1/) kind=folder
+	if (! ~ $#flag 0 && ! ~ $flag -a) about $1
+}
+
+# named is a path by its own name, a link's too, in the folder that holds it.
+fn named {
+	folder=`{/usr/bin/dirname -- $1}
+	realpath -ms -- `{readlink -m -- $folder}^/^`{/usr/bin/basename -- $1}
+}
+
+# about sets the rest of it, which only a verb asks.
+fn about {
+	thing=`{named $1}
+	if (~ $kind file) {
+		if (test -x $1) kind=program
+		in=$thing
+		u=`{cat $dir/unsaved/$"id >[2]/dev/null}
+		if (~ $"u /* && ~ $addr `{readlink -m -- $"u})
+			in=$dir/text/$"id
+	}
+}
+
+# lines makes the noun of a text that of its lines, 3 or 3,4, or of nothing.
+fn lines {
+	place=$1
+	kind=()
+	if (! ~ $#place 0) { kind=line; addr=$addr^:^$place }
+}
+
+# commit sets the noun of a word that git knows in the repository of folder $1.
+fn commit {
+	hash=`{git -C $1 rev-parse -q --verify $2^'^{commit}' >[2]/dev/null}
+	if (! ~ $#hash 0) {
+		kind=commit
+		place=`{git -C $1 rev-parse --show-toplevel}
+		addr=$"place^:^$hash
+		thing=$2
+	}
+}
+
+# exact sets the noun of an address, kind to none where it names nothing. none
+# of it is guessed: X note:x would remove the note. a file is first, for its
+# name may have a colon.
+fn exact {
+	kind=()
+	place=()
+	in=()
+	if (there $1) path $1
+	if not if (ours $1) exact $text
+	if not switch ($1) {
+	case ''
+	case %*
+		tab=`{running $who $1}
+		if (! ~ $#tab 0) {
+			kind=tab
+			addr=$tab(1)
+			thing=$tab(2)
+			place=$tab(3)
+			in=$tab(4)
+		}
+	case http://* https://*
+		kind=url
+		addr=$1
+		thing=$1
+	case *:/*/
+		# the name, which may hold a colon, ends at the first :/
+		*=`{echo $1 | sed 's,^(([^:]|:[^/])*):/(.*)/$,\1\n\3,'}
+		if (~ $#* 2 && test -f $1) {
+			want=$2
+			path $1
+			if (~ $#in 0) about $1
+			lines `{awk 'index($0, ENVIRON["want"]) {
+				print NR; exit }' $in}
+		}
+	case *:*
+		*=`{echo $1 | sed 's,^(.*):([^:]*)$,\1\n\2,'}
+		if (~ $#* 2 && test -d $1) commit $*
+		if not if (~ $#* 2 && test -e $1) {
+			path $1
+			lines `{echo $2 | awk -F, '
+				/^[0-9]+(,[0-9]+)?$/ && $1 > 0 && $NF >= $1 {
+					print ($NF > $1 ? $0 : $1) }'}
+		}
+	case *
+		commit . $1
+	}
+}
+
+# -- a word off the screen --
+
+# url is a word that is a web address with the marks round it dropped: at its
+# end what closes a clause, or a bracket that the address did not open, for
+# wiki/Rc_(shell) ends in its own. any other word is as it came.
+fn url {
+	echo $1 | awk '{
+		at = $0
+		sub(/^[^\/~%._a-zA-Z0-9]+/, "", at)
+		if (at !~ /^https?:\/\//) { print; exit }
+		while (at ~ /[.,;:!?"''`*|<>)\]}’”»]$/) {
+			opened = gsub(/[(\[{]/, "&", at)
+			closed = gsub(/[)\]}]/, "&", at)
+			if (at ~ /[)\]}]$/ && opened >= closed) break
+			sub(/.$/, "", at)
+		}
+		print at
+	}'
+}
+
+# guess is exact, or else a printed line's address (hit), or else exact of the
+# word with the marks round it dropped, or else the path it starts with, and
+# the lines after that, of which 4,3 is only 4. a path is one from here, or
+# from the repository's top, and a diff's a/ or b/ is no folder.
+#
+# a typed address whose text, line or commit is not there names nothing: its
+# file or its folder is another thing, and the next X this would take that. a
+# click, which loses nothing, still goes there.
+fn guess {
+	switch ($1) {
+	case *http://* *https://*
+		exact `{url $1}
+	case *
+		exact $1
+	}
+	if (~ $#kind 0) {
+		hit $1
+		if (! ~ $at $1) exact $at
+	}
+	word=()
+	if (~ $#kind 0) word=`{echo $1 | awk -F: '{
+		gsub(/^[^\/~%._a-zA-Z0-9]+|[^\/~_a-zA-Z0-9]+$/, "")
+		sub(/^~\//, ENVIRON["HOME"] "/")
+		print
+		if (!ENVIRON["prose"] && $2 !~ /^([1-9]| |$)/) exit
+		print $1
+		if (match($0, /^[^:]*:[0-9]+(,[0-9]+)?/)) {
+			$0 = substr($0, 1, RLENGTH)
+			n = split($2, at, ",")
+			print (at[n] > at[1] + 0 ? $2 : at[1])
+		}
+	}'}
+	if (! ~ $#word 0 && ! ~ $word(1) $1) exact $word(1)
+	if (~ $#kind 0 && ! ~ $#word 0 1) from $word(2-)
+}
+
+# from sets the noun of a path, or a commit, and its lines $2
+fn from {
+	at=$1
+	if (! there $1) {
+		top=`{git rev-parse --show-toplevel >[2]/dev/null}
+		short=`{echo $1 | sed 's,^[ab]/,,'}
+		at=()
+		for (p in $"top^/^$1 $short $"top^/^$short)
+			if (~ $#at 0 && there $p) at=$p
+	}
+	if (~ $#at 0) commit . $1
+	if not path $at
+	if (~ $kind file program && ~ $#* 2) lines $2
+}
+
+# -- kinds, and their verbs --
+
+# held runs a program in a terminal of its own and keeps it till Return, for a
+# terminal closes with its program and what git printed would go with it.
+fn held { spawn -t pause $* }
+
+fn copied { echo -n $"* | xclip -selection clipboard }
+
+# verbs are what each kind can do, in the order that inspect lists them, the
+# first what a right click does (sh/click). a row is the kinds that have it,
+# the key, * where it asks first, the name, and the rc that does it, $1 the
+# text as it came, or of a commit and a url the thing. a program has a file's.
+verbs='commit                       o  -  open         held git show $1
+file,folder,line,tab         o  -  open         o $1
+file,line,tab                e  -  edit         e $1
+file,folder,line             r  -  read         lens -s r render $1
+tab                          r  -  read         fr tab show $thing
+commit,file,folder,line      d  -  diff         lens -s d diff $1
+commit,file,folder,line      h  -  history      lens -s h history $1
+url                          o  -  open         spawn microsoft-edge $1
+commit,file,folder,line,url  m  -  mark         m $1
+all                          p  -  put          click -a $1
+all                          y  -  copy         copied $1
+commit                       k  *  checkout     held git checkout $1
+commit                       g  *  cherry-pick  held git cherry-pick $1
+file,folder,line             x  -  move         fr hand x `{quoted $thing}
+tab                          x  -  move         x $1
+file,folder,line,tab         X  *  remove       X $1'
+
+# quoted is a path as a shell reads it back whole: every sign it would take
+# for more than a name has a backslash. Plan 9's sed has a - in a class only
+# as \-.
+fn quoted {
+	echo -n $"* | sed 's|[^a-zA-Z0-9_./:@,+=%~\-]|\\&|g'
+}
+
+# rows are the table's rows for the noun's kind, that kind in place of the list
+fn rows {
+	echo $verbs | awk -v 'k='$"kind '{
+		n = split($1, ks, ",")
+		for (i = 1; i <= n; i++) {
+			is = ks[i] == k || ks[i] == "all"
+			if (k == "program" && ks[i] == "file") is = 1
+			if (k != "" && is) { $1 = k; print }
+		}
+	}'
+}
+
+# -- what is asked --
+
+# none says why there is no noun. walk and running have said so themselves.
+fn none {
+	if (~ $said ']' '[' %*) exit 1
+	if (~ $said - && ~ $#prose 0) fail nowhere to go back to
+	fail it names nothing: $said
+}
+
+key=$2
+if (~ $flag -x && ~ $#* 0) exit # a click on the word -x
+if (~ $flag -x) *=$1
+
+if (~ $#* 0) *=`{whole}
+said=$"*
+switch ($"flag) {
+case -a -l
+	exact $"*
+case *
+	guess $"*
+}
+
+# own is what cur keeps: the address, or a link by its own name
+own=$addr
+if (~ $"kind file folder && /usr/bin/test -L $it) own=`{named $it}
+
+switch ($"flag) {
+case -a
+	if (! ~ $#kind 0) echo $addr
+	exit
+case -k
+	echo $kind
+	exit
+case -l -n
+	if (~ $#kind 0) none
+	if (~ $#place 0) place=-
+	if (~ $#in 0) in=-
+	/usr/bin/printf '%s\n' $kind $addr $thing $place $in
+	exit
+case -v
+	# the last is the lens that the verb turns to, or - for one that
+	# turns to none (cmd/ol/6-inspect)
+	rows | awk '{ print $1, $2, $3, $4, ($5 == "lens" ? $8 : "-") }'
+	exit
+case -x
+	# the text goes as it came, but for what no verb strips again, a
+	# commit and a url. git is asked in the commit's repository, for a
+	# hash is its alone.
+	verb=`{rows | awk -v 'key='$"key '
+		!n && (key == "" || $2 == key) {
+			sub(/^[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +/, ""); print; n++
+		}'}
+	if (~ $"kind commit url) *=$thing
+	if (~ $"kind commit) cd $place
+	if (! ~ $#verb 0) eval $verb
+	exit
+}
+
+# -- say it --
+
+# what runs is never cur, for it is gone when it ends. a word that names
+# nothing comes back as it came, and is no failure, but for a word of ours, and
+# for an address, path:line say: this is then still what it was.
+if (~ $"kind tab) fail it runs, and is no file: $said
+if (~ $#kind 0) {
+	if (~ $said - ']' '[' %* *:*) none
+	echo $said
+	exit
+}
+
+# temp then rename, as lib/state puts one: a reader must never see an empty
+# address, a verb with no noun, nor who follows cur wake for the temp.
+# cur moved, what it was is prev; said again, prev stays.
+fn put { echo $2 > $dir/c.$pid; mv $dir/c.$pid $1 }
+
+was=`{cat $cur >[2]/dev/null}
+mkdir -p $dir/cur $dir/prev
+if (! ~ $#was 0 && ! ~ $"was $own) put $prev $"was
+put $cur $own
+if (! ~ $"TMUX_PANE '') tmux set -w -t $TMUX_PANE @cur $"own >[2]/dev/null
+
+alone $own

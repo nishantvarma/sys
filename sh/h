@@ -1,0 +1,7 @@
+#!/usr/bin/env -S 9 rc
+
+# h [thing]
+#
+# history: the commits that made this, or the thing given (sh/lens).
+
+exec lens h history $*

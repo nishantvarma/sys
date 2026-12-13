@@ -1,0 +1,57 @@
+#!/usr/bin/env -S 9 rc
+
+# nouns verb takes [address...]
+#
+# the gate a verb goes through before it changes anything. it works out every
+# address (each), and if one is wrong it says why, for the verb, and prints
+# none.
+#
+# takes is the kinds the verb can act on (sh/c), with commas between, a program
+# being a file; and unsaved, for a verb that loses nothing of a file that ed
+# holds unsaved. lines of one a verb changes in ed, which can undo it.
+#
+# a noun is printed as c has it, five lines.
+
+ifs='
+'
+
+who=$1
+takes=`{echo $2 | tr , '\012'}
+shift 2
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+*=`{each $who $*}
+if (~ $#* 0) exit 1
+
+held=()
+if (! ~ unsaved $takes) held=`{unsaved}
+
+all=()
+for (i) {
+	if (~ $i %* && ! ~ tab $takes) fail it runs, and is no file: $i
+
+	at=`{c -l $who $i}
+	if (~ $#at 0) exit 1
+
+	kind=$at(1)
+	if (~ $kind program) kind=file
+	if (! ~ $kind $takes) {
+		if (~ $kind line) fail lines go by r, p and X: $i
+		fail it is no file, folder or line: $i
+	}
+
+	if (~ $kind line) {
+		if (! test -f $at(5)) fail ed holds it unsaved: $at(3)
+		last=`{awk 'END { print NR }' $at(5)}
+		if (test `{echo $at(4) | sed 's|.*,||'} -gt $last)
+			fail it ends at line $last: $at(3)
+	}
+	# a link goes, and what it leads to stays
+	if (~ $kind file folder && ! /usr/bin/test -L $at(3))
+		for (u in $held) if (~ $u $at(2) $at(2)^/*)
+			fail ed holds it unsaved: $u
+
+	all=($all $at)
+}
+/usr/bin/printf '%s\n' $all

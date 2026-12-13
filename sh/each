@@ -1,0 +1,50 @@
+#!/usr/bin/env -S 9 rc
+
+# each verb [address...]
+#
+# each prints the nouns a verb was given, a line each: its words, or with none
+# what a pipe brings, blanks and all.
+#
+# a line that a verb or a search printed starts with its address, and the rest
+# is left off (sh/c:/hit sets at/).
+#
+# these is said as the addresses in it, but to p, which takes one text, the
+# list. a file of that name where you are comes first.
+#
+# where there is none, or an empty one, it says so for the verb, and prints
+# none.
+
+ifs='
+'
+
+who=$1
+shift
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+fn rows {
+	for (i in `{cat $*}) {
+		if (! test -e $i && ~ $i *:*) i=`{c -h $i}
+		echo $i
+	}
+}
+
+if (~ $#* 0 && /usr/bin/test -p /dev/stdin) *=`{rows}
+
+all=()
+for (i) {
+	if (~ $i '') fail it names nothing: $i
+
+	if (~ $i these && ! ~ $who p && ! test -e these) {
+		i=`{rows `{c -w these} >[2]/dev/null}
+		# these outlives the folder it was filled in, and in the next
+		# one a name that is not whole is another file's
+		for (a in $i) if (! ~ $a /* *://*)
+			fail it is no whole address: $a
+	}
+
+	all=($all $i)
+}
+
+if (~ $#all 0) fail nothing is named
+/usr/bin/printf '%s\n' $all

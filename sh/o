@@ -1,0 +1,75 @@
+#!/usr/bin/env -S 9 rc
+
+# o [thing]
+#
+# open: this, or the thing given, by its kind: a folder in fm, a text in ed, a
+# markdown note in the render, and the rest in a viewer of its own. of what
+# runs, %10 or %diff, o goes to its tab.
+#
+# o unpacks an archive, and runs a file that runs, in a terminal below that
+# holds what it printed until Return (pause); a line of one is a place in its
+# text, and ed's.
+#
+# o is handed a name someone chose, fm's row, a mark or a word clicked
+# (doc/design/mouse.md).
+
+ifs='
+'
+
+at=`{c -n o $*}
+if (~ $#at 0) exit 1
+it=$at(3)
+
+# what a frame shows is said, and its tab there, which follows cur, comes to
+# you. out of a frame fr fails, and it opens below. a file with a viewer of
+# its own is not said, and leaves the frame where it was.
+fn say { c $at(2) >/dev/null }
+
+switch ($at(1)) {
+case commit url
+	if (~ $#* 0) *=$at(2)
+	exec c -x $"* # the first verb of its kind
+case folder
+	say
+	fr tab fm >[2]/dev/null || exec spawn -t fm $it
+	exit
+case line
+	exec e $at(2)
+case tab
+	exec fr tab $it
+}
+
+switch ($it) {
+case *.chm
+	exec spawn xchm $it
+case *.djvu *.pdf *.ps
+	exec spawn zathura $it
+case *.epub *.mobi
+	exec spawn foliate $it
+case *.gz *.tar *.tgz *.xz
+	exec spawn -t tar -xf $it
+case *.html
+	exec spawn microsoft-edge $it
+case *.jpeg *.jpg *.png
+	exec spawn page $it
+case *.m4a *.mkv *.mp4 *.webm
+	exec spawn mpv $it
+case *.md
+	say
+	fr tab render >[2]/dev/null || exec lens -s o render $it
+	exit
+case *.mp3
+	mocp -S >[2]/dev/null
+	exec mocp -l $it
+case *.url
+	exec spawn microsoft-edge `{cat $it}
+}
+
+# any other is known by what is in it
+if (~ $at(1) program) {
+	say
+	exec spawn -t pause $it
+}
+if (~ `{file -m $it >[2]/dev/null} *text*) exec e $at(2)
+echo o: nothing here opens it: $it >[1=2]
+exit 1

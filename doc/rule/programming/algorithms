@@ -1,0 +1,13 @@
+the plainest algorithm that the real size allows: a loop over a short
+list needs no proof and no cleverness.
+
+for the few that are crucial, where a fault loses work, shows the wrong
+thing in silence, never ends or is felt as slow, write three lines: what
+is always true, why it ends, what it costs at the real size.
+
+the test: try small inputs, all of them or many at random, against what
+is always true. one that breaks it is the bug; an algorithm for which
+you cannot say what is always true is not understood yet.
+
+`programming/datastructures` comes first: most of these go away once the
+structure is right. `general/measurefirst` before any speed.

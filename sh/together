@@ -1,0 +1,42 @@
+#!/usr/bin/env -S 9 rc
+
+# together [command flag thing place]...
+#
+# together moves or copies each thing to its place, by mv or cp, and where one
+# cannot go none does: half of it goes back, so does each before it, and
+# together says why.
+#
+# X goes by it into gone (sh/take), and x and y into a place (sh/carry).
+
+ifs='
+'
+
+# empty is take's, for a copy goes for good, one that lets nobody write too
+fn empty {
+	if (/usr/bin/test -d $1 -a ! -L $1)
+		/usr/bin/find $1 -type d -exec chmod u+rwx '{}' +
+	/usr/bin/rm -rf $1
+}
+
+back=() # how each went, where it is and where it was, the last first
+
+while (! ~ $#* 0) {
+	why=`{/usr/bin/^$1 $2 $3 $4 >[2=1]}
+	if (! ~ $#why 0) {
+		# between two disks a move is a copy, then a removal
+		if (~ $1 mv && /usr/bin/test -e $4)
+			/usr/bin/cp -aT --update=none $4 $3
+		empty $4
+
+		while (! ~ $#back 0) {
+			if (~ $back(1) mv) /usr/bin/mv -nT $back(2) $back(3)
+			if not empty $back(2)
+			back=$back(4-)
+		}
+		echo `{echo $why(1) | sed 's|.*: ||' | tr A-Z a-z}^: $3 >[1=2]
+		exit 1
+	}
+	back=($1 $4 $3 $back)
+	*=$*(5-)
+}
+status=()

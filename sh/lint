@@ -1,0 +1,42 @@
+#!/usr/bin/env -S 9 rc
+
+# lint [-f] [name]
+#
+# lint checks the python of cur, or of the name given, with ruff: the diff
+# its format would make, and what its check finds. -f makes the fixes
+# instead, as fm's F asks.
+#
+# a note, name.md, it checks with ed, which has the form of one: % = s, typed
+# to an ed with no screen, make each of its paragraphs one line.
+
+ifs='
+'
+
+# -f is lint's, not a noun: held aside, or c would resolve it as text.
+flag=()
+if (~ $1 -f) { flag=$1; shift }
+
+*=`{c $*}
+if (~ $#* 0) exit
+
+if (~ $1 *.md && test -f $1) {
+	new=`{mktemp --suffix=.md}
+	cp $1 $new
+	{ for (k in % '=' s) echo '{"key":{"name":"'$k'"}}' } |
+		FR=() ed -s $new >/dev/null
+
+	if (! ~ $flag -f) /usr/bin/diff -u $1 $new
+	if not { cmp -s $1 $new || cp $new $1 }
+	bad=$status
+	rm $new
+	exit $bad
+}
+
+if (~ $flag -f) {
+	ruff format $*
+	ruff check --fix --select I,F,E,W $*
+}
+if not {
+	ruff format --diff $*
+	ruff check --select I,F,E,W $*
+}

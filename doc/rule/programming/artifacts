@@ -1,0 +1,12 @@
+an artifact is what a command makes from a source. it is not kept, the
+command is: a copy of what a source makes is a second place for one fact
+— `programming/dry` — and stale the moment the source moves. a record of
+what would otherwise be lost, a dirty tree or a run, is a source.
+
+one artifact is kept: a tangled file that go must read, a package's or
+tangle's own main.go, for go reads no chunks and runs no command first.
+check holds it equal to what tangle makes of its chunks
+(`sh/check:/-- tangled/`), so the second place cannot drift.
+
+the test: delete every artifact. one command brings them all back, equal.
+what it cannot bring back was source, and missing from the sources.

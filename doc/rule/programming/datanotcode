@@ -1,0 +1,11 @@
+a proper structure is the cheap edit. keep the facts in a table, a
+tree or a list a program reads, and what shows them (a page, a status
+line, a doc) is generated: a change is one row, a few tokens, not a
+rewrite of prose and its copies. facts typed into prose cost the whole
+passage to touch, and drift where a second copy is typed.
+
+the test: change one fact, then count the tokens you wrote. one row and
+nothing else means the structure holds it; a paragraph, or the same edit
+in two files, means a typed copy.
+
+`programming/dry` is the copy side: generated, never typed again.

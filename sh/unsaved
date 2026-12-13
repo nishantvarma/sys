@@ -1,0 +1,14 @@
+#!/usr/bin/env -S 9 rc
+
+# unsaved
+#
+# unsaved prints the file that ed holds unsaved in this window, or nothing, the
+# file itself where ed opened a link. p and X ask it, for to write under ed
+# would lose one text or the other.
+
+f=`{c -w unsaved}
+u=()
+if (test -s $f) u=`{cat $f}
+if (~ $"u /*) u=`{readlink -m -- $"u}
+if (! ~ $#u 0) echo $u
+status=()

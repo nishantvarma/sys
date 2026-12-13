@@ -1,0 +1,69 @@
+#!/usr/bin/env -S u bash
+
+# b [l | n | d | x | f] [argument...]
+#
+# b starts claude, as a starts copilot, and keeps claude's sessions at
+# hand by number, their place in b l's list.
+#
+#	b [model] [effort]	a new session, named scratch and its terminal,
+#				scratch %6, so that another can find it there
+#	b l			each session: its number, title and folder
+#	b n			resume the nth, in the folder it ran in
+#	b d n			delete the nth
+#	b x n			delete the nth, and start anew under its title
+#	b f n [dir] [model] [effort]
+#				fork the nth, in dir or the folder it ran in
+
+shopt -s nullglob
+
+sessions=(~/.claude/projects/*/*.jsonl)
+
+# told sets cwd and title to a session's, as its file has them
+told() {
+	cwd=$(rg -om1 '"cwd":"([^"]*)"' -r '$1' "$1" 2>/dev/null)
+	title=$(rg -o '"customTitle":"([^"]*)"' -r '$1' "$1" 2>/dev/null |
+		tail -1)
+}
+
+# nth sets f to the nth session, and what is told of it
+nth() {
+	[[ $1 == [1-9]* && -n ${sessions[$1 - 1]} ]] || exit 1
+	f=${sessions[$1 - 1]}
+	told "$f"
+}
+
+# start starts claude at a model and an effort, or its own, and then as said
+start() {
+	local model=$1 effort=$2
+	claude "${@:3}" ${model:+--model "$model"} \
+		${effort:+--effort "$effort"}
+}
+
+delete() {
+	rm -f "$1" && rm -rf "${1%.jsonl}"
+}
+
+case $1 in
+l)
+	for i in "${!sessions[@]}"; do
+		told "${sessions[i]}"
+		echo "$((i + 1)) $title $(basename "$cwd")"
+	done ;;
+[0-9]*)
+	nth "$1"
+	cd "$cwd" && claude --resume "$(basename "$f" .jsonl)" ;;
+d)
+	nth "$2"
+	delete "$f" ;;
+x)
+	nth "$2"
+	delete "$f"
+	cd "$cwd" && claude --name "$title" ;;
+f)
+	nth "$2"
+	cd "${3:-$cwd}" && start "$4" "$5" --resume "$(basename "$f" .jsonl)" \
+		--fork-session --name "$title" ;;
+*)
+	tab=${FR_TAB:-$TMUX_PANE}
+	start "$1" "$2" --name "scratch${tab:+ $tab}" ;;
+esac

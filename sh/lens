@@ -1,0 +1,45 @@
+#!/usr/bin/env -S 9 rc
+
+# lens [-s] verb name [thing]
+#
+# lens shows this, or the thing given, one way: render, diff, history or
+# inspect (doc/design/lens.md). r, d, h and i are it by name.
+#
+# into a pipe, a file or $( ) it prints a row a line, and leaves what a person
+# sees as it is. -s shows it whatever reads its output, for a click has no
+# terminal.
+
+ifs='
+'
+
+show=()
+if (~ $1 -s) { show=yes; shift }
+if (/usr/bin/test -t 1) show=yes
+who=$1
+way=$2
+shift 2
+
+fn fail { echo $who: $* >[1=2]; exit 1 }
+
+# what it cannot show it says, before c makes it cur
+at=`{c -n $who $*}
+if (~ $#at 0) exit 1
+if (~ $at(1) tab url && ! ~ $way inspect) fail a $at(1) has no $way
+if (~ $at(1) commit && ~ $way render)
+	fail a commit has no render: d shows its change
+
+# with nothing given ol is told nothing, and follows cur
+what=()
+if (! ~ $#* 0) what=$at(2)
+
+# what ol cannot do is said by the verb's letter, not by ol's name
+if (~ $#show 0) {
+	ol -p $way $what |[2] sed 's|^ol:|'^$who^':|' >[1=2]
+	exit
+}
+
+# in a frame the lens view has a tab a lens, which follows cur, and the eye
+# stays, for only o and e move you. out of a frame fr fails, and the lens
+# opens below, q leaving it.
+if (! ~ $#* 0) c $at(2) >/dev/null
+fr tab show $way >[2]/dev/null || exec spawn -t ol $way $what

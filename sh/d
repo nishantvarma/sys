@@ -1,0 +1,7 @@
+#!/usr/bin/env -S 9 rc
+
+# d [thing]
+#
+# diff: what changed in this, or in the thing given (sh/lens).
+
+exec lens d diff $*

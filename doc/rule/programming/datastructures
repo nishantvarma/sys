@@ -1,0 +1,18 @@
+choose the data structure before the algorithm. get the layout right
+and the algorithm is usually obvious; get it wrong and no algorithm
+rescues it.
+
+`general/model` is this before any code.
+
+the plainest one that the real size allows: a list, until a measured
+time says otherwise.
+
+the test, before any code: can it hold a state that means nothing? is a
+key ever not unique? is a fact kept that could be worked out from the
+others? does anything rely on an order that nothing keeps? does it mean
+something else to who reads it from another folder, or while another
+writes it? each yes is a bug waiting for its input; change the shape so
+that it cannot be written, rather than test for it everywhere.
+
+`programming/algorithms` is what runs over it. `programming/datanotcode`
+is the same care for facts: a table, not prose.

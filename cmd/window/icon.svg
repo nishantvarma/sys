@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" width="128"
+	height="128" shape-rendering="crispEdges">
+	<!-- a square S of two pieces that fit, round a word: sys, a language
+	     that composes; in the dark palette's colours. its sizes are
+	     Fibonacci's: tile 21, stroke and word 5, gap 1 -->
+	<path fill="#121212" d="M0 0h21v21H0z"/>
+	<path fill="#6aa2f2" d="M2 2h17v5H7v6H2z"/>
+	<path fill="#52b57c" d="M14 8h5v11H2v-5h12z"/>
+	<path fill="#f8f8f2" d="M8 8h5v5H8z"/>
+</svg>

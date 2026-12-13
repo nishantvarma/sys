@@ -1,0 +1,5 @@
+#!/bin/sh
+# writes down its name and what it asks, and answers n, but y the second time
+grep -qs '^choice' "$ASKED" && answer=y || answer=n
+echo choice "$@" >>"$ASKED"
+echo $answer

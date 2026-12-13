@@ -1,0 +1,12 @@
+#!/usr/bin/env -S u sh
+
+# pause [command...]
+#
+# pause runs the command, if one is given, and waits for Return under a green
+# [continue], so a terminal holds what it printed until it is read.
+
+"$@"
+bracket -n green continue
+stty -echo
+read -r _
+stty echo
