@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	. "sys/lib/char"
-	"sys/lib/format"
-	"sys/lib/outline"
+	"sys/lib/lang"
+	"sys/lib/tree"
 	"sys/lib/tty"
 )
 
@@ -47,11 +47,11 @@ var note = []string{
 
 // list is the folder case, as fm sends one: sys's top level, the cursor on
 // its entry cur.
-func list(cur int) *outline.Node {
-	n := &outline.Node{ID: "/sys", Kind: "folder", Text: "sys"}
+func list(cur int) *tree.Node {
+	n := &tree.Node{ID: "/sys", Kind: "folder", Text: "sys"}
 	for i, name := range []string{"design", "ed", "fm", "fr", "view",
 		"README"} {
-		n.Kids = append(n.Kids, &outline.Node{ID: "/sys/" + name,
+		n.Kids = append(n.Kids, &tree.Node{ID: "/sys/" + name,
 			Text: name, Kind: "folder", Cur: i == cur})
 	}
 	n.Kids[5].Kind = "file"
@@ -61,17 +61,17 @@ func list(cur int) *outline.Node {
 // read is the lines of a note as an outline, by the note reader, the cursor
 // on the deepest part at line at, as the lens marks it
 // (`cmd/ol/3-tree/03-mark.go`): a row's lead, a table's last cell.
-func read(t *testing.T, rows []string, at int) *outline.Node {
+func read(t *testing.T, rows []string, at int) *tree.Node {
 	t.Helper()
-	parts, err := format.Parts(strings.NewReader(text(rows...)), "/n")
+	parts, err := lang.Parts(strings.NewReader(text(rows...)), "/n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cur *outline.Node
-	var mark func(ns []*outline.Node)
-	mark = func(ns []*outline.Node) {
+	var cur *tree.Node
+	var mark func(ns []*tree.Node)
+	mark = func(ns []*tree.Node) {
 		for _, n := range ns {
-			if n.ID == outline.At("/n", at) {
+			if n.ID == tree.At("/n", at) {
 				cur = n
 			}
 			mark(n.Kids)
@@ -81,11 +81,11 @@ func read(t *testing.T, rows []string, at int) *outline.Node {
 	if cur != nil {
 		cur.Cur = true
 	}
-	return &outline.Node{ID: "/n", Kind: "outline", Kids: parts}
+	return &tree.Node{ID: "/n", Kind: "outline", Kids: parts}
 }
 
 // drawn is a view of n, w by h, its foot saying hi.
-func drawn(n *outline.Node, w, h int) *Term {
+func drawn(n *tree.Node, w, h int) *Term {
 	v := New(nil, "")
 	v.In(w, h)
 	v.Draw(n, "hi", nil)

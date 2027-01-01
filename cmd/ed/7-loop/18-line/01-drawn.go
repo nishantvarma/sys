@@ -2,5 +2,5 @@
 // no mark in it.
 type drawn struct {
 	row  []rune
-	node *outline.Node
+	node *tree.Node
 }

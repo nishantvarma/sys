@@ -1,6 +1,7 @@
 package test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,24 +17,21 @@ var plan = text("buy pear", "TODO call bob", "buy apple", "TODO fix fence",
 // planned is kinds with plan.md, and the words that change things.
 func planned(t *testing.T) memory {
 	m := kinds(t)
-	scripts(t, m.bin, "X", "carry", "lens", "each", "nouns", "p", "r",
-		"running", "s", "take", "t", "together", "unsaved", "walk",
-		"x", "y")
+	scripts(t, m.bin, "X", "carry", "each", "lens", "nouns", "p", "r",
+		"running", "s", "seek", "t", "take", "together", "unsaved",
+		"walk", "written", "x", "y")
 	return m
 }
 
 // says runs a sentence as bash does, on a fresh plan: what it printed, what
-// it said on stderr and how it ended, then the plan it leaves. A path in the
-// window's gone is said as gone's, as you say it.
+// it said on stderr and how it ended, then the plan it leaves.
 func (m memory) says(t *testing.T, sentence string) string {
 	t.Helper()
 	at := filepath.Join(m.work, "plan.md")
 	os.WriteFile(at, []byte(plan), 0o644)
 	got := m.ended(t, "bash", "-c", sentence)
 	left, _ := os.ReadFile(at)
-	got = strings.NewReplacer(m.work+"/", "", filepath.Join(m.home,
-		".local/state/sys/gone/none"), "gone").Replace(got)
-	return got + NL + string(left)
+	return strings.ReplaceAll(got, m.work+"/", "") + NL + string(left)
 }
 
 // done is what says gives for a sentence that ends well: what it printed, and
@@ -45,6 +43,17 @@ func done(out, left string) string {
 // refused is what says gives for one that says why not, and leaves the plan.
 func refused(why string) string { return lines(failed(why), plan) }
 
+// unsaved writes the texts of files that eds hold unsaved in a window, each
+// called by its file's path, with \ for each /, as ed shares it.
+func unsaved(t *testing.T, home, window string, held map[string]string) {
+	texts := map[string]string{}
+	for file, text := range held {
+		texts[strings.ReplaceAll(file, "/", `\`)] = text
+	}
+	plant(t, filepath.Join(home, ".local/state/sys/unsaved", window),
+		texts)
+}
+
 // TestOpposites: r A | p A changes nothing, whatever A names of a text, and
 // p says the address it put.
 func TestOpposites(t *testing.T) {
@@ -54,6 +63,7 @@ func TestOpposites(t *testing.T) {
 		{"plan.md:2,4", "plan.md:2,4"},
 		{"plan.md:5", "plan.md:5"},
 		{"plan.md:/fence/", "plan.md:4"},
+		{"plan.md:/TODO/,/TODO/", "plan.md:2,4"},
 	} {
 		s := "r " + c.a + " | p " + c.a
 		same(t, s, m.says(t, s), done(c.says, plan))
@@ -62,7 +72,7 @@ func TestOpposites(t *testing.T) {
 
 // TestSam: sam's loops are a search piped to one verb, which takes each
 // address as it was when it began
-// (`doc/design/language.md:/A list is lines/`).
+// (`doc/design/words.md:/A list is lines/`).
 func TestSam(t *testing.T) {
 	m := planned(t)
 	todos := lines("gone/plan.md:2", "gone/plan.md:4")
@@ -135,17 +145,22 @@ func TestThis(t *testing.T) {
 		{"c view >/dev/null; c build >/dev/null; x plan.md -",
 			"view/plan.md", ""},
 		{"echo mine > ./-; r -; rm ./-", "mine", plan},
+		// a word of ours is no address of a file, and is said as it is
+		{"c note >/dev/null; ls $PWD/build $PWD/note | p these; " +
+			"p marks a; p these:2 b; X these:1 marks; " +
+			"r gone/these; c",
+			lines("these", "marks", "these:2", "gone/these:1",
+				"gone/marks", "build", "b", "note"), plan},
 	} {
 		same(t, c.run, m.says(t, c.run), done(c.out, c.left))
 	}
 }
 
-// TestHeldText: r prints what ed holds unsaved, for that is what you see, and
-// p and X change it there too, the file on the disk left as it is; and so
-// where ed opened it by a link.
+// TestHeldText: r prints what an ed holds unsaved, for that is what you see,
+// and p and X change it there too, the file on the disk left as it is, and
+// what another holds; and so where ed opened it by a link.
 func TestHeldText(t *testing.T) {
 	m := planned(t)
-	sys := filepath.Join(m.home, ".local/state/sys")
 	m.run(t, "ln", "-s", "plan.md", "way")
 	rows := []struct{ run, out string }{
 		{"r plan.md:2", "TODO call ann"},
@@ -159,16 +174,40 @@ func TestHeldText(t *testing.T) {
 		{"r plan.md", "done"},
 		{"p plan.md done", "plan.md"},
 		{"r plan.md", "done"},
+		{"r build | head -1; r note", lines("#!/bin/sh", "typed")},
+		{"unsaved", lines("note", "plan.md")},
 	}
 	for _, held := range []string{"plan.md", "way"} {
-		plant(t, sys, map[string]string{
-			"unsaved/none": text(m.work + "/" + held),
-			"text/none":    text("buy fig", "TODO call ann")})
+		os.RemoveAll(filepath.Join(m.home,
+			".local/state/sys/unsaved"))
+		unsaved(t, m.home, "none", map[string]string{
+			m.work + "/note":    text("typed"),
+			m.work + "/" + held: text("buy fig", "TODO call ann")})
 		for _, c := range rows {
 			same(t, held+" held: "+c.run, m.says(t, c.run),
 				done(c.out, plan))
 		}
 	}
+}
+
+// TestHeldGoes: the eds of a desk end at once, and the text that each held
+// goes to gone, beside what is there, by its file's name, a second numbered.
+func TestHeldGoes(t *testing.T) {
+	m := planned(t)
+	const n = 5
+	held := map[string]string{}
+	var all []string
+	for i := range n {
+		all = append(all, fmt.Sprint("the text of ", i))
+		held[fmt.Sprintf("%s/%d/note", m.work, i)] = text(all[i])
+	}
+	unsaved(t, m.home, "none", held)
+	m.run(t, "bash", "-c", `X build
+		for f in "$(c -w unsaved)"/*; do take "$f" & done; wait`)
+	same(t, "unsaved", m.run(t, "unsaved"), "")
+	same(t, "gone", m.run(t, "bash", "-c", `cd "$(c -w gone)"; ls;
+		cat note* | sort`), text(append([]string{"build", "note",
+		"note.2", "note.3", "note.4", "note.5"}, all...)...))
 }
 
 // TestPiped: X and x read what they act on from a pipe, a line each, a blank
@@ -213,6 +252,7 @@ func TestGone(t *testing.T) {
 		{"X dirlink; x gone/dirlink .; readlink dirlink >&2",
 			plan, ""},
 		{"m plan.md; X marks", plan, "marks"},
+		{"p these build; p these note", plan, "these"},
 		{"X plan.md:1,4; X gone/plan.md", text("done"), ""},
 	} {
 		m.run(t, "bash", "-c", "X gone")
@@ -252,9 +292,8 @@ func TestThese(t *testing.T) {
 // why it shows nothing.
 func TestNoGuess(t *testing.T) {
 	m := planned(t)
-	held := filepath.Join(m.home, ".local/state/sys/unsaved/none")
-	os.MkdirAll(filepath.Dir(held), 0o755)
-	os.WriteFile(held, []byte(text(m.work+"/note")), 0o644)
+	unsaved(t, m.home, "none", map[string]string{
+		m.work + "/plum": "", m.work + "/note": text("typed")})
 	for _, c := range []struct{ run, why string }{
 		{"X", "X: nothing is named"},
 		{"X ''", "X: it names nothing: "},
@@ -264,27 +303,28 @@ func TestNoGuess(t *testing.T) {
 		{"X drawer/plan.md", "X: it names nothing: drawer/plan.md"},
 		{"cd view; X plan.md", "X: it names nothing: plan.md"},
 		{"X plan.md:1 nowhere", "X: it names nothing: nowhere"},
-		{"X plan.md:9", "X: it ends at line 5: plan.md"},
-		{"X plan.md:4,9", "X: it ends at line 5: plan.md"},
+		{"X plan.md:9", "X: it ends at line 5: plan.md:9"},
+		{"X plan.md:4,9", "X: it ends at line 5: plan.md:4,9"},
 		{"X HEAD", "X: it is no file, folder or line: HEAD"},
 		{"X note", "X: ed holds it unsaved: note"},
 		{"X these", "X: nothing is named"},
 		{"echo plan.md:2 >$(c -a these); X these",
 			"X: it is no whole address: plan.md:2"},
 		{"c plan.md:/plum/", "c: it names nothing: plan.md:/plum/"},
+		{"X plan.md:/bob/,/pear/",
+			"X: it names nothing: plan.md:/bob/,/pear/"},
 		{"false | y view", "y: nothing is named"},
 		{"false | m", "m: nothing is named"},
 		{"m plan.md,", "m: it names nothing: plan.md,"},
 		{"m %10", "m: it runs, and is no file: %10"},
-		{"p plan.md:9 call bob", "p: it ends at line 5: plan.md"},
+		{"p plan.md:9 call bob", "p: it ends at line 5: plan.md:9"},
 		{"p view call bob", "p: it is no text: view"},
-		{"p note:1 call bob", "p: ed holds it unsaved: note"},
 		{"touch wherex; p", "p: put it where?"},
 		{"p - call bob", "p: nowhere to go back to"},
 		{"x plan.md -", "x: nowhere to go back to"},
 		{"false | p plan.md:1", "p: nothing to put"},
 		{"r plan.md:0", "r: it names nothing: plan.md:0"},
-		{"r plan.md:9", "r: it ends at line 5: plan.md"},
+		{"r plan.md:9", "r: it ends at line 5: plan.md:9"},
 		{"chmod -r build; r build", "r: it is not read: build"},
 		{"touch whats; t", "t: create what?"},
 		{"t plan.md", "t: it is there already: plan.md"},
@@ -292,7 +332,8 @@ func TestNoGuess(t *testing.T) {
 		{"t view/", "t: it is there already: view/"},
 		{"t -", "t: it is there already: -"},
 		{"t a/b", "t: cannot touch 'a/b': No such file or directory"},
-		{"t %10", "t: a terminal gets its name as it starts: t %"},
+		{"t %-", "t: it is there already: %-"},
+		{"t %view/build make", "t: it is no name: %view/build"},
 		{"touch top; x", "x: where to?"},
 		{"x plan.m", "x: move what to plan.m?"},
 		{"false | x view", "x: nothing is named"},
@@ -302,6 +343,7 @@ func TestNoGuess(t *testing.T) {
 		{"x note view", "x: ed holds it unsaved: note"},
 		{"x plan.md build note", "x: it is no folder: note"},
 		{"x plan.md %11", "x: it is no folder: %11"},
+		{"x plan.md build nodir/", "x: it names nothing: nodir/"},
 		{"x plan.md https://example.org",
 			"x: it is no folder: https://example.org"},
 		{"x build plan.md:2", "x: it is no folder: plan.md:2"},

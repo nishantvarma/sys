@@ -2,7 +2,7 @@
 // draw names it, and the rune the key gives, or else the line's start. It
 // is false for a line of another file.
 func (e *editor) spot(id string, at int) (pos, bool) {
-	path, n := outline.Address(id)
+	path, n := tree.Address(id)
 	if n < 1 || path != e.where() {
 		return pos{}, false
 	}

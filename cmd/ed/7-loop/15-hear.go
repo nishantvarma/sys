@@ -1,8 +1,8 @@
-// hear takes back the text file that share wrote where another wrote it since,
+// hear takes back the text that share put there where another wrote it since,
 // p at a prompt say (`sh/p`), as one change, which u undoes. So there is one
 // copy of what is unsaved, and the shell changes it as ed does.
 func (e *editor) hear() {
-	if !e.marked || e.shared == [32]byte{} {
+	if e.shared == [32]byte{} {
 		return
 	}
 	data, err := os.ReadFile(e.text)

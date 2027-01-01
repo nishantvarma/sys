@@ -2,8 +2,7 @@
 
 # bracket [-n] colour word...
 #
-# bracket prints the words in brackets, green or yellow, as pause and w mark
-# their lines.
+# bracket prints the words in brackets, green or yellow, for pause and w.
 #
 # -n leaves the newline off.
 

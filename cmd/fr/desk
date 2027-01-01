@@ -1,0 +1,10 @@
+= work
+fm
+view    = read
+  edit  ed
+  read  ol read
+  diff  ol diff
+  hist  ol hist
+  info  ol info
+shell
+  1     $SHELL

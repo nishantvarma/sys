@@ -19,17 +19,19 @@ dir=$HOME/.local/state/sys
 marks=$dir/marks
 
 # with nothing named, or piped, it is this
-if (~ $#* 0 && ! /usr/bin/test -p /dev/stdin) new=`{c -a}
-if not {
-	new=`{nouns m commit,file,folder,line,url,unsaved $* |
+if (~ $"marking '') {
+	if (~ $#* 0 && ! /usr/bin/test -p /dev/stdin) new=`{c -a}
+	if not new=`{nouns m commit,file,folder,line,url,unsaved $* |
 		awk 'NR % 5 == 2'}
 	if (~ $#new 0) exit 1
-	c $new($#new) >/dev/null
+
+	# one at a time, or of two at once one would lose the other's
+	mkdir -p $dir
+	marking=1 exec flock $dir $0 $new
 }
 
-mkdir -p $dir
 touch $marks
-{ /usr/bin/printf '%s\n' $new; cat $marks } | awk '!had[$0]++' > $marks^.^$pid
+{ /usr/bin/printf '%s\n' $*; cat $marks } | awk '!had[$0]++' > $marks^.^$pid
 mv $marks^.^$pid $marks
 
-/usr/bin/printf '%s\n' $new
+c -s $*

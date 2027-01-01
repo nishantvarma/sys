@@ -4,18 +4,18 @@
 // down the text the line is, where they fit, the name the first to go. It is
 // never wider than w, for the last row would scroll.
 func statusLine(
-	n *outline.Node,
+	n *tree.Node,
 	state []string,
 	status string,
 	line, col, w int,
 ) string {
 	mode := state[0]
-	info, fg := outline.Tilde(n.Text), palette.Soft
+	info, fg := tree.Tilde(n.Text), look.Soft
 	if len(state) > 1 {
 		info += " " + strings.Join(state[1:], " ")
 	}
 	if status != "" {
-		info, fg = status, palette.Fore
+		info, fg = status, look.Fore
 	}
 	right := fmt.Sprintf("%d:%d %d%% ", line+1, col+1,
 		(line+1)*100/len(n.Kids))
@@ -29,9 +29,9 @@ func statusLine(
 	}
 	info = fit("  "+info, w-tty.Width(word+name+right)-1)
 	used := tty.Width(word + info + name + right)
-	return tty.Paint(word, modeColour(mode), palette.Ground, true) +
-		tty.Paint(info, fg, palette.Ground, false) +
-		blank(w-used) + tty.Paint(name, palette.Faint, palette.Ground,
-		false) + tty.Paint(right, palette.Soft, palette.Ground,
+	return tty.Paint(word, modeColour(mode), look.Ground, true) +
+		tty.Paint(info, fg, look.Ground, false) +
+		blank(w-used) + tty.Paint(name, look.Faint, look.Ground,
+		false) + tty.Paint(right, look.Soft, look.Ground,
 		false)
 }

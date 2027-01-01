@@ -1,7 +1,7 @@
 // rowOf is the row a part is drawn on: its own, or the part's it stands beside
 // (beside). An outline's paragraph at the top, which it does not show, is on
 // the row before it, as ed's cursor is in the part above.
-func (v *Term) rowOf(n *outline.Node) *outline.Node {
+func (v *Term) rowOf(n *tree.Node) *tree.Node {
 	for p := v.up[n]; p != nil && p != v.last && v.beside(n, p); {
 		n, p = p, v.up[p]
 	}

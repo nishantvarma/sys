@@ -1,7 +1,7 @@
 // lined is row n as its lines, w wide: a leaf shown whole as set (leaf), lit
 // if it is the cursor's or selected; any other row as paint draws it.
-func (v *Term) lined(n *outline.Node, w, at int,
-	here *outline.Node) []line {
+func (v *Term) lined(n *tree.Node, w, at int,
+	here *tree.Node) []line {
 	if !v.inWhole(n) {
 		var out []line
 		for _, k := range v.paint(n, w, at, here) {

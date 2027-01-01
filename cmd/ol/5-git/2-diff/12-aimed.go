@@ -1,6 +1,6 @@
 // aimed is what an act takes on the cursor's row, as part reads it, from what
 // is staged, or from what is not yet; the error is why it takes nothing there.
-func aimed(l *lensing, staged bool) (way []*outline.Node, paths []string,
+func aimed(l *lensing, staged bool) (way []*tree.Node, paths []string,
 	at int, err error) {
 	way, paths, at = part(l.made.tree, l.cursor())
 	switch err = refused(way); {

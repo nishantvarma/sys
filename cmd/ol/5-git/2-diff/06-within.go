@@ -1,6 +1,6 @@
 // within is what a hunk's head says it is in: the declaration git names after
-// its @@, cut before its parameters, so that func diffed(th thing) reads func
-// diffed; or, with none, the line it starts at, at.
+// its @@, cut before its parameters, so that func shown(l *lensing) reads func
+// shown; or, with none, the line it starts at, at.
 func within(l string, at int) string {
 	_, d, _ := strings.Cut(l[2:], "@@")
 	d = strings.TrimSpace(d)

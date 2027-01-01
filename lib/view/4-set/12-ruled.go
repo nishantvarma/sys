@@ -7,7 +7,7 @@ func (t *setter) ruled(cols []int, in int, id string) {
 		if j == len(cols)-1 {
 			w = min(w, t.right()-k.w)
 		}
-		k.add(strings.Repeat("─", max(0, w)), palette.Quiet, "", false)
+		k.add(strings.Repeat("─", max(0, w)), look.Quiet, "", false)
 	}
 	t.end(k, id)
 }

@@ -17,7 +17,7 @@ import (
 	"time"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
+	"sys/lib/tree"
 	"sys/lib/vt"
 )
 
@@ -119,6 +119,15 @@ func read(p string) string {
 // text is these rows as a file holds them, each ended by a newline.
 func text(rows ...string) string { return strings.Join(rows, NL) + NL }
 
+// hold is eds holding files of a folder unsaved in this window: a text for
+// each, called by its path, with \ for each /.
+func hold(home, dir string, names ...string) {
+	for _, n := range names {
+		p := strings.ReplaceAll(filepath.Join(dir, n), "/", `\`)
+		put(filepath.Join(kept(home, "unsaved"), p), text(n))
+	}
+}
+
 // kept is where this window, none outside tmux, keeps its state of a kind in
 // a home.
 func kept(home, kind string) string {
@@ -180,7 +189,7 @@ func reads(pty *os.File) (all func() string) {
 }
 
 // command is fm run with args as every test runs it: in a home of its own,
-// with no tmux, display or frame in its reach, with zoxide stood in for
+// with no tmux, display or desk in its reach, with zoxide stood in for
 // (stand), and take a plain rm, unless env, put last in its environment, says
 // otherwise.
 func command(t *testing.T, env []string, args ...string) *exec.Cmd {
@@ -202,16 +211,16 @@ func fm(t *testing.T, dir string, env ...string) func(key,
 	return press
 }
 
-// started is fm run with args, outside a frame unless env says one, and a
-// way to press a key on a row, named from dir, or on the cursor's: it
-// answers with what fm shows next, where you were (outline.Was) if it says
-// so, then its rows in order, the cursor's marked > and one cut :cut, and its
-// foot, the bottom line, its word and then its state, or what it asks, with
-// the line it offers. A key that starts with = answers with the rest, typed,
-// one with ! gives that line up, one that starts with : is a verb and its
-// text, and WAKE is none pressed: fm draws by itself. With cons fm's error and
-// controlling terminal are a pty, its console, as sys's window gives one
-// (vt.Start), and its other end comes back too.
+// started is fm run with args, off a desk unless env says one, and a way to
+// press a key on a row, named from dir, or on the cursor's: it answers with
+// what fm shows next, where you were (tree.Was) if it says so, then its
+// rows in order, the cursor's marked > and one cut :cut, and its foot, the
+// bottom line, its word and then its state, or what it asks, with the line it
+// offers. A key that starts with = answers with the rest, typed, one with !
+// gives that line up, one that starts with : is a verb and its text, and WAKE
+// is none pressed: fm draws by itself. With cons fm's error and controlling
+// terminal are a pty, its console, as sys's window gives one (vt.Start), and
+// its other end comes back too.
 func started(t *testing.T, args []string, dir string, cons bool,
 	env ...string) (func(key, row string) (string, string), *os.File) {
 	c := command(t, env, args...)
@@ -238,10 +247,10 @@ func started(t *testing.T, args []string, dir string, cons bool,
 	enc := json.NewEncoder(in)
 	rows := ""
 	shown := func() (string, string) {
-		var m outline.Msg
+		var m tree.Msg
 		err := dec.Decode(&m)
 		if m.Copy != nil { // for the clipboard, and a draw follows
-			m = outline.Msg{}
+			m = tree.Msg{}
 			err = dec.Decode(&m)
 		}
 		switch {
@@ -273,11 +282,11 @@ func started(t *testing.T, args []string, dir string, cons bool,
 			return shown()
 		}
 		if key != "" && strings.Contains("=!", key[:1]) {
-			enc.Encode(outline.Msg{Answer: &outline.Answer{
+			enc.Encode(tree.Msg{Answer: &tree.Answer{
 				Text: key[1:], OK: key[0] == '='}})
 			return shown()
 		}
-		k := outline.Key{Name: key}
+		k := tree.Key{Name: key}
 		if said, ok := strings.CutPrefix(key, ":"); ok {
 			k.Name = ""
 			k.Verb, k.Text, _ = strings.Cut(said, " ")
@@ -285,7 +294,7 @@ func started(t *testing.T, args []string, dir string, cons bool,
 		if k.Node = row; row != "" && !filepath.IsAbs(row) {
 			k.Node = filepath.Join(dir, row)
 		}
-		enc.Encode(outline.Msg{Key: &k})
+		enc.Encode(tree.Msg{Key: &k})
 		return shown()
 	}, pty
 }

@@ -66,10 +66,10 @@ done
 
 # -- programs --
 
-[ $# -gt 0 ] || set -- ed fm fr ol tangle window
+[ $# -gt 0 ] || set -- ed fm fr lay ol tangle wm
 programs=()
 for p in "$@"; do
-	[ "$p" = window ] && ! $headers || programs+=("./cmd/$p")
+	[ "$p" = wm ] && ! $headers || programs+=("./cmd/$p")
 done
 [ ${#programs[@]} -gt 0 ] || exit 0
 

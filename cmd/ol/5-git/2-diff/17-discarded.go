@@ -4,7 +4,7 @@
 // or a line, by its patch reversed in the work tree; a file by git restore, an
 // untracked one, or a folder of them, by going itself; a section, each file in
 // it so. What the files held is in gone first (`sh/take`), so none is lost.
-func discarded(l *lensing, _ outline.Key) string {
+func discarded(l *lensing, _ tree.Key) string {
 	way, paths, at, err := aimed(l, false)
 	switch {
 	case err != nil:
@@ -19,7 +19,7 @@ func discarded(l *lensing, _ outline.Key) string {
 	if len(way) > 2 {
 		what = fmt.Sprintf("the hunk at %s:%d", what, at)
 	}
-	if !outline.Sure(l.ui, "discard "+what) {
+	if !tree.Sure(l.ui, "discard "+what) {
 		return ""
 	}
 	if !still(top, way[len(way)-1]) {

@@ -1,23 +1,20 @@
-// mark keeps the window's unsaved file true in a frame's slot: it names
-// ed's file while the buffer is unsaved, and is gone once it is saved or
-// ed ends, so fm's q asks before it ends the frame
-// (`cmd/fm/5-run/12-quit.go`). The text file that share writes goes with it.
+// mark says where on a desk the text is kept while the buffer is unsaved, for
+// share to put it there, and takes it away once that is saved. The text there
+// is the mark that ed holds the file, so fm's q asks before it ends the desk
+// (`cmd/fm/5-run/12-quit.go`). One that is there already is what an ed that
+// was killed left, and goes as at an end (lose).
 func (e *editor) mark() {
-	if e.slot == "" || e.marked == e.b.dirty {
+	if e.name == "" || e.b.dirty == (e.text != "") {
 		return
 	}
-	e.marked = e.b.dirty
-	if !e.marked {
-		os.Remove(e.unsaved)
-		os.Remove(e.text)
-		e.shared = [32]byte{}
-		return
+	os.Remove(e.text)
+	at := ""
+	if e.b.dirty {
+		at = state.Text(e.win, cmp.Or(e.where(),
+			fmt.Sprint("a buffer with no file, ", os.Getpid())))
 	}
-	name := e.where()
-	if name == "" {
-		name = "a buffer with no file"
-	}
-	if err := state.Write(e.unsaved, name); err != nil {
-		e.msg = err.Error()
-	}
+	e.losing.Lock()
+	e.text, e.shared = at, [32]byte{}
+	e.losing.Unlock()
+	e.lose()
 }

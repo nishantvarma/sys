@@ -1,1 +1,0 @@
-../palette.go

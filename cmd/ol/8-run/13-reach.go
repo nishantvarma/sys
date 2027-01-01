@@ -6,10 +6,10 @@
 // its own. A row that names no place, a diff's removed line or its head, holds
 // the cursor and says nothing. It is false for a node that is neither a place
 // nor a row, as for a file gone.
-func (l *lensing) reach(ev outline.Key, th thing) bool {
-	place := outline.Placed(ev.Node)
+func (l *lensing) reach(ev tree.Key, th thing) bool {
+	place := tree.Placed(ev.Node)
 	if place {
-		path, _ := outline.Address(ev.Node)
+		path, _ := tree.Address(ev.Node)
 		_, err := os.Stat(path)
 		place = err == nil
 	}

@@ -1,4 +1,4 @@
-// part reads the row named id in a diff's or a history's tree t, as changed
+// part reads the row named id in the tree t of the diff or of hist, as changed
 // names its rows
 // (`cmd/ol/5-git/2-diff/03-changed.go:/The rest are named by/`), the one place
 // a row's name is read back: way is the way down to what an act takes there
@@ -7,7 +7,7 @@
 // are the files that takes, each its row's name past the changeset's, from the
 // top; and at is the line a hunk starts at. way is nil for a row the tree does
 // not hold.
-func part(t *outline.Node, id string) (way []*outline.Node, paths []string,
+func part(t *tree.Node, id string) (way []*tree.Node, paths []string,
 	at int) {
 	way = trail(t.Kids, id)
 	if len(way) == 0 {

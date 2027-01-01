@@ -1,5 +1,5 @@
-// Package test runs ol as a host does, at the end of a pipe, in a home of
-// the test's own, outside tmux and outside a frame.
+// Package test runs ol as a host does, at the end of a pipe, in a home of the
+// test's own, outside tmux and off a desk.
 package test
 
 import (
@@ -16,15 +16,15 @@ import (
 	"time"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
 	"sys/lib/state"
+	"sys/lib/tree"
 )
 
 // ol is the program built from this tree once for all the tests.
 var ol string
 
-// TestMain builds ol and runs the tests as from a terminal in no frame,
-// without the $FR and $FR_WINDOW that sys's window tells its programs.
+// TestMain builds ol and runs the tests as from a terminal on no desk, without
+// the $FR and $FR_WINDOW that sys's window tells its programs.
 func TestMain(m *testing.M) {
 	os.Unsetenv("FR")
 	os.Unsetenv("FR_WINDOW")
@@ -69,9 +69,9 @@ type lens struct {
 	keys *json.Encoder // what it is sent, down in
 	word string        // its word as it opened
 
-	mu    sync.Mutex     // over the two below, which hear sets
-	draws []outline.Draw // what it drew
-	clip  string         // what it put on the clipboard
+	mu    sync.Mutex  // over the two below, which hear sets
+	draws []tree.Draw // what it drew
+	clip  string      // what it put on the clipboard
 }
 
 // command is ol with args, to run in dir, in this home. No tmux and no
@@ -119,9 +119,9 @@ const ended = "the lens ended"
 // tree moves the cursor in the last one, and what the lens asks is its word
 // till it draws again.
 func (l *lens) hear(in *json.Decoder) {
-	d := outline.Draw{Tree: &outline.Node{}}
+	d := tree.Draw{Tree: &tree.Node{}}
 	for d.Status != ended {
-		var m outline.Msg
+		var m tree.Msg
 		switch err := in.Decode(&m); {
 		case err != nil:
 			d.Status = ended
@@ -139,7 +139,7 @@ func (l *lens) hear(in *json.Decoder) {
 				m.Draw.Status
 		default:
 			d = *m.Draw
-			d.Cur = outline.Cursor(d.Tree)
+			d.Cur = tree.Cursor(d.Tree)
 		}
 		l.mu.Lock()
 		l.draws = append(l.draws, d)
@@ -148,15 +148,15 @@ func (l *lens) hear(in *json.Decoder) {
 }
 
 // send sends the lens a key.
-func (l *lens) send(k outline.Key) {
-	l.keys.Encode(outline.Msg{Key: &k})
+func (l *lens) send(k tree.Key) {
+	l.keys.Encode(tree.Msg{Key: &k})
 }
 
 // press is these keys pressed, each by its name.
 func (l *lens) press(keys ...string) func() {
 	return func() {
 		for _, k := range keys {
-			l.send(outline.Key{Name: k})
+			l.send(tree.Key{Name: k})
 		}
 	}
 }
@@ -165,7 +165,7 @@ func (l *lens) press(keys ...string) func() {
 // id, as ol -p prints it in the folder: note:5 is line 5 of note.
 func (l *lens) on(row string, keys ...string) func() {
 	return func() {
-		l.send(outline.Key{Node: l.id(row)})
+		l.send(tree.Key{Node: l.id(row)})
 		l.press(keys...)()
 	}
 }
@@ -174,7 +174,7 @@ func (l *lens) on(row string, keys ...string) func() {
 // cursor's.
 func (l *lens) say(verb, row string) func() {
 	return func() {
-		k := outline.Key{Verb: verb}
+		k := tree.Key{Verb: verb}
 		if row != "" {
 			k.Node = l.id(row)
 		}
@@ -185,7 +185,7 @@ func (l *lens) say(verb, row string) func() {
 // click is a right click on a word of a row: the move and enter in one key.
 func (l *lens) click(row, word string) func() {
 	return func() {
-		l.send(outline.Key{Name: "ENTER", Node: l.id(row), Text: word})
+		l.send(tree.Key{Name: "ENTER", Node: l.id(row), Text: word})
 	}
 }
 
@@ -193,7 +193,7 @@ func (l *lens) click(row, word string) func() {
 // one saying c and a right one ENTER.
 func (l *lens) head(key, part string) func() {
 	return func() {
-		l.send(outline.Key{Name: key,
+		l.send(tree.Key{Name: key,
 			Node: filepath.Join(l.dir, part)})
 	}
 }
@@ -210,34 +210,36 @@ func (l *lens) set(at string) func() {
 	}
 }
 
-// hold is ed holding a file of the folder unsaved, with this text.
+// hold is an ed holding a file of the folder unsaved, with this text, which is
+// called by the file's path, with \ for each / (held).
 func (l *lens) hold(name, text string) func() {
-	return func() {
-		p := filepath.Join(l.dir, name)
-		state.Put(l.state("text/none"), []byte(text))
-		state.Write(l.state("unsaved/none"), p)
-	}
+	return func() { state.Put(l.held(name), []byte(text)) }
 }
 
-// state is a file of the lens's state folder, by its kind, cur, unsaved or
-// text, and its window, none outside tmux.
+func (l *lens) held(name string) string {
+	return filepath.Join(l.state("unsaved/none"), strings.ReplaceAll(
+		filepath.Join(l.dir, name), "/", `\`))
+}
+
+// state is a file of the lens's state folder, by its kind, cur or unsaved, and
+// its window, none outside tmux.
 func (l *lens) state(name string) string {
 	return filepath.Join(l.home, ".local/state/sys", name)
 }
 
 // last is the last draw, the cursor put in its tree.
-func (l *lens) last() outline.Draw {
+func (l *lens) last() tree.Draw {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	d := l.draws[len(l.draws)-1]
-	outline.Place(d.Tree, d.Cur)
+	tree.Place(d.Tree, d.Cur)
 	return d
 }
 
 // each gives do every part of the last tree in turn, and how deep it is.
-func (l *lens) each(do func(n *outline.Node, depth int)) {
-	var walk func(ns []*outline.Node, depth int)
-	walk = func(ns []*outline.Node, depth int) {
+func (l *lens) each(do func(n *tree.Node, depth int)) {
+	var walk func(ns []*tree.Node, depth int)
+	walk = func(ns []*tree.Node, depth int) {
 		for _, n := range ns {
 			do(n, depth)
 			walk(n.Kids, depth+1)
@@ -255,7 +257,7 @@ func (l *lens) rows() string {
 	if word := l.last().Status; word != l.word {
 		s = word + NL
 	}
-	l.each(func(n *outline.Node, depth int) {
+	l.each(func(n *tree.Node, depth int) {
 		switch n.Kind {
 		case "hunk", "meta", "same", "add", "del":
 		default:
@@ -271,7 +273,7 @@ func (l *lens) rows() string {
 // lit is the rows lit, what s, u or X would take.
 func (l *lens) lit() string {
 	s := ""
-	l.each(func(n *outline.Node, _ int) {
+	l.each(func(n *tree.Node, _ int) {
 		if n.Sel {
 			s += n.Text + NL
 		}
@@ -286,7 +288,7 @@ func (l *lens) lit() string {
 func (l *lens) tree() string {
 	root := l.last().Tree
 	s := strings.TrimSpace(root.Kind+" "+root.Text) + NL
-	l.each(func(n *outline.Node, depth int) {
+	l.each(func(n *tree.Node, depth int) {
 		row, said := "", ""
 		for _, r := range n.Runs {
 			said += r.Text
@@ -361,7 +363,7 @@ func kept() string {
 // id is the whole id of a row the lens shows.
 func (l *lens) id(row string) string {
 	id := ""
-	l.each(func(n *outline.Node, _ int) {
+	l.each(func(n *tree.Node, _ int) {
 		if l.short(n.ID) == row {
 			id = n.ID
 		}

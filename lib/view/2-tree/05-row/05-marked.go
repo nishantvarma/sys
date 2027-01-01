@@ -1,8 +1,8 @@
-// marked is the node the program drew the cursor on (outline.Cursor), nil for
+// marked is the node the program drew the cursor on (tree.Cursor), nil for
 // none.
-func (v *Term) marked() *outline.Node {
+func (v *Term) marked() *tree.Node {
 	n := v.last
-	for _, i := range outline.Cursor(n) {
+	for _, i := range tree.Cursor(n) {
 		n = n.Kids[i]
 	}
 	if n == v.last {

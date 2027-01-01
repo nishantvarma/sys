@@ -7,8 +7,8 @@
 
 # a server started from a terminal of sys's window is told that window,
 # FR_WINDOW, as the terminal was. its panes are tmux's, so it is
-# untold here: fr's verbs there are for tmux's frames, and cur is the
-# pane's window's (`cmd/fr/3-verbs/02-ask/02-windowed.go`).
+# untold here: fr's words there are for tmux's desks, and cur is the
+# pane's window's (`cmd/fr/2-verbs/02-says.go`).
 set-environment -gu FR_WINDOW
 
 # a path has to be one word for click to be handed a whole address. with
@@ -34,7 +34,7 @@ bind-key -n MouseDown1Pane {
 bind-key -n MouseUp1Pane {
 	if-shell -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" "send-keys -M" {
 		set-option -pF @p "#{mouse_word}"
-		run-shell -b "click #{pane_id} -c"
+		run-shell -b "click -t #{pane_id} -c"
 	}
 }
 
@@ -44,7 +44,7 @@ bind-key -n MouseUp1Pane {
 bind-key -T copy-mode-vi MouseDown1Pane select-pane -t =
 bind-key -T copy-mode-vi MouseUp1Pane {
 	set-option -pF @p "#{mouse_word}"
-	run-shell -b "click #{pane_id} -c"
+	run-shell -b "click -t #{pane_id} -c"
 }
 
 # a drag selects, and so do a double click, the word, and a triple one, the
@@ -70,40 +70,41 @@ set -s copy-command '
 # never in the command, so screen text is never read as a shell one.
 bind-key -n MouseDown3Pane if-shell -F "#{mouse_any_flag}" "send-keys -M" {
 	set-option -pF @p "#{mouse_word}"
-	run-shell -b "click #{pane_id}"
+	run-shell -b "click -t #{pane_id}"
 }
 bind-key -T copy-mode-vi o if-shell -F "#{selection_present}" {
 	send-keys -X other-end
 } {
 	set-option -pF @p "#{copy_cursor_word}"
-	run-shell -b "click #{pane_id}"
+	run-shell -b "click -t #{pane_id}"
 }
 bind-key -T copy-mode-vi MouseDown3Pane if-shell -F "#{selection_present}" {
-	send-keys -X copy-pipe-and-cancel "click #{pane_id} -"
+	send-keys -X copy-pipe-and-cancel "click -t #{pane_id} -"
 } {
 	set-option -pF @p "#{mouse_word}"
-	run-shell -b "click #{pane_id}"
+	run-shell -b "click -t #{pane_id}"
 }
 
 # a middle click, or p in copy mode, hands the word on as an argument,
-# not a destination: it lands at the prompt of the marked pane, else the
-# frame's shell, else the last one, and waits. no Enter is sent, so screen
-# text still becomes a command only when you say so (doc/design/mouse.md).
+# not a destination: it lands at the prompt of the marked pane, else of the
+# desk's first terminal, else of the last pane, and waits. no Enter is sent,
+# so screen text still becomes a command only when you say so
+# (doc/design/mouse.md).
 bind-key -n MouseDown2Pane if-shell -F "#{mouse_any_flag}" "send-keys -M" {
 	set-option -pF @p "#{mouse_word}"
-	run-shell -b "click #{pane_id} -a"
+	run-shell -b "click -t #{pane_id} -a"
 }
 bind-key -T copy-mode-vi p if-shell -F "#{selection_present}" {
-	send-keys -X copy-pipe-and-cancel "click #{pane_id} -a -"
+	send-keys -X copy-pipe-and-cancel "click -t #{pane_id} -a -"
 } {
 	set-option -pF @p "#{copy_cursor_word}"
-	run-shell -b "click #{pane_id} -a"
+	run-shell -b "click -t #{pane_id} -a"
 }
 bind-key -T copy-mode-vi MouseDown2Pane if-shell -F "#{selection_present}" {
-	send-keys -X copy-pipe-and-cancel "click #{pane_id} -a -"
+	send-keys -X copy-pipe-and-cancel "click -t #{pane_id} -a -"
 } {
 	set-option -pF @p "#{mouse_word}"
-	run-shell -b "click #{pane_id} -a"
+	run-shell -b "click -t #{pane_id} -a"
 }
 
 # back in what a pane has said, beside the wheel (doc/design/state.md). a bar
@@ -129,53 +130,35 @@ bind-key -n S-End if-shell -F "#{alternate_on}" "send-keys S-End" {
 	copy-mode -q
 }
 
-# a frame's tab line, the border over a slot of tabs, names them, and each
-# name is a button, a control range by its place
-# (`cmd/fr/2-tmux/06-bar/01-bar.go`). a press sends fr tab what a
-# word would: the tab at that place, or for the panel's + and × a new
-# terminal, in the folder of the pane pressed, or a close; a middle
-# press closes the tab at that place, as a browser's does. an error is
-# said on tmux's message line. the pane is the one whose border it is; a
-# press on the border off a button is tmux's own, a resize. control ranges
-# are tmux's from 2026; an older tmux calls these keys unknown.
-bind-key -n MouseDown1Control0 run-shell -b "fr tab -t #{pane_id} 1"
-bind-key -n MouseDown1Control1 run-shell -b "fr tab -t #{pane_id} 2"
-bind-key -n MouseDown1Control2 run-shell -b "fr tab -t #{pane_id} 3"
-bind-key -n MouseDown1Control3 run-shell -b "fr tab -t #{pane_id} 4"
-bind-key -n MouseDown1Control4 run-shell -b "fr tab -t #{pane_id} 5"
-bind-key -n MouseDown1Control5 run-shell -b "fr tab -t #{pane_id} new"
-bind-key -n MouseDown1Control6 run-shell -b "fr tab -t #{pane_id} close"
-bind-key -n MouseDown2Control0 run-shell -b "fr tab -t #{pane_id} close 1"
-bind-key -n MouseDown2Control1 run-shell -b "fr tab -t #{pane_id} close 2"
-bind-key -n MouseDown2Control2 run-shell -b "fr tab -t #{pane_id} close 3"
-bind-key -n MouseDown2Control3 run-shell -b "fr tab -t #{pane_id} close 4"
-bind-key -n MouseDown2Control4 run-shell -b "fr tab -t #{pane_id} close 5"
+# the border over a pane of a desk is its group's tag, and a name there that
+# takes a press is a control range by its number
+# (`cmd/fr/1-tmux/05-tag/02-numbers.go`): 0 is –, 1 is ×, and from 2 on the
+# names. the pane is the one whose border it is. it is said as the button comes
+# up, as a click on a word is, and else that would take away the message line
+# where fr says what is wrong. off the names a press is tmux's own, a resize.
+# control ranges are tmux's from 2026; an older tmux calls these keys unknown.
+bind-key -n MouseUp1Control0 run-shell -b "fr press -t #{pane_id} 0"
+bind-key -n MouseUp1Control1 run-shell -b "fr press -t #{pane_id} 1"
+bind-key -n MouseUp1Control2 run-shell -b "fr press -t #{pane_id} 2"
+bind-key -n MouseUp1Control3 run-shell -b "fr press -t #{pane_id} 3"
+bind-key -n MouseUp1Control4 run-shell -b "fr press -t #{pane_id} 4"
+bind-key -n MouseUp1Control5 run-shell -b "fr press -t #{pane_id} 5"
+bind-key -n MouseUp1Control6 run-shell -b "fr press -t #{pane_id} 6"
 
-# t under your prefix hides a frame's panel, its terminals, and shows it
-# again: t for terminals, in the place of tmux's clock. f12 does the same
-# with no prefix, as a drop-down terminal's key does, beside f1's zoom;
-# outside a frame f12 goes to the pane, for a key bound with no prefix is
-# taken from every pane. a run-shell job has no pane of its own, so each
-# binding names the one pressed in. these and , are the only keys bound for
-# a frame: the rest are tmux's own under your prefix, which sys's window
-# copies (doc/design/fr.md).
-bind-key t if-shell -F "#{@fr-frame}" {
-	run-shell -b "fr panel -t #{pane_id}"
+# t under your prefix puts a desk's terminals away, and shows them again: t
+# for terminals, in the place of tmux's clock. f12 does it with no prefix, as
+# a drop-down terminal's key does; outside a desk it goes to the pane, for a
+# key bound with no prefix is taken from every pane. a run-shell job has no
+# pane of its own, so each binding names the one pressed in. these are the only
+# keys bound for a desk: the rest are tmux's own under your prefix, which sys's
+# window copies (cmd/wm/README.md).
+bind-key t if-shell -F "#{@layout}" {
+	run-shell -b "fr away -t #{pane_id} '\$SHELL*'"
 }
-bind-key -n F12 if-shell -F "#{@fr-frame}" {
-	run-shell -b "fr panel -t #{pane_id}"
+bind-key -n F12 if-shell -F "#{@layout}" {
+	run-shell -b "fr away -t #{pane_id} '\$SHELL*'"
 } {
 	send-keys F12
-}
-
-# , under your prefix names a frame's terminal, by a label its tab line shows,
-# as it names a window of tmux's own, and still does from any other pane.
-bind-key , if-shell -F "#{==:#{@tab},#{pane_id}}" {
-	command-prompt -I "#{@label}" -p "label" {
-		run-shell -b "TMUX_PANE=#{pane_id} fr label #{pane_id} '%%'"
-	}
-} {
-	command-prompt -I "#W" { rename-window -- "%%" }
 }
 
 # the layout is main-vertical: the shell is the master, the rest stacked
@@ -184,7 +167,7 @@ bind-key , if-shell -F "#{==:#{@tab},#{pane_id}}" {
 # an exit, and no other window is; a resize by hand keeps, for it changes
 # no count. the hook checks that the window is its own, for one that
 # ended whole would run it on the window looked at. fr empties the
-# hook on a frame's window, which keeps its own layout.
+# hook on a desk's window, which keeps its own layout.
 set -g main-pane-width 50%
 set-hook -g window-layout-changed {
 	if-shell -F "#{==:#{window_id},#{hook_window}}" {

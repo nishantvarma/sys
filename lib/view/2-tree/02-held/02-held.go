@@ -1,4 +1,4 @@
-func held(n *outline.Node) []*outline.Node {
+func held(n *tree.Node) []*tree.Node {
 	if lead(n) != nil {
 		return n.Kids[1:]
 	}

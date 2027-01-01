@@ -1,8 +1,8 @@
 // New has wake called as a file changes in dirs, for as long as the program
 // lives, and makes those not there yet. A folder it cannot watch is an error
-// that names it. A frame's program, told its window in $FR_WINDOW, watches the
-// folder of the tabs out of sight too (unseen), so that its own coming into
-// sight is news.
+// that names it. A program of a desk, told its window in $FR_WINDOW, watches
+// the folder that says who is out of sight too (unseen), so that its own
+// coming into sight is news.
 func New(wake func(), dirs ...string) (*Watcher, error) {
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC)
 	if err != nil {

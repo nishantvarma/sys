@@ -3,9 +3,9 @@
 // to keep the cursor in sight (scroll).
 type term struct {
 	t        *tty.Term
-	top, off int           // the first line and visual column shown
-	last     *outline.Node // the lines drawn last, where a click lands
-	mode     string        // the mode said last
+	top, off int        // the first line and visual column shown
+	last     *tree.Node // the lines drawn last, where a click lands
+	mode     string     // the mode said last
 	clicks   tty.Clicks
 	// what the left button, held, selects by: KDouble, KTriple or KDrag,
 	// or none yet

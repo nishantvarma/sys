@@ -14,7 +14,7 @@ func (m *fm) remove() {
 		name, _ := filepath.Rel(m.cwd, p)
 		names = append(names, name)
 	}
-	if !outline.Sure(m.ui, "remove "+strings.Join(names, " ")) {
+	if !tree.Sure(m.ui, "remove "+strings.Join(names, " ")) {
 		return
 	}
 	if m.take(paths...) {

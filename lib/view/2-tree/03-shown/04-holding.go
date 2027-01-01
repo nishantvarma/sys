@@ -1,4 +1,4 @@
-func (v *Term) holding(n *outline.Node) []*outline.Node {
+func (v *Term) holding(n *tree.Node) []*tree.Node {
 	if v.isWhole(n) {
 		return holds(n)
 	}

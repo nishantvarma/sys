@@ -6,8 +6,8 @@
 // a section, each file in it so. A change goes from unstaged to staged to
 // unpushed, and u is a step back from either: it undoes the newest commit too
 // (uncommitted).
-func staging(on bool) func(l *lensing, ev outline.Key) string {
-	return func(l *lensing, _ outline.Key) string {
+func staging(on bool) func(l *lensing, ev tree.Key) string {
+	return func(l *lensing, _ tree.Key) string {
 		top := l.made.tree.ID
 		way, paths, at, err := aimed(l, !on)
 		switch {

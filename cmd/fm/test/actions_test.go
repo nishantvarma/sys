@@ -26,13 +26,16 @@ func TestDots(t *testing.T) {
 	})
 }
 
-// What ed holds unsaved fm neither removes nor moves, and says so.
+// What an ed holds unsaved fm neither removes nor moves, and says so, and nor
+// a folder that it is in.
 func TestHeld(t *testing.T) {
-	dir, home := made(t, "notes/", "readings"), t.TempDir()
-	put(kept(home, "unsaved"), text(filepath.Join(dir, "readings")))
+	dir, home := made(t, "notes/syllabus", "notes/01-lecture", "readings"),
+		t.TempDir()
+	hold(home, dir, "notes/syllabus", "readings")
 	press := fm(t, dir, "HOME="+home, "FR=fm")
 	const held = "ed holds it unsaved: readings"
 	for _, c := range []struct{ key, row, foot string }{
+		{"X", "notes", "ed holds it unsaved: syllabus"},
 		{"X", "readings", held},
 		{"x", "readings", "cut:1"},
 		{"p", "notes", held + "  cut:1"},
@@ -50,6 +53,7 @@ func TestHeld(t *testing.T) {
 // on what a finder picked, in its folder; right reads a file, and opens none.
 func TestConsole(t *testing.T) {
 	dir := made(t, "readings", "notes/syllabus")
+	os.Chmod(filepath.Join(dir, "notes/syllabus"), 0o755)
 	path := stand(t, map[string]string{
 		"f": "echo notes/syllabus",
 		"fzy": `list=$(cat); echo "fzy has $list" >/dev/tty; ` +
@@ -57,6 +61,7 @@ func TestConsole(t *testing.T) {
 		"lint":  `echo "lint $*"`,
 		"pause": "echo continue; read x",
 		"r":     `echo "r $*"; read x`,
+		"c":     `[ "$1" = -x ] && echo "c $*" && read x`,
 		"d":     `echo "d ran"; read x`,
 	})
 	press, pty := started(t, []string{"-s", dir}, dir, true, path)
@@ -78,6 +83,9 @@ func TestConsole(t *testing.T) {
 			"r " + filepath.Join(dir, "notes/syllabus")}, enter,
 			onSyllabus},
 		{"d", []string{"d ran"}, enter, onSyllabus},
+		{":run", []string{
+			"c -x " + filepath.Join(dir, "notes/syllabus") + " !"},
+			enter, onSyllabus},
 	} {
 		drew := make(chan [2]string, 1)
 		go func() {
@@ -109,13 +117,17 @@ func TestConsole(t *testing.T) {
 }
 
 // Backspace or left goes up, on the folder left; right goes in, as enter does.
-// / has no row in a folder above, so fm is on its own . there.
+// / has no row in a folder above, so fm is on its own . there. An empty folder
+// has only the way out, and right does not take it.
 func TestUp(t *testing.T) {
 	dir := made(t, append(canon, "02-lab/01-lecture", "02-lab/notes/")...)
 	walk(t, fm(t, filepath.Join(dir, "02-lab", "notes")), []step{
 		{"BACKSPACE", "", ". .. 01-lecture >notes", ""},
 		{"LEFT", "", ". .. 01-lecture >02-lab 03-exam" + tail, ""},
 		{"RIGHT", "", ". .. 01-lecture >notes", ""},
+		{"RIGHT", "", ". >..", ""},
+		{"RIGHT", "", ". >..", "that is the way out: left"},
+		{"LEFT", "", ". .. 01-lecture >notes", ""},
 	})
 	for _, c := range []struct{ key, row, want string }{
 		{"LEFT", "", " >usr"},
@@ -129,13 +141,12 @@ func TestUp(t *testing.T) {
 	}
 }
 
-// What m keeps, the newest first, b offers, and it opens the one picked as a
-// click does.
+// What m keeps, the newest first, b reads as r marks does, though the folder
+// has a file of that name.
 func TestMarks(t *testing.T) {
-	dir, home := made(t, "readings", "syllabus"), t.TempDir()
+	dir, home := made(t, "marks", "readings", "syllabus"), t.TempDir()
 	press := fm(t, dir, "HOME="+home, words(t, map[string]string{
-		"click": `echo "$*" >$HOME/opened`,
-		"fzy":   "tail -n 1",
+		"r": `cat "$1" >$HOME/opened`,
 	}))
 	names := func(file string) string {
 		return strings.ReplaceAll(read(filepath.Join(home, file)),
@@ -146,7 +157,7 @@ func TestMarks(t *testing.T) {
 	for _, c := range []struct{ key, row, foot, marks, opened string }{
 		{"m", "readings", "marked readings", text("readings"), ""},
 		{"m", "syllabus", "marked syllabus", both, ""},
-		{"b", "", "", both, text("readings")},
+		{"b", "", "", both, both},
 	} {
 		_, foot := press(c.key, c.row)
 		// fm waits for no m
@@ -281,6 +292,7 @@ func TestWhy(t *testing.T) {
 		[]step{
 			{"e", "notes", rows, "no file: notes"},
 			{"*", "", rows, "no file: notes"},
+			{":run", "", rows, "no program: notes"},
 			{"z", "", rows, "z: "},
 			{"=exam", "", rows, "no folder for exam"},
 			{":clone", "lab", ". .. >lab notes readings",

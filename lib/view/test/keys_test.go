@@ -1,10 +1,14 @@
 package view
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
-	"sys/lib/outline"
+	"sys/lib/lang"
+	"sys/lib/tree"
 	"sys/lib/tty"
 )
 
@@ -72,8 +76,9 @@ func TestRead(t *testing.T) {
 }
 
 // TestFold: ← and → show one part less and more, a leaf too, H and L all of
-// them, from the start, every part whole; ← on a top part that shows no less
-// is the program's.
+// them, from the start, every part whole. ← goes out of a leaf at once, and
+// leaves the part it goes to as it is. ← on a top part that shows no less, and
+// → on a leaf that shows all it has, are the program's.
 func TestFold(t *testing.T) {
 	const end = " 19 ▾20 21 23 25 26 27" // the rows no case changes
 	for _, c := range []struct {
@@ -89,16 +94,23 @@ func TestFold(t *testing.T) {
 		{5, "→", "6", "1 3 ▾5 ▌6 7 ▾8 9 10 ▾11 12 14" + end},
 		{5, "←←", "", "1 3 ▌▸5 ▾8 9 10 ▾11 12 14" + end},
 		{5, "←←←", tty.KLeft, "1 3 ▌▸5 ▾8 9 10 ▾11 12 14" + end},
-		{7, "←", "5", "1 3 ▌▾5 7 ▾8 9 10 ▾11 12 14" + end},
+		{7, "←", "5", "1 3 ▌▾5 6 7 ▾8 9 10 ▾11 12 14" + end},
+		{7, "←←", "", "1 3 ▌▾5 7 ▾8 9 10 ▾11 12 14" + end},
+		{7, "→", tty.KRight, "1 3 ▾5 6 ▌7 ▾8 9 10 ▾11 12 14" + end},
+		{21, "←←←", tty.KLeft, "1 3 ▾5 6 7 ▾8 9 10 ▾11 12 14 19" +
+			" ▌▸20 23 25 26 27"},
 		{11, "←", "", "1 3 ▾5 6 7 ▾8 9 10 ▌▸11 14" + end},
 		{11, "→", "12", "1 3 ▾5 6 7 ▾8 9 10 ▾11 ▌12 14" + end},
 		{7, "H", "5", "1 ▌▸5 ▸8 ▸11 14 19 ▸20 23"},
 		{7, "HL", "", "1 3 ▌▾5 6 7 ▾8 9 10 ▾11 12 14" + end},
 		{12, "H", "11", "1 ▸5 ▸8 ▌▸11 14 19 ▸20 23"},
+		{3, "←", tty.KLeft, "1 ▌3 ▾5 6 7 ▾8 9 10 ▾11 12 14" + end},
+		{12, "←", "11", "1 3 ▾5 6 7 ▾8 9 10 ▌▾11 12 14" + end},
+		{0, "", "", "▌1 3 ▾5 6 7 ▾8 9 10 ▾11 12 14" + end},
 		{26, "", "", "1 3 ▾5 6 7 ▾8 9 10 ▾11 12 14 19 ▾20 21" +
 			" ▌23 ▌25 ▌26 ▌27"},
 	} {
-		v := drawn(read(t, note, c.at), 60, 40)
+		v := drawn(read(t, note, c.at), 36, 50)
 		heard := pressed(v, c.keys)
 		if got := rows(v); heard != c.heard || got != c.rows {
 			t.Errorf("%d %q: heard %q, rows %q; want %q, %q", c.at,
@@ -107,11 +119,40 @@ func TestFold(t *testing.T) {
 	}
 }
 
+// TestSameAddress: a func and its comment are one place, so down goes past the
+// comment and up comes back to the func, and right goes in to what the func
+// holds beside it, or is the program's.
+func TestSameAddress(t *testing.T) {
+	code, _ := lang.Go(strings.NewReader(text("package term", "",
+		"// Term is a view.", "type Term struct{}", "",
+		"func New() {}", "", "// Draw shows it.",
+		"func (t *Term) Draw() {}")), "/n")
+	for _, c := range []struct{ keys, heard string }{
+		{"↓", "3"},
+		{"↓↓", "8"},
+		{"↓↓↓", "6"},
+		{"↓↓↓↑↑", "3"},
+		{"↓→", "8"},
+		{"↓→→", tty.KRight},
+	} {
+		v := drawn(&tree.Node{ID: "/n", Kind: "outline", Kids: code},
+			60, 40)
+		if got := pressed(v, c.keys); got != c.heard {
+			t.Errorf("%s: heard %q, want %q", c.keys, got, c.heard)
+		}
+		// a func with no comment is a part too
+		if head := shown(v)[0]; c.heard == "6" &&
+			head != " /n : func New()" {
+			t.Errorf("%s: head %q", c.keys, head)
+		}
+	}
+}
+
 // TestFoldBehind: a fold made while the program is behind stays through its
 // late draw, the cursor on the part folded.
 func TestFoldBehind(t *testing.T) {
 	v := drawn(read(t, note, 9), 60, 23)
-	pressed(v, "↓←") // to line 10, then up to line 8, folded
+	pressed(v, "↓←←") // to line 10, then up to line 8, folded
 	v.Draw(read(t, note, 10), "hi", nil)
 	if got := rows(v); got != "3 ▾5 6 7 ▌▸8 ▾11 12 14" {
 		t.Errorf("got %q", got)
@@ -213,11 +254,45 @@ func TestMouse(t *testing.T) {
 	}
 }
 
+// TestMiddle: a middle press puts the word under it at the prompt, the whole
+// path where it names a file beside the text, or the row where there is none.
+func TestMiddle(t *testing.T) {
+	dir := t.TempDir()
+	said := filepath.Join(dir, "said")
+	os.WriteFile(filepath.Join(dir, "click"), []byte(text("#!/bin/sh",
+		`echo "$*" >`+said+".new; mv "+said+".new "+said)), 0o755)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	parts, _ := lang.Parts(strings.NewReader(text("view", "",
+		"As click:4 has it, or ls.")), dir+"/note")
+	v := drawn(&tree.Node{ID: dir + "/note", Kind: "outline",
+		Kids: parts}, 60, 12)
+	for _, c := range []struct{ on, want string }{
+		{"click:4", dir + "/click:4"},
+		{"has it", "has"},
+		{" has it", dir + "/note:3"},
+	} {
+		os.Remove(said)
+		x, y := place(t, v, c.on)
+		clicked(v, tty.MMiddle, x, y)
+		got := ""
+		for range 100 {
+			if b, err := os.ReadFile(said); err == nil {
+				got = strings.TrimSpace(string(b))
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if got != "-a "+c.want {
+			t.Errorf("%q: click %q, want -a %s", c.on, got, c.want)
+		}
+	}
+}
+
 // TestDouble: the second press opens what the first named, … the folder above
 // the first shown, though a draw between them puts another part under it, or a
 // part where a word beside the path was.
 func TestDouble(t *testing.T) {
-	view := &outline.Node{ID: "/sys/design/view", Tags: []string{"- ed:3"}}
+	view := &tree.Node{ID: "/sys/design/view", Tags: []string{"- ed:3"}}
 	for _, c := range []struct{ on, under, second string }{
 		{"…", "/sys", tty.KEnter + "/sys"},
 		{"design", "/sys", tty.KEnter + "/sys/design"},

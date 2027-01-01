@@ -12,7 +12,7 @@ func (m *fm) follow() {
 		return
 	}
 	m.heard = at
-	p, line := outline.Address(at)
+	p, line := tree.Address(at)
 	if state.Same(p, m.cur()) || !exists(p) ||
 		under(p, state.Path("", "")) {
 		return

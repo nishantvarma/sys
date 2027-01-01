@@ -3,7 +3,7 @@
 // end, but for the blank lines between them. texts are the lines of the texts
 // read so far, by path.
 func spanned(texts map[string][]string, id, next string) string {
-	path, from := outline.Address(id)
+	path, from := tree.Address(id)
 	if from == 0 {
 		return id
 	}
@@ -12,7 +12,7 @@ func spanned(texts map[string][]string, id, next string) string {
 		texts[path] = linesOf(b)
 	}
 	to := len(texts[path])
-	if p, l := outline.Address(next); p == path && l > 0 {
+	if p, l := tree.Address(next); p == path && l > 0 {
 		to = l - 1
 	}
 	for to > from && strings.TrimSpace(texts[path][to-1]) == "" {

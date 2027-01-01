@@ -1,3 +1,3 @@
-func (v *Term) isFolded(n *outline.Node) bool {
+func (v *Term) isFolded(n *tree.Node) bool {
 	return v.folded[n.ID]
 }

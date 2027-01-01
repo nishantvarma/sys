@@ -2,8 +2,8 @@
 
 // Package watch wakes a program as files change in the folders it watches,
 // through inotify. One that follows cur, as ed does, watches the folder cur is
-// kept in, and wakes its view (outline.View) when anyone writes it, in a frame
-// only while its tab is in sight (New).
+// kept in, and wakes its view (tree.View) when anyone writes it, on a desk
+// only while it is in sight (New).
 package watch
 
 import (
@@ -36,9 +36,9 @@ type Watcher struct {
 
 // New has wake called as a file changes in dirs, for as long as the program
 // lives, and makes those not there yet. A folder it cannot watch is an error
-// that names it. A frame's program, told its window in $FR_WINDOW, watches the
-// folder of the tabs out of sight too (unseen), so that its own coming into
-// sight is news.
+// that names it. A program of a desk, told its window in $FR_WINDOW, watches
+// the folder that says who is out of sight too (unseen), so that its own
+// coming into sight is news.
 func New(wake func(), dirs ...string) (*Watcher, error) {
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC)
 	if err != nil {
@@ -64,9 +64,9 @@ func New(wake func(), dirs ...string) (*Watcher, error) {
 }
 
 // hear calls wake at each change, once for those that come together, but not
-// while the program's tab is out of sight (unseen). So no one works where no
-// one looks, and nothing is missed, for a program that is woken reads the
-// files again, and not the news of them.
+// while the program is out of sight (unseen). So no one works where no one
+// looks, and nothing is missed, for a program that is woken reads the files
+// again, and not the news of them.
 func hear(fd int, said string, wake func()) {
 	buf := make([]byte, 4096)
 	for {
@@ -79,14 +79,14 @@ func hear(fd int, said string, wake func()) {
 	}
 }
 
-// unseen is whether the tab this program runs in is out of sight, as the
-// frame's host said it in the file said, the window's of kind unseen
-// (`doc/design/state.md`): a line of the tabs that are, each by the process
-// it started with, whose number every program in the tab has as its session.
+// unseen is whether this program is out of sight, as what shows the desk said
+// it in the file said, the window's of kind unseen (`doc/design/state.md`): a
+// line of those that are, each by the process it started with, whose number
+// all that this started have as their session.
 func unseen(said string) bool {
-	tab, _ := unix.Getsid(0)
+	id, _ := unix.Getsid(0)
 	return slices.Contains(strings.Fields(state.Read(said)),
-		strconv.Itoa(tab))
+		strconv.Itoa(id))
 }
 
 // Follow watches dirs as well, in place of the folders it followed last.

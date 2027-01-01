@@ -5,14 +5,12 @@ package x11_test
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/binary"
 	"fmt"
 	"image"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -25,10 +23,10 @@ import (
 )
 
 var (
-	w     win.Window  // the one window, all of the screen
-	size  image.Point // the last it said
-	sizes int         // and how many times it said one
-	shown string      // the file that has what the screen shows
+	w      win.Window    // the one window, all of the screen
+	shown  string        // the file that has what the screen shows
+	server *exec.Cmd     // the X server
+	last   time.Duration // of the key or the press heard last (said)
 )
 
 func TestMain(m *testing.M) { os.Exit(run(m)) }
@@ -44,16 +42,7 @@ func run(m *testing.M) int {
 	defer os.RemoveAll(dir)
 	shown = filepath.Join(dir, "Xvfb_screen0")
 	os.Setenv("HOME", dir) // the window manager takes no rules from there
-	from, to, _ := os.Pipe()
-	server := exec.Command("Xvfb", "-displayfd", "3", "-fbdir", dir,
-		"-screen", "0", "320x200x24")
-	server.ExtraFiles = []*os.File{to}
-	// both end when this does, however it does
-	ends := &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
-	server.SysProcAttr = ends
-	server.Start()
-	n, _ := bufio.NewReader(from).ReadString('\n')
-	os.Setenv("DISPLAY", ":"+strings.TrimSpace(n))
+	server = serve(dir)
 	macros := filepath.Join(dir, "compose") // one too long for a letter
 	os.WriteFile(macros, []byte(`include "%L"
 <Multi_key> <F1> : "`+strings.Repeat("l", 65)+`"
@@ -75,6 +64,21 @@ func run(m *testing.M) int {
 	return m.Run()
 }
 
+// ends has a program end when this does, however it does.
+var ends = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
+
+// serve starts an X server, which has its screen in dir, and is on it.
+func serve(dir string) *exec.Cmd {
+	from, to, _ := os.Pipe()
+	x := exec.Command("Xvfb", "-displayfd", "3", "-fbdir", dir,
+		"-screen", "0", "320x200x24")
+	x.ExtraFiles, x.SysProcAttr = []*os.File{to}, ends
+	x.Start()
+	n, _ := bufio.NewReader(from).ReadString('\n')
+	os.Setenv("DISPLAY", ":"+strings.TrimSpace(n))
+	return x
+}
+
 // till waits until ok, five seconds at most, and says whether it is.
 func till(ok func() bool) bool {
 	for late := time.Now().Add(5 * time.Second); !ok(); {
@@ -87,8 +91,10 @@ func till(ok func() bool) bool {
 }
 
 // xdo is a line of xdotool's, and wm one of the window manager's.
-func xdo(line string) func() { return command("xdotool", line) }
-func wm(line string) func()  { return command("bspc", line) }
+func xdo(line string, of ...any) func() {
+	return command("xdotool", fmt.Sprintf(line, of...))
+}
+func wm(line string) func() { return command("bspc", line) }
 
 func command(name, line string) func() {
 	return func() { exec.Command(name, strings.Fields(line)...).Run() }
@@ -125,13 +131,7 @@ func heard(want string) string {
 			if !open {
 				return got + "closed"
 			}
-			if e.Size == nil || *e.Size != size { // it may repeat
-				got = strings.TrimSpace(got + " " + said(e))
-			}
-			if e.Size != nil {
-				size = *e.Size
-				sizes++
-			}
+			got = strings.TrimSpace(got + " " + said(e))
 		case <-time.After(wait):
 			return got
 		}
@@ -147,10 +147,23 @@ func said(e win.Event) string {
 	switch {
 	case e.Key != nil:
 		h, what = e.Key.Held, e.Key.Name+e.Key.Text
+		last = e.Key.Time
 	case e.Mouse != nil:
 		m := e.Mouse
+		last = m.Time
 		h, what = m.Held, fmt.Sprintf("%d@%d,%d", m.Buttons, m.At.X,
 			m.At.Y)
+	case e.Filled != nil && e.Filled.By != nil:
+		what = fmt.Sprint("filled by ", e.Filled.Slot)
+		if o := e.Filled.By; o.Splash || o.For != 0 {
+			what += fmt.Sprint(" over ", o.For, " ", o.Size)
+		}
+	case e.Asked != nil:
+		what = fmt.Sprintf("%d asks %d", e.Asked.Slot, e.Asked.What)
+	case e.Filled != nil && e.Filled.Now:
+		what = "filled"
+	case e.Filled != nil:
+		what = "empty"
 	default:
 		what = fmt.Sprintf("%dx%d", e.Size.X, e.Size.Y)
 	}
@@ -169,22 +182,17 @@ func said(e win.Event) string {
 // A window is as big as the window manager has it, and one that only moved
 // says nothing. Full screen is all of the screen, and then as it was.
 func TestSize(t *testing.T) {
-	walk(t, []step{{"narrower", wm("config right_padding 100"),
-		"220x200"}})
-	was := sizes
-	xdo("search --name ^fr$ windowmove 5 5")()
-	if got := heard(""); got != "" || sizes != was {
-		t.Errorf("moved: %q, and its size %d times", got, sizes-was)
-	}
 	walk(t, []step{
+		{"narrower", wm("config right_padding 100"), "220x200"},
+		{"moved", xdo("search --name ^fr$ windowmove 5 5"), ""},
 		{"full screen", func() { w.Full() }, "320x200"},
 		{"and back", func() { w.Full() }, "220x200"},
 		{"as it was", wm("config right_padding 0"), "320x200"},
 	})
 }
 
-// A picture is on the screen point for point, and so is each change to it. A
-// new one is, though it is as the last, for what was shown may be lost.
+// A picture is on the screen point for point, and so is each change to it, and
+// it is there again once the window is back in sight.
 func TestDraw(t *testing.T) {
 	xdo("mousemove 319 199")() // out of the picture
 	wm("monitor -a other")()
@@ -198,33 +206,35 @@ func TestDraw(t *testing.T) {
 		rows []int // that change
 	}{
 		{"whole", nil}, {"the first row", []int{0}},
-		{"two, apart", []int{40, 90}}, {"none", nil}, {"lost", nil},
+		{"two, apart", []int{40, 90}}, {"none", nil}, {"back", nil},
 	} {
 		for _, y := range c.rows {
 			pic.Pix[pic.PixOffset(30, y)] ^= 0xff
 		}
-		if c.name == "lost" {
+		if c.name == "back" {
 			wm("desktop -f other")()
 			wm("desktop -f prev")()
-			pic = &image.RGBA{Pix: slices.Clone(pic.Pix),
-				Stride: pic.Stride, Rect: pic.Rect}
 		}
-		w.Draw(pic)
-		differs := 0
-		if !till(func() bool {
-			differs = 0
-			got := screen()
-			for i := range 180 * pic.Stride {
-				if i%4 < 3 && got[i] != pic.Pix[i] {
-					differs++
-				}
-			}
-			return differs == 0
-		}) {
-			t.Errorf("%s: %d bytes differ, want 0", c.name,
-				differs)
+		w.Draw(pic, nil)
+		if n := differs(pic); n > 0 {
+			t.Errorf("%s: %d bytes differ, want 0", c.name, n)
 		}
 	}
+}
+
+// differs is how many bytes of the screen are not as in a picture, but for the
+// last rows, where the pointer is, once there was time for them to be.
+func differs(pic *image.RGBA) (n int) {
+	till(func() bool {
+		n = 0
+		for i, b := range screen()[:180*pic.Stride] {
+			if i%4 < 3 && b != pic.Pix[i] {
+				n++
+			}
+		}
+		return n == 0
+	})
+	return n
 }
 
 // screen is what the screen shows, red first: a header that says how long it
@@ -241,19 +251,27 @@ func screen() []byte {
 	return b
 }
 
-// The pointer is a hand while the window has it so.
-func TestHand(t *testing.T) {
+// The pointer looks as the window has it, each shape as no other.
+func TestShapes(t *testing.T) {
 	walk(t, []step{{"over it", xdo("mousemove 160 100"), "0@160,100"}})
-	w.Hand(false)
+	w.Shape(win.Arrow)
 	time.Sleep(100 * time.Millisecond)
-	arrow := screen()
-	for _, on := range []bool{true, false} {
-		w.Hand(on)
+	seen := map[string]win.Shape{}
+	for s := win.Arrow; s <= win.Both; s++ {
+		w.Shape(s)
 		if !till(func() bool {
-			return bytes.Equal(screen(), arrow) != on
+			_, has := seen[string(screen())]
+			return !has
 		}) {
-			t.Errorf("a hand %v, want %v", !on, on)
+			t.Errorf("shape %d looks as another", s)
 		}
+		seen[string(screen())] = s
+	}
+	w.Shape(win.Arrow)
+	if !till(func() bool {
+		return seen[string(screen())] == win.Arrow && len(seen) == 7
+	}) {
+		t.Errorf("%d shapes, or the arrow is another now", len(seen))
 	}
 }
 
@@ -300,6 +318,9 @@ func TestMouse(t *testing.T) {
 		{"a click", xdo("click 1"), "1@10,20 0@10,20"},
 		{"a drag", xdo("mousedown 1 mousemove 30 20 mouseup 1"),
 			"1@10,20 1@30,20 0@30,20"},
+		{"a slow one, which nobody answers", xdo("mousedown 1 " +
+			"sleep .7 mousemove 30 21 mousemove 30 20 mouseup 1"),
+			"1@30,20 1@30,21 1@30,20 0@30,20"},
 		{"two", xdo("mousedown 1 mousedown 3 mouseup 1 mouseup 3"),
 			"1@30,20 5@30,20 4@30,20 0@30,20"},
 		{"the wheel", xdo("click 4 click 5"),
@@ -350,6 +371,12 @@ func TestPaste(t *testing.T) {
 			c := exec.Command("xclip", "-i", "-selection", sel)
 			c.Stdin = strings.NewReader(text)
 			c.Run()
+			// xclip ends before its child has the selection
+			till(func() bool {
+				b, _ := exec.Command("xclip", "-o",
+					"-selection", sel).Output()
+				return string(b) == text
+			})
 			w.Paste(sel)
 		}
 	}
@@ -368,7 +395,6 @@ func TestPaste(t *testing.T) {
 }
 
 // With another desktop shown the keys are gone, and it may ask for a look.
-// Back in sight, it is to be drawn anew.
 func TestAway(t *testing.T) {
 	asks := func() bool {
 		b, _ := exec.Command("bspc", "query", "-N", "-n",
@@ -392,11 +418,7 @@ func TestAway(t *testing.T) {
 	if heard(""); !till(asks) {
 		t.Error("it asked for a look, and does not")
 	}
-	was := sizes
 	keys("prev", "FOCUS")
-	if sizes == was {
-		t.Error("back in sight, it is not to be drawn")
-	}
 }
 
 // The window manager closes it, and that is the end of what it says.

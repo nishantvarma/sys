@@ -1,6 +1,6 @@
 // take selects the lines an address names, where it names several.
 func (e *editor) take(at string) {
-	_, from, to := outline.Lines(at)
+	_, from, to := tree.Lines(at)
 	if to == from {
 		return
 	}

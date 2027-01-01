@@ -2,10 +2,10 @@
 // its node names, whole, or of them all where it names the text alone, or with
 // no node of what is selected. Its text is the line the verb would ask for. It
 // is no change of the person's, so . does not say it again.
-func (e *editor) told(ev outline.Key) {
+func (e *editor) told(ev tree.Key) {
 	e.msg = ""
 	said, ok := bound(ev.Verb)
-	path, from, to := outline.Lines(ev.Node)
+	path, from, to := tree.Lines(ev.Node)
 	switch {
 	case !ok:
 		e.msg = "no verb " + ev.Verb

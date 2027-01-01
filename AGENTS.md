@@ -1,8 +1,8 @@
 # sys
 
-What bites an agent here and is written nowhere else; the rest is a pointer. A fact a person needs too lives in README.md or doc/, once.
+What bites an agent here and is written nowhere else; the rest is a pointer. A fact a person needs too lives in README.md, in doc/ or in the README.md beside its code, once.
 
-- read first: README.md, doc/design/direction.md, doc/design/language.md, the doc/todo leaf you work on, where there is one
+- read first: README.md, whose list of parts names the note of each; doc/design/direction.md, doc/design/language.md; the note of the part you work on, lib/desk/README.md for the desk; the doc/todo leaf you work on, where there is one
 - tangle: Go is chunk files, a declaration each, stitched into one file (`doc/arch.md:/Programs are trees of small files/`); edit the chunks, never a tangled main.go; `./build` tangles, vets and installs into bin/
 - rc: sh/ runs under plan9port's rc, so sed, awk and grep are Plan 9's (sed groups are `(...)`, awk counts bytes, test -t knows no terminal and -L no link, so /usr/bin/test there); a script's first line says whose tools it works by, and spawn and pause start what is the user's (`doc/usage.md:/whose tools/`); a script in bin/ called by a relative path fails, by an absolute one works; `which`, not `whatis`
 - keys: ? is made from the key table, `doc/usage.md` by hand, and nothing else lists keys; when a key changes, change it there

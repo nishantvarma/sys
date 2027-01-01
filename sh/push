@@ -2,8 +2,8 @@
 
 # push
 #
-# push pushes the branch of the repository it runs in to its upstream, as
-# the diff's and the history's P do, at the repository's top, in the panel.
+# push pushes the branch of the repository it runs in to its upstream, as P
+# does in diff and in hist, at the repository's top, in a terminal.
 #
 # where the branch and its upstream went apart, as an amend of a commit
 # pushed leaves them, it asks first whether to force it, with lease.

@@ -4,5 +4,4 @@
 #
 # f finds files by name, with fd: hidden ones too, and through links.
 
-# what fd cannot do is said by f, and so by its letter
-fd -H -L $* |[2] sed 's|^\[fd error\]:|f:|' >[1=2]
+exec seek f fd -H -L -- $*

@@ -4,10 +4,11 @@
 #
 # take moves what the paths name into gone, this window's folder of what was
 # lost last, in place of what was there; -c copies the next one, for a text
-# about to change.
+# about to change. what an ed held unsaved joins what is there, for the eds of
+# a desk end with it, each with a take of its own; and so does the text of a
+# desk, which takes only the place of the one there, so gone/desk is no file's.
 #
-# a word and a key lose things by take alone, so each is undone the same way
-# (doc/design/language.md).
+# a word and a key lose things by take alone, so each is undone the same way.
 #
 # what is in gone already goes for good, and so gone itself is emptied. a path
 # that is not there went with its folder.
@@ -19,8 +20,19 @@
 ifs='
 '
 
+# one at a time, for the eds of a desk are hung up at once
 gone=`{c -w gone}
+at=`{dirname $gone}
+if (! ~ $"taking $gone) {
+	taking=$gone
+	mkdir -p $at
+	exec flock $at $0 $*
+}
+
 new=$gone^.^$pid
+if (~ $1 */state/sys/unsaved/*) new=$gone
+if (~ $#* 1 || ~ $#* 2 && ~ $1 -c)
+	if (~ $*($#*) */state/sys/desk/*) new=$gone
 last=() # what is in gone already
 moved=$gone # what goes, and all in it goes along
 go=() # each as together takes it
@@ -45,17 +57,19 @@ while (! ~ $#* 0) {
 	case *
 		if (test -e $1 || /usr/bin/test -L $1) {
 			name=`{basename $1}
-			# these is a file named by its window, and so is the
-			# text ed holds unsaved, which goes by its note's name
-			if (~ $1 */sys/these/*)
+			# these and desk are files named by their window, and
+			# what ed held by its file's path, with \ for each /
+			if (~ $1 */sys/these/* */sys/desk/*)
 				name=`{basename `{dirname $1}}
-			if (~ $1 */sys/text/*)
-				name=`{basename `{unsaved}}
+			if (~ $1 */state/sys/unsaved/*)
+				name=`{basename `{echo $1 | tr '\\' /}}
 
 			# a second note is note.2
 			as=$name
 			n=1
-			while (~ $new/$name $go) {
+			while (! ~ $1 */state/sys/desk/* && {
+				~ $name desk || ~ $new/$name $go ||
+				test -e $new/$name }) {
 				n=`{echo $n | awk '{ print $1 + 1 }'}
 				name=$as.$n
 			}
@@ -73,7 +87,9 @@ while (! ~ $#* 0) {
 if (~ $#go 0) for (i in $last) empty $i || exit 1
 if not {
 	mkdir -p $new
-	together $go || { /usr/bin/rmdir $new; exit 1 }
-	empty $gone && /usr/bin/mv -T $new $gone || exit 1
+	together $go || { /usr/bin/rmdir $new >[2]/dev/null; exit 1 }
+	if (! ~ $new $gone) {
+		empty $gone && /usr/bin/mv -T $new $gone || exit 1
+	}
 }
 for (i in $went) echo $i

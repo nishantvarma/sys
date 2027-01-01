@@ -1,10 +1,10 @@
-// reflow refills the prose the selection touches (format.Reflow):
+// reflow refills the prose the selection touches (lang.Reflow):
 // paragraphs in a note, comments in a program. It leaves the refilled
 // lines selected, as > does, so = again says they are filled already, and
 // one u undoes it.
 func (e *editor) reflow() {
 	a, c := e.rng()
-	lo, hi, out, err := format.Reflow(e.b.path, e.b.strings(), a.line,
+	lo, hi, out, err := lang.Reflow(e.b.path, e.b.strings(), a.line,
 		c.line)
 	switch {
 	case err != nil:

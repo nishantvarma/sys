@@ -1,19 +1,15 @@
 // newEditor is ed on the file at path, from line, or with follows on the one
 // cur names, from its line, or on its lines (follow).
 func newEditor(path string, line int, follows bool) (*editor, error) {
-	e := &editor{slot: state.Slot()}
-	if follows || e.slot != "" {
-		win, _ := state.Pane()
-		if follows {
-			e.curf = state.Path("cur", win)
-			e.followed = state.Read(e.curf)
-		}
-		if e.slot != "" {
-			e.unsaved = state.Path("unsaved", win)
-			e.text = state.Path("text", win)
-		}
+	e := &editor{name: state.Name()}
+	if follows || e.name != "" {
+		e.win, _ = state.Pane()
 	}
-	if p, l, ok := outline.Note(e.followed); ok {
+	if follows {
+		e.curf = state.Path("cur", e.win)
+		e.followed = state.Read(e.curf)
+	}
+	if p, l, ok := tree.Note(e.followed); ok {
 		path, line = p, l
 	}
 	b, err := load(path)

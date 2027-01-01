@@ -1,15 +1,14 @@
-// fr is sys's frame: the lens view (`doc/design/fr.md`), fm, and the
-// terminals. The frame is a note read by its indent (outline.Text): its
-// slots in the order they take room, laid out as a golden spiral, and
-// under a slot the tabs that take turns in it. The same note lays out as
-// tmux panes and in sys's window. The panes share only cur, which fm
-// writes as its cursor moves, and a program reaches a slot or a tab by its
-// name. Bare, fr lays the frame out, and its verbs are in 3-verbs, a file
-// each (verbs).
+// fr shows a desk (`lib/desk/README.md`): fm, the lens and the terminals, in
+// groups, as one text has them (`lib/desk/_desk.go`). It is how they are
+// reached by name, too. They share only cur, which fm writes as its cursor
+// moves.
+//
+// Two hosts show a desk. fr -w opens sys's window, and a word of fr is said to
+// that (2-verbs/03-ask). In tmux no process of fr stays, and each word is done
+// there, on the desk's window and panes (1-tmux).
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -23,14 +22,16 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode"
+
+	"golang.org/x/sys/unix"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
-	"sys/lib/palette"
+	"sys/lib/desk"
+	"sys/lib/look"
 	"sys/lib/prompt"
 	"sys/lib/state"
-	"sys/lib/tabs"
+	"sys/lib/tree"
+	"sys/lib/tty"
 )
 
 func main() {

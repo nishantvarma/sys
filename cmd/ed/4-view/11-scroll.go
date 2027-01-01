@@ -1,6 +1,6 @@
 // scroll moves the window, rows by cols, no more than keeps the cursor, at col
 // of line, in it.
-func (v *term) scroll(n *outline.Node, line, col, rows, cols int) {
+func (v *term) scroll(n *tree.Node, line, col, rows, cols int) {
 	v.top = max(0, line-rows+1, min(v.top, line))
 	ln := []rune(n.Kids[line].Text)
 	x, end := visualCol(ln, col), visualCol(ln, len(ln))

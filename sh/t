@@ -1,13 +1,14 @@
 #!/usr/bin/env -S 9 rc
 
-# t name | t name/ | t % [command...]
+# t name | t name/ | t %[name] [command...] | t %name/
 #
 # create: a file, or with a slash after its name a folder, which is this from
 # then on. what is there already is left, and t says so.
 #
-# t % starts a terminal in the frame, with a shell or the command given, out of
-# sight, for only o moves you: o $(t %) goes to it, and r $(t %) shows it
-# beside you.
+# t % adds a tab where the terminals are, a shell or the command given. it runs
+# out of sight, for only o moves you: o $(t %) goes to it, r $(t %) shows it.
+# it is called by a number, or as t is told, %build. t %sys/ makes a group, as
+# t notes/ a folder, and a terminal in it, for without a tab it would be none.
 #
 # t says the address of what it made.
 
@@ -16,20 +17,30 @@ ifs='
 fn fail { echo t: $* >[1=2]; exit 1 }
 
 if (~ $"* '') fail 'create what?'
-if (~ $1 %) { shift; exec fr tab start $* }
-if (~ $1 %*) fail a terminal gets its name as it starts: t %
-if (! ~ $#* 1) fail one at a time: $*
+if (~ $1 %) { shift; letter=t exec fr add $* }
+if (! ~ $1 %* && ! ~ $#* 1) fail one at a time: $*
 
 # a name that means something already is taken, gone say, but for a commit's,
 # and so is a mark of ours, though it may name nothing yet
-at=`{c -l t $1 >[2]/dev/null}
-if (~ $1 - ']' '[') at=ours
+at=`{c -l t `{echo $1 | sed 's,^(%.+)/$,\1,'} >[2]/dev/null}
+if (~ $1 - ']' '[' %- '%]' '%[') at=ours
 if (! ~ $#at 0 && ! ~ $at(1) commit) fail it is there already: $1
+
+if (~ $1 %*) {
+	if (! { echo $1 | grep -s '^%[A-Za-z0-9_.+:@,\-]+/?$' })
+		fail it is no name: $1
+	# a command that is one word is a text, which fr leaves as it stands
+	if (~ $#* 2) *=$"*
+	on=`{letter=t fr add $*}
+	if (~ $#on 0) exit 1
+	if (~ $1 */) on=%^`{running t $on | sed -n 3p}
+	echo $on
+	exit ''
+}
 
 # what touch or mkdir cannot do is said by t's letter
 make=touch
 if (~ $1 */) make=mkdir
 /usr/bin/^$make $1 |[2] sed 's|^[^:]*:|t:|' >[1=2] || exit 1
 
-c $1 >/dev/null
-c -a
+c -s $1

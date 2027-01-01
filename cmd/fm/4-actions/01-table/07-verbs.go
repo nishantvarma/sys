@@ -1,4 +1,4 @@
-// verbs is what fm can be asked, for -v (outline.Verbs).
+// verbs is what fm can be asked, for -v (tree.Verbs).
 func verbs() [][3]string {
 	var rows [][3]string
 	for _, b := range bindings() {

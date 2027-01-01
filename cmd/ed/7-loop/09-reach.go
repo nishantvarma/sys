@@ -3,7 +3,7 @@
 // alone, and a paste lands where it falls, past a line's end too. In an
 // insert, or while Q records, what is typed is then no change . can type
 // again, for the mouse is no key. It is false for a line not ed's.
-func (e *editor) reach(ev outline.Key) bool {
+func (e *editor) reach(ev tree.Key) bool {
 	p, ok := e.spot(ev.Node, ev.At)
 	if !ok {
 		return false

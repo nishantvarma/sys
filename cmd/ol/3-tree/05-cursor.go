@@ -8,7 +8,7 @@ func (l *lensing) cursor() string {
 		return l.row
 	}
 	at := ""
-	every(t.Kids, func(n *outline.Node) {
+	every(t.Kids, func(n *tree.Node) {
 		if n.Cur || at == "" {
 			at = n.ID
 		}

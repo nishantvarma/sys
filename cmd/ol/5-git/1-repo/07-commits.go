@@ -17,7 +17,7 @@ func commits(top string, args ...string) ([]commit, error) {
 			continue
 		}
 		id, _, _ := strings.Cut(text, " ")
-		n := &outline.Node{ID: id, Kind: "commit", Text: text}
+		n := &tree.Node{ID: id, Kind: "commit", Text: text}
 		f := strings.Fields(head)
 		cs = append(cs, commit{n, f[0], f[1:]})
 	}

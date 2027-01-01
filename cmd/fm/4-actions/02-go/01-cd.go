@@ -8,8 +8,8 @@ func (m *fm) cd(p string) {
 		return
 	}
 	m.pos[m.cwd] = m.curName()
-	if _, seen := m.pos[p]; !seen && under(m.cwd, p) {
-		// up to a folder not seen yet: land on the way back down
+	if under(m.cwd, p) {
+		// out: land on what fm came out of
 		down, _ := filepath.Rel(p, m.cwd)
 		m.pos[p], _, _ = strings.Cut(down, "/")
 	}
@@ -18,5 +18,5 @@ func (m *fm) cd(p string) {
 	m.land(m.pos[m.cwd])
 	m.title()
 	m.sel = map[string]bool{}
-	outline.Start(exec.Command("zoxide", "add", m.cwd))
+	tree.Start(exec.Command("zoxide", "add", m.cwd))
 }

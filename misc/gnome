@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+# gnome gives sys's window its icon under GNOME, which finds one by a desktop
+# entry alone. Run it once, and again if this folder moves.
+
+cd "$(dirname "$0")/.."
+
+apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+mkdir -p "$apps"
+cat >"$apps/wm.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=fr
+Exec="$PWD/bin/fr" -w
+Icon=$PWD/cmd/wm/icon.svg
+StartupWMClass=wm
+NoDisplay=true
+EOF

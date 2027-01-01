@@ -2,10 +2,10 @@
 // draws it itself (In, Lines).
 type Term struct {
 	t      *tty.Term
-	home   string        // the folder the top line says as ~
-	last   *outline.Node // the tree drawn last
-	cur    string        // the row a move went to, till a Draw reaches it
-	moved  []string      // the rows the view's own moves went through
+	home   string     // the folder the top line says as ~
+	last   *tree.Node // the tree drawn last
+	cur    string     // the row a move went to, till a Draw reaches it
+	moved  []string   // the rows the view's own moves went through
 	status string
 	state  []string
 	w, h   int
@@ -16,12 +16,12 @@ type Term struct {
 	// up is the part each part is under
 	folded  map[string]bool
 	whole   map[string]bool
-	leaves  map[*outline.Node][]line
+	leaves  map[*tree.Node][]line
 	leavesW int
-	up      map[*outline.Node]*outline.Node
+	up      map[*tree.Node]*tree.Node
 	// the left presses, the row of the last, or of a drag since, and what
 	// a double click there says (mouse)
 	clicks tty.Clicks
 	row    int
-	open   outline.Key
+	open   tree.Key
 }

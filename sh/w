@@ -5,8 +5,7 @@
 # w is the wipe, fm's w: it clears what use leaves behind, history files, what
 # a word or a key took last (gone), what e read of a terminal (said), apt's
 # cache, X's selections and claude's scratch in /tmp, and copies a few of
-# Data's folders to Unsynced afresh. then it lists what is recent, and what
-# dotfiles has not committed.
+# Data's folders to Unsynced. then it lists what is recent, or not committed.
 
 ifs='
 '

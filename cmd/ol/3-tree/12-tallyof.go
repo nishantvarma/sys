@@ -1,7 +1,7 @@
 // tallyOf is what a lens's tree says of itself in a word: a diff's lines added
 // and removed, +2 −1 (changes), or with none its files, how many; else how
 // many parts it holds; nothing when it has none, or the lens only says why.
-func tallyOf(lens string, t *outline.Node) string {
+func tallyOf(lens string, t *tree.Node) string {
 	if len(t.Kids) > 0 && t.Kids[0].Kind == "waits" {
 		return ""
 	}
@@ -9,7 +9,7 @@ func tallyOf(lens string, t *outline.Node) string {
 		return c
 	}
 	files, n := 0, 0
-	every(t.Kids, func(k *outline.Node) {
+	every(t.Kids, func(k *tree.Node) {
 		if k.Kind == "file" {
 			files++
 		}

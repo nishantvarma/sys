@@ -18,8 +18,8 @@ import (
 func TestThing(t *testing.T) {
 	top := dirty(t)
 	for _, c := range []struct{ args, first, then string }{
-		{"render", "note", "view"},
-		{"render program", "program", "program"},
+		{"read", "note", "view"},
+		{"read program", "program", "program"},
 	} {
 		l := open(t, top, "note", strings.Fields(c.args)...)
 		on := func() string { return l.short(l.last().Tree.Text) }
@@ -30,17 +30,19 @@ func TestThing(t *testing.T) {
 	}
 }
 
-// The render is of the note as ed holds it unsaved, the diff of the file as
-// saved, and each says so.
+// Read is of the note as ed holds it unsaved, whatever another ed holds, the
+// diff of the file as saved, and each says so.
 func TestUnsaved(t *testing.T) {
 	l := open(t, sys(t), "note:4")
 	walk(t, l.tree, []step{
-		{"the render, as ed holds it", l.hold("note",
+		{"another file, as an ed holds that", l.hold("notes/other",
+			text("b")), ""},
+		{"read, as ed holds it", l.hold("note",
 			note+text("  to the program  key")), text(
-			"- render 5: a note, by its parts",
+			"- read 5: a note, by its parts",
 			"+     row to the program   note:6",
 			"+       para key   note:6",
-			"+ render 7: a note, by its parts"+
+			"+ read 7: a note, by its parts"+
 				", as ed holds it unsaved")},
 		{"the diff, as saved", l.press("TAB"), text(
 			"outline sys",
@@ -53,16 +55,16 @@ func TestUnsaved(t *testing.T) {
 }
 
 // A lens says its name, then how much it holds: a diff its lines added and
-// removed, a history its commits, any other its parts, and one that only
-// says why it has none, nothing.
+// removed, hist its commits, any other its parts, and one that only says why
+// it has none, nothing.
 func TestTally(t *testing.T) {
 	top := dirty(t)
 	for _, c := range []struct{ at, lens, want string }{
-		{"note", "render", text("render 5")},
+		{"note", "read", text("read 5")},
 		{"note", "diff", text("diff +2 −2")},
-		{"note", "history", text("history 1")},
-		// view is in no commit, and its history says so
-		{"view", "history", text("history")},
+		{"note", "hist", text("hist 1")},
+		// view is in no commit, and hist says so
+		{"view", "hist", text("hist")},
 	} {
 		l := open(t, top, c.at, c.lens)
 		same(t, c.lens+" "+c.at, l.drew(), c.want)
@@ -92,11 +94,11 @@ func TestEdit(t *testing.T) {
 // one the lens binds itself, ENTER here, once; and esc gives the lens back.
 func TestHelp(t *testing.T) {
 	stubs(t)
-	l := open(t, sys(t), "note", "inspect")
+	l := open(t, sys(t), "note", "info")
 	opened := l.rows()
 	walk(t, l.rows, []step{
 		{"?", l.press("?"), text(
-			"inspect — keys: esc closes",
+			"info — keys: esc closes",
 			"g      first row ◂",
 			"G      last row",
 			"j      down",
@@ -108,20 +110,22 @@ func TestHelp(t *testing.T) {
 			"N      prev match",
 			"ENTER  run the verb the row names"+
 				"; else open what it names",
+			"p      its name, at the prompt",
+			"y      its address, on the clipboard",
 			"c      make the row this",
 			"d      the row's diff",
 			"e      edit the row's line, in ed",
 			"h      the row's history",
 			"i      what the row is, and can do",
 			"m      mark the row",
-			"q      back to fm, or quit outside a frame",
-			"r      the row's render",
-			"y      copy the row's address",
+			"q      back to fm, or quit",
+			"r      the row's parts",
+			"!      run the row, if it is a program",
 			"]      the next of these",
 			"[      the one before",
 			"-      back to where you were",
 			"?      help",
-			"ESC    back to fm, in a frame",
+			"ESC    back to fm",
 			"TAB    the lens before, or with none the next")},
 		{"esc", l.press("ESC"), opened},
 	})
@@ -136,7 +140,7 @@ func TestOpen(t *testing.T) {
 		"view/note": note +
 			text("1. `term.go` the view on a terminal")})
 	stubs(t, "click")
-	l := open(t, top, "view/note", "render")
+	l := open(t, top, "view/note", "read")
 	walk(t, all(l.ran, l.cur), []step{
 		{"a row's place", l.on("view/note:4", "ENTER"), text(
 			"+ click view/note:4")},
@@ -153,30 +157,71 @@ func TestOpen(t *testing.T) {
 	})
 }
 
-// With no lens named ol shows the render, and Tab turns it to the diff, and
-// back.
-func TestTab(t *testing.T) {
-	l := open(t, sys(t), "note")
+// Right, where the view has nothing more to show of a row, does what o does
+// there: a line opens, and so does the file that a row names. On a commit it
+// is d, which shows what that changed, in hist and in the diff.
+func TestIn(t *testing.T) {
+	top := sys(t)
+	stubs(t, "click")
+	l := open(t, folder(t, "sys", map[string]string{
+		"view/term.go": term["term.go"],
+		"view/note": note +
+			text("1. `term.go` the view on a terminal")}),
+		"view/note", "read")
+	walk(t, l.ran, []step{
+		{"a line", l.on("view/note:4", "RIGHT"), text(
+			"+ click view/note:4")},
+		{"a row's file", l.on("view/note:6", "RIGHT"), text(
+			"  click view/note:4",
+			"+ click view/term.go")},
+	})
+	stubs(t, "click")
+	l = open(t, folder(t, "sys", term), "term.go", "read")
+	walk(t, l.ran, []step{{"a func", l.on("term.go:6", "RIGHT"),
+		text("+ click term.go:6")}})
+	changed := text("diff +6 −0: what the commit changed" +
+		", as git says it")
+	for _, lens := range []string{"hist", "diff"} {
+		l = open(t, top, ".", lens)
+		walk(t, l.says, []step{{lens, l.on("c5cc061", "RIGHT"),
+			changed}})
+	}
+}
+
+// A right click on a word that names nothing says so, till the next key.
+func TestNothing(t *testing.T) {
+	stubs(t)
+	l := open(t, sys(t), "note:4", "read")
 	walk(t, l.says, []step{
-		{"the render", nil, text("render 5: a note, by its parts")},
-		{"the diff", l.press("TAB"), text(
-			"diff: the repository's changes, as git says them")},
-		{"and back", l.press("TAB"), text(
-			"render 5: a note, by its parts")},
+		{"a word", l.click("note:5", "draw"), text(
+			"read 5: no object")},
+		{"a move", l.on("note:4", "c"), text("read 5: this: note:4")},
 	})
 }
 
-// In a slot of a frame, here view, Tab runs fr tab last, and q, left and
-// esc run fr tab fm, told the slot; but esc to what X asks is only no.
-func TestFrame(t *testing.T) {
+// With no lens named ol shows read, and Tab turns it to the diff, and back.
+func TestTab(t *testing.T) {
+	l := open(t, sys(t), "note")
+	walk(t, l.says, []step{
+		{"read", nil, text("read 5: a note, by its parts")},
+		{"the diff", l.press("TAB"), text(
+			"diff: the repository's changes, as git says them")},
+		{"and back", l.press("TAB"), text(
+			"read 5: a note, by its parts")},
+	})
+}
+
+// On a desk, here as view/diff, Tab runs fr show -, and q, left and esc run fr
+// go fm, from that name; but esc to what X asks is only no.
+func TestDesk(t *testing.T) {
 	top := dirty(t)
-	t.Setenv("FR", "view")
+	t.Setenv("FR", "view/diff")
 	for _, c := range []struct{ keys, want string }{
-		{"TAB", text("view fr tab last")},
-		{"q", text("view fr tab fm")},
-		{"LEFT", text("view fr tab fm")},
-		{"ESC", text("view fr tab fm")},
-		{"X ESC ESC", text("view fr tab fm")},
+		{"TAB", text("view/diff fr show -")},
+		{"q", text("view/diff fr go fm")},
+		{"LEFT", text("view/diff fr go fm")},
+		{"ESC", text("view/diff fr go fm")},
+		{"X ESC ESC", text("view/diff fr go fm")},
 	} {
 		stubs(t, "fr")
 		l := open(t, top, "note", "diff")
@@ -189,35 +234,35 @@ func TestFrame(t *testing.T) {
 // here in place, c makes it this, y copies its address, and m keeps it.
 func TestLetters(t *testing.T) {
 	stubs(t, "m")
-	l := open(t, sys(t), "note", "render")
+	l := open(t, sys(t), "note", "read")
 	walk(t, all(l.says, l.cur, l.copied, l.ran), []step{
 		{"y", l.on("note:4", "y"), text(
-			"- render 5: a note, by its parts",
-			"+ render 5: copied note:4",
+			"- read 5: a note, by its parts",
+			"+ read 5: copied note:4",
 			"- clipboard: ",
 			"+ clipboard: note:4")},
 		{"c", l.press("c"), text(
-			"- render 5: copied note:4",
+			"- read 5: copied note:4",
 			"- cur: note",
-			"+ render 5: this: note:4",
+			"+ read 5: this: note:4",
 			"+ cur: note:4")},
 		{"m", l.press("m"), text(
-			"- render 5: this: note:4",
-			"+ render 5: marked note:4",
+			"- read 5: this: note:4",
+			"+ read 5: marked note:4",
 			"  clipboard: note:4",
 			"+ m note:4")},
 		{"i", l.press("i"), text(
-			"- render 5: marked note:4",
-			"+ inspect 12: its verbs, as c says them")},
+			"- read 5: marked note:4",
+			"+ info 12: its verbs, as c says them")},
 		{"r", l.press("r"), text(
-			"- inspect 12: its verbs, as c says them",
-			"+ render 5: a note, by its parts")},
+			"- info 12: its verbs, as c says them",
+			"+ read 5: a note, by its parts")},
 		{"h", l.press("h"), text(
-			"- render 5: a note, by its parts",
-			"+ history 1: the commits that touched it"+
+			"- read 5: a note, by its parts",
+			"+ hist 1: the commits that touched it"+
 				", as git says them")},
 		{"d, on a commit", l.press("d"), text(
-			"- history 1: the commits that touched it"+
+			"- hist 1: the commits that touched it"+
 				", as git says them",
 			"- cur: note:4",
 			"+ diff +6 −0: what the commit changed"+
@@ -227,10 +272,32 @@ func TestLetters(t *testing.T) {
 	})
 }
 
+// ! runs the row's program in a terminal that waits, from a list as from info,
+// and of no other row.
+func TestRun(t *testing.T) {
+	stubs(t, "spawn", "pause")
+	top := folder(t, "sys", map[string]string{"note": note,
+		"build": text("#!/bin/sh", `echo built >>"$ASKED"`)})
+	os.Chmod(filepath.Join(top, "build"), 0o755)
+	l := open(t, top, "note", "read")
+	at := l.state("marks")
+	state.Put(at, []byte(text(top+"/note", top+"/build")))
+	state.Write(l.state("cur/none"), at)
+	settle(func() bool { return strings.Contains(l.tree(), "build") })
+	ran := text("built", "pause")
+	walk(t, l.ran, []step{
+		{"a note", l.on("note", "!"), ""},
+		{"a program", l.on("build", "!"), ran},
+	})
+	l = open(t, top, "", "info", "build")
+	walk(t, l.ran, []step{{"in info", l.press("!"), text(
+		"  pause", "+ built", "+ pause")}})
+}
+
 // ] and [ walk these, the lens going to each as the same lens.
 func TestWalk(t *testing.T) {
 	stubs(t)
-	l := open(t, sys(t), "note", "inspect")
+	l := open(t, sys(t), "note", "info")
 	at := l.state("these/none")
 	os.MkdirAll(filepath.Dir(at), 0o755)
 	os.WriteFile(at, []byte(text(filepath.Join(l.dir, "note"),
@@ -242,13 +309,13 @@ func TestWalk(t *testing.T) {
 			"+ cur: program",
 			"+ head: - note")},
 		{"] at the end", l.press("]"), text(
-			"- inspect 12: its verbs, as c says them",
-			"+ inspect 12: that was the last of these")},
+			"- info 12: its verbs, as c says them",
+			"+ info 12: that was the last of these")},
 		{"[", l.press("["), text(
-			"- inspect 12: that was the last of these",
+			"- info 12: that was the last of these",
 			"- cur: program",
 			"- head: - note",
-			"+ inspect 12: its verbs, as c says them",
+			"+ info 12: its verbs, as c says them",
 			"+ cur: note",
 			"+ head: - program")},
 		{"-", l.press("-"), text(
@@ -259,16 +326,23 @@ func TestWalk(t *testing.T) {
 	})
 }
 
-// Outside a frame a lens named has no tabs to turn, left and esc stay in
-// it, and q ends it.
+// Off a desk a lens named has nothing before it to show, left and esc stay in
+// it, and q ends it, as it does on a desk that has no fm.
 func TestAlone(t *testing.T) {
-	l := open(t, sys(t), "note", "render")
+	stubs(t, "fr")
+	l := open(t, sys(t), "note", "read")
 	walk(t, l.says, []step{
-		{"Tab", l.press("TAB"), text(
-			"render 5: no tabs outside a frame")},
+		{"Tab", l.press("TAB"), text("read 5: only on a desk")},
 		{"left and esc", l.press("LEFT", "ESC"), text(
-			"render 5: a note, by its parts")},
-		{"q", l.press("q"), text("render 5: the lens ended")},
+			"read 5: a note, by its parts")},
+		{"q", l.press("q"), text("read 5: the lens ended")},
+	})
+	t.Setenv("FR", "nofm")
+	l = open(t, sys(t), "note", "read")
+	walk(t, l.says, []step{
+		{"esc", l.press("ESC"), text(
+			"read 5: a note, by its parts")},
+		{"q", l.press("q"), text("read 5: the lens ended")},
 	})
 }
 
@@ -307,7 +381,7 @@ func TestGone(t *testing.T) {
 // goes there alone.
 func TestHead(t *testing.T) {
 	stubs(t, "click")
-	l := open(t, folder(t, "view", view), "02-holds/program", "render")
+	l := open(t, folder(t, "view", view), "02-holds/program", "read")
 	l.press("FOCUS")()
 	walk(t, all(l.cur, l.says), []step{
 		{"a move to a place that is no row", l.head("", "01-messages"),
@@ -317,13 +391,13 @@ func TestHead(t *testing.T) {
 			"+ cur: 02-holds/program:1")},
 		{"c on its file", l.head("c", "02-holds/program"), text(
 			"cur: 02-holds/program",
-			"render 1: this: program")},
+			"read 1: this: program")},
 		{"on the folder of that", l.head("c", "02-holds"), text(
 			"cur: 02-holds",
-			"render 4: this: 02-holds")},
+			"read 4: this: 02-holds")},
 		{"on the one above", l.head("c", "."), text(
 			"cur: view",
-			"render 8: this: view")},
+			"read 8: this: view")},
 	})
 	walk(t, all(l.ran, l.rows), []step{
 		{"enter on one that is a row", l.head("ENTER", "01-messages"),
@@ -336,29 +410,29 @@ func TestHead(t *testing.T) {
 	})
 	top := merged(t)
 	stubs(t, "click", "git")
-	l = open(t, top, "note", "history")
+	l = open(t, top, "note", "hist")
 	walk(t, all(l.ran, l.cur, l.says), []step{
 		{"c on one gone", l.head("c", "gone"), text(
-			"- history 2: the commits that touched it"+
+			"- hist 2: the commits that touched it"+
 				", as git says them",
-			"+ history 2: gone: gone")},
+			"+ hist 2: gone: gone")},
 		{"enter, the cursor on a commit", l.head("ENTER", "."), text(
 			"+ click sys",
-			"- history 2: gone: gone",
-			"+ history 2: the commits that touched it"+
+			"- hist 2: gone: gone",
+			"+ hist 2: the commits that touched it"+
 				", as git says them")},
 		{"c there", l.head("c", "."), text(
 			"- cur: note",
-			"- history 2: the commits that touched it"+
+			"- hist 2: the commits that touched it"+
 				", as git says them",
 			"+ cur: sys",
-			"+ history 4: this: sys")},
+			"+ hist 4: this: sys")},
 	})
-	l = open(t, top, "program", "render", "note")
+	l = open(t, top, "program", "read", "note")
 	walk(t, all(l.cur, l.says), []step{
 		{"c, the lens given note", l.head("c", "."), text(
 			"cur: program",
-			"render 8: this: sys")},
+			"read 8: this: sys")},
 	})
 }
 
@@ -379,7 +453,7 @@ func TestCur(t *testing.T) {
 // Where you were stands in the head, and changes there though the tree stays,
 // as when this goes on within the text.
 func TestWas(t *testing.T) {
-	l := open(t, sys(t), "note", "render")
+	l := open(t, sys(t), "note", "read")
 	walk(t, all(l.cur, l.was), []step{
 		{"c note:5, from line 4", func() {
 			state.Write(l.state("prev/none"),

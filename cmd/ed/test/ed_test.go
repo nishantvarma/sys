@@ -7,7 +7,6 @@ package test
 import (
 	"bufio"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -23,14 +22,14 @@ import (
 	"time"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
 	"sys/lib/state"
+	"sys/lib/tree"
 	"sys/lib/vt"
 )
 
 // ragged is the first paragraph of the canonical note, its lines run short
-// and long (`lib/format/test/testdata/ragged/note`), and filled is what =
-// makes of it (`lib/format/test/testdata/filled/note`). Each test edits
+// and long (`lib/lang/test/testdata/ragged/note`), and filled is what =
+// makes of it (`lib/lang/test/testdata/filled/note`). Each test edits
 // ragged, or the least of it.
 var (
 	ragged = []string{"Its lines ran short",
@@ -91,14 +90,14 @@ func build(dir, name string) (string, error) {
 // shown is what ed drew last: the kind of tree, a text or its keys; its
 // lines; the text selected; its foot, ed's message and then its state, the
 // mode and + while unsaved, or what it asks, or ended; and the lines sent for
-// it, where the others stand (outline.Stand). copied is what it copied before.
+// it, where the others stand (tree.Stand). copied is what it copied before.
 type shown struct {
 	kind   string
 	lines  []string
 	sel    string
 	foot   string
 	sent   []string
-	copied outline.Clip
+	copied tree.Clip
 }
 
 // ended is ed's foot once it has ended, and shows nothing more.
@@ -108,7 +107,7 @@ const ended = "(ended)"
 // by itself, for what it follows changed.
 const answer, woken = "ANSWER", "WAKE"
 
-type press func(...outline.Key) shown
+type press func(...tree.Key) shown
 
 // ed starts ed -s on a new file holding lines, with env last in its
 // environment, and returns the file and a way to press keys in it (on).
@@ -119,10 +118,9 @@ func ed(t *testing.T, lines []string, env ...string) (string, press) {
 	return file, p
 }
 
-// on starts ed -s on the file as it is, outside a frame unless env names
-// one, and returns a way to press keys in it and its process. A key names
-// a line from 1, as :1, or as . the text. With no file it starts ed on what
-// cur names.
+// on starts ed -s on the file as it is, off a desk unless env names one, and
+// returns a way to press keys in it and its process. A key names a line from
+// 1, as :1, or as . the text. With no file it starts ed on what cur names.
 func on(t *testing.T, file string, env ...string) (press, *exec.Cmd) {
 	args := []string{"-s", file}
 	if file == "" {
@@ -140,15 +138,15 @@ func on(t *testing.T, file string, env ...string) (press, *exec.Cmd) {
 	t.Cleanup(func() { in.Close(); c.Wait() })
 	dec := json.NewDecoder(bufio.NewReader(out))
 	enc := json.NewEncoder(in)
-	drawn := &outline.Node{} // the tree ed drew last, its id the file
+	drawn := &tree.Node{} // the tree ed drew last, its id the file
 	var s shown
 	next := func() {
 		// a message that draws nothing, such as a copy's, comes before
 		// the draw, and so does one that says what | runs
-		var m outline.Msg
-		var copied outline.Clip
+		var m tree.Msg
+		var copied tree.Clip
 		for m.Draw == nil || strings.HasPrefix(m.Draw.Status, "| ") {
-			m = outline.Msg{}
+			m = tree.Msg{}
 			switch err := dec.Decode(&m); {
 			case err == io.EOF:
 				s.foot = ended
@@ -180,7 +178,7 @@ func on(t *testing.T, file string, env ...string) (press, *exec.Cmd) {
 			strings.Join(d.State, " "))
 	}
 	next()
-	return func(ks ...outline.Key) shown {
+	return func(ks ...tree.Key) shown {
 		for _, k := range ks {
 			if k.Node != "" {
 				k.Node = drawn.ID + strings.TrimPrefix(k.Node,
@@ -189,10 +187,10 @@ func on(t *testing.T, file string, env ...string) (press, *exec.Cmd) {
 			switch k.Name {
 			case woken:
 			case answer:
-				enc.Encode(outline.Msg{Answer: &outline.Answer{
+				enc.Encode(tree.Msg{Answer: &tree.Answer{
 					Text: k.Text, OK: true}})
 			default:
-				enc.Encode(outline.Msg{Key: &k})
+				enc.Encode(tree.Msg{Key: &k})
 			}
 			next()
 		}
@@ -200,34 +198,34 @@ func on(t *testing.T, file string, env ...string) (press, *exec.Cmd) {
 	}, c
 }
 
-func keys(names ...string) []outline.Key {
-	var ks []outline.Key
+func keys(names ...string) []tree.Key {
+	var ks []tree.Key
 	for _, n := range names {
-		ks = append(ks, outline.Key{Name: n})
+		ks = append(ks, tree.Key{Name: n})
 	}
 	return ks
 }
 
 // piped is | and the command it is answered with.
-func piped(command string) []outline.Key {
-	return append(keys("|"), outline.Key{Name: answer, Text: command})
+func piped(command string) []tree.Key {
+	return append(keys("|"), tree.Key{Name: answer, Text: command})
 }
 
 // said is a verb said in a message, with no key: of the lines node names, such
 // as :1,2, and with the text it would ask for.
-func said(verb, node, text string) []outline.Key {
-	return []outline.Key{{Verb: verb, Node: node, Text: text}}
+func said(verb, node, text string) []tree.Key {
+	return []tree.Key{{Verb: verb, Node: node, Text: text}}
 }
 
 // at is the key name on rune r of line, such as :1; with no name it is a
 // click.
-func at(name, line string, r int) []outline.Key {
-	return []outline.Key{{Name: name, Node: line, At: r}}
+func at(name, line string, r int) []tree.Key {
+	return []tree.Key{{Name: name, Node: line, At: r}}
 }
 
 // step is keys to press and what ed shows after them.
 type step struct {
-	keys      []outline.Key
+	keys      []tree.Key
 	lines     []string
 	sel, foot string
 }
@@ -292,7 +290,7 @@ func (ds doubles) try(t *testing.T) {
 		last := len(above) - 1
 		click := at("DOUBLE", fmt.Sprintf(":%d", last+1),
 			len(above[last])+1)
-		for _, mode := range [][]outline.Key{nil, keys("i")} {
+		for _, mode := range [][]tree.Key{nil, keys("i")} {
 			_, press := ed(t, strings.Split(before+after, NL))
 			got := press(append(mode, click...)...)
 			if got.sel != d.sel {
@@ -458,7 +456,7 @@ func TestRepeatSkipsPaste(t *testing.T) {
 	xx := []string{x[0], "by X" + ragged[1]}
 	walk(t, press, []step{
 		{keys("i", "X"), x, "", "insert +"},
-		{[]outline.Key{{Name: "PASTE", Node: ":2", At: 1,
+		{[]tree.Key{{Name: "PASTE", Node: ":2", At: 1,
 			Text: "by "}}, []string{x[0], "by " + ragged[1]}, "",
 			"insert +"},
 		{keys("X", "ESC"), xx, "", "normal +"},
@@ -559,12 +557,12 @@ func TestRepeatReplace(t *testing.T) {
 // Q to Q is one change, and . says all of it again, what / was given too, as
 // often as a count says, and stops where a search finds nothing.
 func TestRecord(t *testing.T) {
-	slash := outline.Key{Name: "/"}
-	be := outline.Key{Name: answer, Text: "be"}
+	slash := tree.Key{Name: "/"}
+	be := tree.Key{Name: answer, Text: "be"}
 	one := []string{"to X. a be by", "a be by"}
 	two := []string{"to X. a X. by", "a be by"}
 	all := []string{"to X. a X. by", "a X. by"}
-	said := slices.Concat(keys("Q"), []outline.Key{slash, be},
+	said := slices.Concat(keys("Q"), []tree.Key{slash, be},
 		keys("c", "X", "ESC", "a", ".", "ESC"))
 	_, press := ed(t, []string{"to be a be by", "a be by"})
 	walk(t, press, []step{
@@ -866,7 +864,7 @@ func TestInsertAround(t *testing.T) {
 // What is put in place of whole lines is a line of its own, joined to neither
 // the line above nor the one below; whole lines there add no blank one.
 func TestPutOverLines(t *testing.T) {
-	paste := outline.Key{Name: "PASTE", Text: "X"}
+	paste := tree.Key{Name: "PASTE", Text: "X"}
 	x := []string{ragged[0], ragged[1], "X"}
 	first := []string{"X", ragged[1], ragged[2]}
 	for _, s := range []step{
@@ -915,7 +913,7 @@ func TestPasteText(t *testing.T) {
 	_, press := ed(t, ragged[:1])
 	in := []string{"3\u00a0cm" + ragged[0]}
 	walk(t, press, []step{
-		{append(keys("2"), outline.Key{Name: "PASTE",
+		{append(keys("2"), tree.Key{Name: "PASTE",
 			Text: "3\u00a0c\am"}), in, "", "normal +"},
 		{keys("h"), in, "", "normal +"},
 		{keys("d"), []string{"3\u00a0m" + ragged[0]}, "", "normal +"},
@@ -957,9 +955,9 @@ func TestSearchWord(t *testing.T) {
 // / finds a word inside another too, after * as well.
 func TestSearchInside(t *testing.T) {
 	_, press := ed(t, []string{"to today a into to"})
-	to := outline.Key{Name: answer, Text: "to"}
+	to := tree.Key{Name: answer, Text: "to"}
 	walk(t, press, []step{
-		{append(keys("e", "*", "g", "/"), to, outline.Key{Name: "d"}),
+		{append(keys("e", "*", "g", "/"), to, tree.Key{Name: "d"}),
 			[]string{"to day a into to"}, "", "normal +"},
 	})
 }
@@ -1080,11 +1078,11 @@ func TestWords(t *testing.T) {
 
 // A middle click pastes where it falls, past a line's end too, in either mode.
 func TestPasteWhereItFalls(t *testing.T) {
-	paste := outline.Key{Name: "PASTE", Node: ":1", At: 30,
+	paste := tree.Key{Name: "PASTE", Node: ":1", At: 30,
 		Text: " by hand"}
 	pasted := []string{ragged[0] + " by hand"}
 	for _, s := range []step{
-		{[]outline.Key{paste}, pasted, "", "normal +"},
+		{[]tree.Key{paste}, pasted, "", "normal +"},
 		{append(keys("i"), paste), pasted, "", "insert +"},
 	} {
 		_, press := ed(t, ragged[:1])
@@ -1147,7 +1145,7 @@ func TestWhy(t *testing.T) {
 	for _, s := range []step{
 		{keys("p"), ragged, "", "nothing copied  normal"},
 		{keys("G", "J"), ragged, "", "no line below  normal"},
-		{append(keys(":"), outline.Key{Name: answer, Text: "three"}),
+		{append(keys(":"), tree.Key{Name: answer, Text: "three"}),
 			ragged, "", "no line three  normal"},
 	} {
 		_, press := ed(t, ragged)
@@ -1242,7 +1240,7 @@ func TestPipeAgain(t *testing.T) {
 // In a program, = refills the text of a comment, after its mark, and never
 // code.
 func TestReflowComment(t *testing.T) {
-	// the least of `lib/format/test/testdata/ragged/view.go`
+	// the least of `lib/lang/test/testdata/ragged/view.go`
 	program := []string{"package p", "",
 		"// Reflow refills a paragraph, its lines", "// run short,",
 		"// and keeps the lines its parts start on.",
@@ -1397,37 +1395,100 @@ func TestSent(t *testing.T) {
 	}
 }
 
-// In a frame ed marks its work unsaved from an edit until a save or its end.
-func TestFrame(t *testing.T) {
-	home := t.TempDir()
-	sys := filepath.Join(home, ".local/state/sys")
-	mark := filepath.Join(sys, "unsaved", "none")
-	shared := filepath.Join(sys, "text", "none")
-	for _, p := range []string{mark, shared} {
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		os.WriteFile(p, []byte(text("/left/by/a/killed/ed")), 0o644)
-	}
-	t.Run("slot", func(t *testing.T) {
-		file, press := ed(t, ragged[:1], "HOME="+home, "FR=ed")
-		named := text(file)
-		for _, c := range []struct{ key, foot, mark, text string }{
-			{"d", "normal +", named, text("ts lines ran short")},
-			{"d", "normal +", named, text("s lines ran short")},
-			{"s", "wrote " + file + "  normal", "", ""},
-			{"d", "normal +", named, text(" lines ran short")},
-		} {
-			foot := press(keys(c.key)...).foot
-			if foot != c.foot || read(mark) != c.mark ||
-				read(shared) != c.text {
-				t.Errorf("%s: %q %q %q, want %q %q %q", c.key,
-					foot, read(mark), read(shared),
-					c.foot, c.mark, c.text)
+// eds is a home where more than one ed is on the desk, their environment
+// there, with a take that keeps all it is given in the folder took, and what
+// is unsaved or taken: the file of each text, and the text.
+func eds(t *testing.T) (env []string, there func(kind string) string) {
+	home, bin := t.TempDir(), t.TempDir()
+	os.Mkdir(filepath.Join(home, "took"), 0o755)
+	os.WriteFile(filepath.Join(bin, "take"),
+		[]byte(text("#!/bin/sh", `mv "$1" "$HOME/took"`)), 0o755)
+	return []string{"HOME=" + home, "FR=view/edit",
+			"PATH=" + bin + ":" + os.Getenv("PATH")},
+		func(kind string) (all string) {
+			in := filepath.Join(home, "took")
+			if kind == "unsaved" {
+				in = unsaved(home, "")
 			}
+			texts, _ := os.ReadDir(in)
+			for _, f := range texts {
+				p := f.Name()
+				all += p[strings.LastIndex(p, `\`)+1:] + ": " +
+					read(filepath.Join(in, p))
+			}
+			return all
 		}
-	})
-	if read(mark)+read(shared) != "" {
-		t.Errorf("ed ended: %q %q, want none", read(mark),
-			read(shared))
+}
+
+// unsaved is where the text of a file is that ed holds unsaved: by its path,
+// each / a \.
+func unsaved(home, file string) string {
+	return filepath.Join(home, ".local/state/sys/unsaved/none",
+		strings.ReplaceAll(file, "/", `\`))
+}
+
+// On a desk the text of ed's file is there, for the lens and for fm's q, from
+// an edit until a save. What an ed that was killed left of that file goes to
+// gone.
+func TestUnsaved(t *testing.T) {
+	env, there := eds(t)
+	home := strings.TrimPrefix(env[0], "HOME=")
+	file := filepath.Join(t.TempDir(), noteFile)
+	os.WriteFile(file, []byte(text(ragged[0])), 0o644)
+	os.MkdirAll(unsaved(home, ""), 0o755)
+	os.WriteFile(unsaved(home, file), []byte(text("left")), 0o644)
+	press, _ := on(t, file, env...)
+	for _, c := range []struct{ key, foot, held string }{
+		{"d", "normal +", "note: " + text("ts lines ran short")},
+		{"d", "normal +", "note: " + text("s lines ran short")},
+		{"s", "wrote " + file + "  normal", ""},
+		{"d", "normal +", "note: " + text(" lines ran short")},
+	} {
+		foot := press(keys(c.key)...).foot
+		if held := there("unsaved"); foot != c.foot || held != c.held {
+			t.Errorf("%s: %q %q, want %q %q", c.key, foot, held,
+				c.foot, c.held)
+		}
+	}
+	if got, want := there("took"), "note: "+text("left"); got != want {
+		t.Errorf("take got %q, want %q", got, want)
+	}
+}
+
+// Each ed on a desk holds its own text there, so a save of one leaves the
+// other's, and an ed that is on no desk holds none. A hang-up, as the desk's
+// end gives them, hands what each holds to take, which puts it in gone, and it
+// is no more unsaved.
+func TestTwo(t *testing.T) {
+	env, there := eds(t)
+	dir := t.TempDir()
+	var presses []press
+	var runs []*exec.Cmd
+	for _, name := range []string{"keys", "mouse", "saved", "alone"} {
+		file := filepath.Join(dir, name)
+		os.WriteFile(file, []byte(text(ragged[0])), 0o644)
+		if name == "alone" {
+			env = append(env, "FR=")
+		}
+		p, c := on(t, file, env...)
+		p(keys("d")...)
+		presses, runs = append(presses, p), append(runs, c)
+	}
+	presses[2](keys("s")...)
+	held := "keys: " + text("ts lines ran short") + "mouse: " +
+		text("ts lines ran short")
+	if got := there("unsaved"); got != held {
+		t.Fatalf("unsaved are %q, want %q", got, held)
+	}
+	for _, c := range runs {
+		c.Process.Signal(syscall.SIGHUP)
+	}
+	for _, c := range runs {
+		c.Wait()
+	}
+	if u, got := there("unsaved"), there("took"); u != "" || got != held {
+		t.Errorf("hung up: unsaved %q, taken %q, want %q", u, got,
+			held)
 	}
 }
 
@@ -1476,7 +1537,7 @@ func TestSave(t *testing.T) {
 func TestSaveBytes(t *testing.T) {
 	for _, c := range []struct {
 		was  string
-		keys []outline.Key
+		keys []tree.Key
 		want string
 	}{
 		{text("Its\xe9 lines"), keys("d", "s"), text("ts\xe9 lines")},
@@ -1505,16 +1566,20 @@ func TestReadOnly(t *testing.T) {
 
 // What another program puts in the text ed shares while it is unsaved, ed
 // takes as one change: u brings its own text back, and the disk is left alone.
+// It hears of it as cur is said, as p says it, though it was given its file.
 func TestHear(t *testing.T) {
 	home := t.TempDir()
 	file, press := ed(t, ragged[:1], "HOME="+home, "FR=ed")
-	shared := filepath.Join(home, ".local/state/sys/text/none")
+	shared := unsaved(home, file)
 	mine := []string{"ts lines ran short"}
 	put := []string{ragged[0], ragged[2]}
 	walk(t, press, []step{{keys("d"), mine, "", "normal +"}})
 	os.WriteFile(shared, []byte(text(put...)), 0o644)
+	state := filepath.Join(home, ".local/state/sys")
+	os.WriteFile(filepath.Join(state, "cur", "none"), []byte(text(file)),
+		0o644)
 	walk(t, press, []step{
-		{keys("RESIZE"), put, "", "normal +"},
+		{keys(woken), put, "", "normal +"},
 		{keys("RESIZE"), put, "", "normal +"},
 		{keys("u"), mine, "", "normal +"},
 		{keys("u"), ragged[:1], "", "normal"},
@@ -1553,7 +1618,7 @@ func TestSayCur(t *testing.T) {
 	click, save := at("", ":2", 0), keys("j", "s")
 	for _, c := range []struct {
 		name, file string // no file: ed follows cur
-		do         []outline.Key
+		do         []tree.Key
 		was, want  string
 	}{
 		{"click", file, click, file, file + ":2"},
@@ -1580,7 +1645,7 @@ func TestCopies(t *testing.T) {
 	_, press := ed(t, ragged[:1])
 	for _, c := range []struct {
 		what      string
-		do        []outline.Key
+		do        []tree.Key
 		sel, text string
 	}{
 		{"a click", at("", ":1", 5), "", ""},
@@ -1591,7 +1656,7 @@ func TestCopies(t *testing.T) {
 		{"a double click on ran", at("DOUBLE", ":1", 11), "", ""},
 		{"let go", keys("MOUSEUP"), "primary", "ran"},
 	} {
-		want := outline.Clip{Sel: c.sel, Text: c.text}
+		want := tree.Clip{Sel: c.sel, Text: c.text}
 		if got := press(c.do...).copied; got != want {
 			t.Errorf("%s: %+v, want %+v", c.what, got, want)
 		}
@@ -1614,31 +1679,36 @@ func TestQuit(t *testing.T) {
 	})
 }
 
-// In a frame, Tab runs fr tab last and q fr tab fm, telling it the slot, and
-// type nothing; q asks first of work unsaved, which stays. Outside a frame, ed
-// says there are no tabs.
-func TestTab(t *testing.T) {
+// On a desk, Tab runs fr show - and q fr go fm, from ed's name there, and type
+// nothing; q asks first of work unsaved, which stays, and ends an ed that has
+// none where the desk has no fm. Off a desk Tab has nothing to show.
+func TestTurn(t *testing.T) {
 	bin, ran := t.TempDir(), filepath.Join(t.TempDir(), "ran")
-	os.WriteFile(filepath.Join(bin, "fr"),
-		[]byte(text("#!/bin/sh", `echo "$FR $*" >`+ran)), 0o755)
+	os.WriteFile(filepath.Join(bin, "fr"), []byte(text("#!/bin/sh",
+		`echo "$FR $*" >`+ran, `test "$FR" != nofm`)), 0o755)
 	path := "PATH=" + bin + ":" + os.Getenv("PATH")
 	const cut = "ts lines ran short"
-	for _, c := range []struct{ slot, keys, line, foot, told string }{
-		{"view", "TAB", ragged[0], "normal", text("view tab last")},
-		{"", "TAB", ragged[0], "no tabs outside a frame  normal", ""},
-		{"view", "q", ragged[0], "normal", text("view tab fm")},
-		{"view", "d q", cut, "leave it unsaved? ", ""},
-		{"view", "d q n", cut, "normal +", ""},
-		{"view", "d q y", cut, "normal +", text("view tab fm")},
+	for _, c := range []struct{ name, keys, line, foot, told string }{
+		{"view/edit", "TAB", ragged[0], "normal",
+			text("view/edit show -")},
+		{"", "TAB", ragged[0], "only on a desk  normal", ""},
+		{"view/edit", "q", ragged[0], "normal",
+			text("view/edit go fm")},
+		{"view/edit", "d q", cut, "leave it unsaved? ", ""},
+		{"view/edit", "d q n", cut, "normal +", ""},
+		{"view/edit", "d q y", cut, "normal +",
+			text("view/edit go fm")},
+		{"nofm", "d q y", cut, "normal +", text("nofm go fm")},
+		{"nofm", "q", ragged[0], ended, text("nofm go fm")},
 	} {
 		os.Remove(ran)
-		_, press := ed(t, ragged[:1], path, "FR="+c.slot)
+		_, press := ed(t, ragged[:1], path, "FR="+c.name)
 		got := press(keys(strings.Fields(c.keys)...)...)
 		want := shown{"text", []string{c.line}, "", c.foot, got.sent,
 			got.copied}
 		settled(func() bool { return read(ran) == c.told })
 		if !reflect.DeepEqual(got, want) || read(ran) != c.told {
-			t.Errorf("%q %s: %q, fr told %q; want %q, %q", c.slot,
+			t.Errorf("%q %s: %q, fr told %q; want %q, %q", c.name,
 				c.keys, got, read(ran), want, c.told)
 		}
 	}
@@ -1666,7 +1736,7 @@ func TestSend(t *testing.T) {
 		{"G ENTER", text("add(3, 4)"), "add"},
 	} {
 		os.Remove(ran)
-		_, press := ed(t, held, path, "FR=view")
+		_, press := ed(t, held, path, "FR=view/edit")
 		press(keys(strings.Fields(c.keys)...)...)
 		want := ""
 		if c.sent != "" {
@@ -1716,39 +1786,6 @@ func TestMean(t *testing.T) {
 		got := strings.TrimPrefix(strings.TrimSpace(read(cur)), file)
 		if got != c.want {
 			t.Errorf("%q: %q, want %q", c.key, got, c.want)
-		}
-	}
-}
-
-// A hang-up, as the frame's end gives ed's pane, hands what is unsaved to
-// take, which puts it in gone, and takes its marks with it.
-func TestHangup(t *testing.T) {
-	home, file := t.TempDir(), filepath.Join(t.TempDir(), noteFile)
-	os.WriteFile(file, []byte(text(ragged[0])), 0o644)
-	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "take"),
-		[]byte(text("#!/bin/sh", `cp "$1" "$HOME/took"`)), 0o755)
-	press, c := on(t, file, "HOME="+home, "FR=view",
-		"PATH="+bin+":"+os.Getenv("PATH"))
-	press(keys("d")...)
-	sys := filepath.Join(home, ".local/state/sys")
-	mark := filepath.Join(sys, "unsaved", "none")
-	shared := filepath.Join(sys, "text", "none")
-	named, held := text(file), text("ts lines ran short")
-	if !settled(func() bool {
-		return read(mark) == named && read(shared) == held
-	}) {
-		t.Fatalf("an edit: %q %q, want %q %q", read(mark),
-			read(shared), named, held)
-	}
-	c.Process.Signal(syscall.SIGHUP)
-	c.Wait()
-	if got := read(filepath.Join(home, "took")); got != held {
-		t.Errorf("hung up, take got %q, want %q", got, held)
-	}
-	for _, p := range []string{mark, shared} {
-		if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("hung up, %s stays: %v", p, err)
 		}
 	}
 }

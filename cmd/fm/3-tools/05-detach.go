@@ -2,5 +2,5 @@
 func (m *fm) detach(cmd ...string) {
 	c := exec.Command("spawn", append([]string{"-t"}, cmd...)...)
 	c.Dir = m.cwd
-	outline.Start(c)
+	tree.Start(c)
 }

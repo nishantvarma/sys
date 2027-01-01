@@ -3,8 +3,7 @@
 # together [command flag thing place]...
 #
 # together moves or copies each thing to its place, by mv or cp, and where one
-# cannot go none does: half of it goes back, so does each before it, and
-# together says why.
+# cannot go none does, for each goes back, and together says why.
 #
 # X goes by it into gone (sh/take), and x and y into a place (sh/carry).
 

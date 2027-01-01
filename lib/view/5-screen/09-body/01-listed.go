@@ -8,7 +8,7 @@ func (v *Term) listed(w, room int) []line {
 	type item struct{ row, h int } // a row and its lines; -1, a blank
 	var items []item
 	c, ch, total := 0, 1, 0 // the cursor's first line, its lines, all
-	last := map[*outline.Node]*outline.Node{}
+	last := map[*tree.Node]*tree.Node{}
 	at := v.factsAt(rows, w)
 	for i, r := range rows {
 		if p := last[v.up[r]]; parts && p != nil && v.apart(p, r) {

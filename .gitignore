@@ -2,5 +2,6 @@
 /cmd/ed/main.go
 /cmd/fm/main.go
 /cmd/fr/main.go
+/cmd/lay/main.go
 /cmd/ol/main.go
-/cmd/window/main.go
+/cmd/wm/main.go

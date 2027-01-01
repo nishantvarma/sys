@@ -1,0 +1,28 @@
+#!/usr/bin/env -S 9 rc
+
+# written verb [-n] path file
+#
+# written puts a file's text in the place of the one at a path, for p and X. ed
+# must not read half of what it shares, nor a window half of its desk, so those
+# are moved there whole, in turn with the words of fr. a desk that cannot be
+# laid the verb refuses, by its line. -n asks that alone.
+
+ifs='
+'
+
+who=$1
+shift
+ask=()
+if (~ $1 -n) { ask=$1; shift }
+desk=()
+if (~ $1 */state/sys/desk/*) desk=`{/usr/bin/basename $1}
+if (! ~ $#desk 0 && ! lay <$2 >/dev/null |[2] sed 's/^lay:/'$who':/
+	s/: line ([0-9]+):/: desk:\1:/' >[1=2]) exit 1
+if (! ~ $#ask 0) exit ''
+if (~ $#desk 0 && ! ~ $1 */state/sys/unsaved/*) exec cat $2 >$1
+
+in=`{/usr/bin/dirname $1}
+cp $2 $in.$pid && flock $in /usr/bin/mv $in.$pid $1 || exit 1
+# tmux shows a desk by a word of fr
+if (! ~ $#desk 0) FR_WINDOW=$desk fr names >/dev/null >[2=1]
+status=()

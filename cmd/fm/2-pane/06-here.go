@@ -2,7 +2,7 @@
 func (m *fm) here() string {
 	c := m.cur()
 	if m.hit == c && m.line > 0 {
-		return outline.At(c, m.line)
+		return tree.At(c, m.line)
 	}
 	return c
 }

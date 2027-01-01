@@ -19,7 +19,7 @@
 #	exit	1 if dirty
 
 set -u
-unset SYS_PALETTE # the tests are in the dark palette, whatever the shell says
+unset SYS_LOOK # the tests are in the dark palette, whatever the shell says
 
 # -- files --
 

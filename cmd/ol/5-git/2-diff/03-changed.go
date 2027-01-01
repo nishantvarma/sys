@@ -10,12 +10,12 @@
 // by its place among the rows of the part it is in, .4, so
 // unstaged#/sys/note@2.4 is the fourth line of note's hunk at line 2.
 func changed(top, section string, diff []byte,
-	held func(path string) bool) []*outline.Node {
-	var files []*outline.Node
-	var f, h *outline.Node
+	held func(path string) bool) []*tree.Node {
+	var files []*tree.Node
+	var f, h *tree.Node
 	path, name := "", ""    // the file's, and its rows' name
 	placed, now := false, 0 // if they name places; the line it is at now
-	next := func(part string, rows []*outline.Node) string {
+	next := func(part string, rows []*tree.Node) string {
 		return part + "." + strconv.Itoa(len(rows)+1)
 	}
 	for _, l := range linesOf(diff) {
@@ -26,7 +26,7 @@ func changed(top, section string, diff []byte,
 			path = filepath.Join(top, rel)
 			name = section + "#" + path
 			placed = held == nil || !held(path)
-			f = &outline.Node{ID: name, Kind: "file",
+			f = &tree.Node{ID: name, Kind: "file",
 				Text: "M " + rel}
 			if placed {
 				f.ID = path
@@ -38,15 +38,15 @@ func changed(top, section string, diff []byte,
 		case f == nil:
 		case strings.HasPrefix(l, "@@"):
 			now = hunk(l)
-			h = &outline.Node{ID: name + "@" + strconv.Itoa(now),
+			h = &tree.Node{ID: name + "@" + strconv.Itoa(now),
 				Kind: "hunk", Text: within(l, now)}
 			f.Kids = append(f.Kids, h)
 		case h != nil:
-			n := &outline.Node{ID: next(h.ID, h.Kids),
+			n := &tree.Node{ID: next(h.ID, h.Kids),
 				Kind: does(l), Text: text}
 			if n.Kind == "add" || n.Kind == "same" {
 				if placed {
-					n.ID = outline.At(path, now)
+					n.ID = tree.At(path, now)
 				}
 				now++
 			}
@@ -58,7 +58,7 @@ func changed(top, section string, diff []byte,
 		case !strings.HasPrefix(l, "index ") &&
 			!strings.HasPrefix(l, "--- ") &&
 			!strings.HasPrefix(l, "+++ "):
-			m := &outline.Node{ID: next(name, f.Kids),
+			m := &tree.Node{ID: next(name, f.Kids),
 				Kind: "meta", Text: text}
 			f.Kids = append(f.Kids, m)
 		}

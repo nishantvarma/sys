@@ -1,7 +1,7 @@
 // leads is the address the part named id starts with, past its mark: a link's
 // target, else what stands in backticks
-// (`lib/format/1-parts/01-parts.go:/of kind addr/`).
-func leads(t *outline.Node, id string) string {
+// (`lib/lang/1-parts/01-parts.go:/of kind addr/`).
+func leads(t *tree.Node, id string) string {
 	way := trail(t.Kids, id)
 	if way == nil {
 		return ""

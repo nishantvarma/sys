@@ -5,7 +5,7 @@ func (v *Term) aside(n int) line {
 	for _, tag := range v.last.Tags {
 		key, _, _ := strings.Cut(tag, " ")
 		l.spots = append(l.spots, spot{x: l.ink.w, key: key})
-		l.ink.add("  "+printable(tag)+" ", palette.Soft, "", false)
+		l.ink.add("  "+printable(tag)+" ", look.Soft, "", false)
 	}
 	l.ink.clip(n)
 	return l

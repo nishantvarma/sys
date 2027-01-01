@@ -4,24 +4,25 @@
 #
 # read: what is in this, or in the thing given. it is shown (sh/lens).
 #
-# of what runs, %10 or %diff, r shows its tab, beside yours where the two share
-# a slot, and your keys stay where they are, for only o moves you.
+# of what runs, %1 or %diff, r shows it, beside yours where the two are in one
+# group, and your keys stay where they are, for only o moves you.
 #
 # into a pipe it is printed, and what a person sees stays as it is:
 #
 #	a text		the text, or the lines named, byte for byte, so that p
 #			puts back what r took (sh/p); unsaved, as ed holds it
 #	what runs	all it has said, then its screen
-#	a folder	its render, a row a line; for a text, ol -p render
+#	a folder	its parts, a row a line; for a text, ol -p read
 
 ifs='
 '
 fn fail { echo r: $* >[1=2]; exit 1 }
 
-if (/usr/bin/test -t 1 && ! ~ $1 %*) exec lens r render $*
+if (/usr/bin/test -t 1 && ! ~ $1 %*) exec lens r read $*
 
 at=`{c -n r $*}
 if (~ $#at 0) exit 1
+if (~ $#* 0) *=$at(2)
 if (~ $at(1) file program line && ! /usr/bin/test -r $at(5))
 	fail it is not read: $at(3)
 
@@ -31,13 +32,15 @@ case file program
 case line
 	last=`{awk 'END { print NR }' $at(5)}
 	if (test `{echo $at(4) | sed 's|.*,||'} -gt $last)
-		fail it ends at line $last: $at(3)
+		fail it ends at line $last: $"*
 	exec /usr/bin/sed -n $at(4)^p $at(5)
-case tab
+case name
+	letter=r
 	if (! /usr/bin/test -t 1) exec fr read $at(3)
 	me=`{c -n r %}
-	if (~ $at(4) $me(4)) exec fr tab only $me(3) $at(3)
-	exec fr tab show $at(3)
+	if (~ $at(4) $me(4) && ! ~ $at(3) $me(3))
+		exec fr show $me(3)^' | '^$at(3)
+	exec fr show $at(3)
 case *
-	exec lens r render $at(2)
+	exec lens r read $at(2)
 }

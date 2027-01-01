@@ -37,9 +37,9 @@ func serve(t *testing.T) (string, func(args ...string) string) {
 	os.WriteFile(warp, []byte("#!/bin/sh"+NL), 0o755)
 	for name, body := range map[string]string{
 		"fr": `tmux set -g @asked "$*"`,
-		"click": `w=$(tmux show -pqv -t $1 @p)
-[ "$3" = - ] && w=$(cat)
-tmux set -ga @said "$2 $w, "`,
+		"click": `w=$(tmux show -pqv $1 $2 @p)
+[ "$4" = - ] && w=$(cat)
+tmux set -ga @said "$3 $w, "`,
 		"xclip": `s=$(cat; echo .)
 tmux set -ga @held "$*: ${s%.}, "`,
 	} {
@@ -90,19 +90,19 @@ func TestLayout(t *testing.T) {
 		return tm(append([]string{"new-window", "-P", "-F",
 			"#{window_id}"}, args...)...)
 	}
-	// the frame, laid out by hand as fr lays it, its hook emptied
-	frame := window("sleep 100")
-	tm("set-hook", "-w", "-t", frame, "window-layout-changed", "")
-	tm("split-window", "-d", "-v", "-t", frame, "-l", "38%", "sleep 100")
-	tm("split-window", "-d", "-h", "-t", frame+".0", "-l", "62%",
+	// the desk, laid out by hand as fr lays it, its hook emptied
+	desk := window("sleep 100")
+	tm("set-hook", "-w", "-t", desk, "window-layout-changed", "")
+	tm("split-window", "-d", "-v", "-t", desk, "-l", "38%", "sleep 100")
+	tm("split-window", "-d", "-h", "-t", desk+".0", "-l", "62%",
 		"sleep 100")
 	// stacked makes a new window of three panes stacked, the last to end
 	// soon, and gives it and that pane; with looked, it is the window
-	// looked at, else the frame is
+	// looked at, else the desk is
 	stacked := func(looked bool) (string, string) {
 		w := window("sleep 100")
 		if !looked {
-			tm("select-window", "-t", frame)
+			tm("select-window", "-t", desk)
 		}
 		tm("split-window", "-d", "-t", w, "sleep 100")
 		p := tm("split-window", "-d", "-P", "-F", "#{pane_id}", "-t",
@@ -111,7 +111,7 @@ func TestLayout(t *testing.T) {
 		return w, p
 	}
 	var o string
-	kept := map[string]string{frame: layout(frame)}
+	kept := map[string]string{desk: layout(desk)}
 	for _, c := range []struct {
 		step string
 		do   func() string // the window acted in
@@ -133,7 +133,7 @@ func TestLayout(t *testing.T) {
 		}, true},
 		{"that window is resized by hand", func() string {
 			tm("resize-pane", "-t", o+".1", "-L", "30")
-			tm("select-window", "-t", frame)
+			tm("select-window", "-t", desk)
 			return o
 		}, false},
 		{"a window ends whole, then a pane in another", func() string {
@@ -216,11 +216,11 @@ func waits(t *testing.T, what string, got func() string, want string) {
 	}
 }
 
-// t under the prefix and f12 are the keys bound for a frame: there each
-// asks fr to turn the panel, naming the pane pressed in. Every other
-// key is the pane's own, ctrl-w among them, and so are t with no prefix
-// and f12 outside a frame.
-func TestFrameKeys(t *testing.T) {
+// t under the prefix and f12 are the keys bound for a desk: there each asks fr
+// to put the terminals away, or to bring them back, and names the pane pressed
+// in. Every other key is the pane's own, ctrl-w among them, and so are t with
+// no prefix and f12 outside a desk.
+func TestDeskKeys(t *testing.T) {
 	dir, tm := serve(t)
 	// each pane shows the keys it is given, as cat -v says them
 	shows := "stty -echo -icanon -iexten -isig; echo ready; exec cat -v"
@@ -228,8 +228,8 @@ func TestFrameKeys(t *testing.T) {
 		return tm("new-window", "-P", "-F", "#{window_id} #{pane_id}",
 			"sh", "-c", shows)
 	}
-	frame, fm, _ := strings.Cut(window(), " ")
-	tm("set-option", "-w", "-t", frame, "@fr-frame", "1")
+	desk, fm, _ := strings.Cut(window(), " ")
+	tm("set-option", "-w", "-t", desk, "@layout", "abcd,200x50,0,0,0")
 	plain, other, _ := strings.Cut(window(), " ")
 	_, shell, _ := strings.Cut(window(), " ")
 	pty := attached(t, dir, tm)
@@ -243,7 +243,7 @@ func TestFrameKeys(t *testing.T) {
 		waits(t, "ready", given(p), "ready")
 	}
 	lands(t, pty, given(shell))
-	panel := "panel -t " + fm
+	away := "away -t " + fm + " $SHELL*"
 	const (
 		prefix = "\x02"
 		f12    = "\x1b[24~"
@@ -254,11 +254,11 @@ func TestFrameKeys(t *testing.T) {
 		got                func() string
 		want               string
 	}{
-		{frame, "the prefix, t", prefix + "t", asked, panel},
-		{frame, "f12", f12, asked, panel},
-		{frame, "ctrl-w", ctrlW, given(fm), lines("ready", "^W")},
-		{frame, "t", "t", given(fm), lines("ready", "^Wt")},
-		{plain, "f12, no frame", f12, given(other), lines("ready",
+		{desk, "the prefix, t", prefix + "t", asked, away},
+		{desk, "f12", f12, asked, away},
+		{desk, "ctrl-w", ctrlW, given(fm), lines("ready", "^W")},
+		{desk, "t", "t", given(fm), lines("ready", "^Wt")},
+		{plain, "f12, no desk", f12, given(other), lines("ready",
 			"^[[24~")},
 	} {
 		tm("set-option", "-gu", "@asked")

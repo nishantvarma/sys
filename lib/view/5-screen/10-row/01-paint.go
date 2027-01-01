@@ -4,21 +4,21 @@
 // code and a commit; any other outline part wraps, its later lines hung where
 // its text starts (hang). Marks are faint, so that names are the loudest
 // thing.
-func (v *Term) paint(n *outline.Node, w, at int,
-	here *outline.Node) []*ink {
+func (v *Term) paint(n *tree.Node, w, at int,
+	here *tree.Node) []*ink {
 	on := n == here
 	bg, edge := "", " "
 	switch {
 	case on:
-		bg, edge = palette.Bar, v.edge()
+		bg, edge = look.Bar, v.edge()
 	case n.Sel:
-		bg = palette.Rule
+		bg = look.Rule
 	}
-	l, f, end := lookOf(n.Kind), v.facts(n), w-1
+	l, f, end := look.Of(n.Kind), v.facts(n), w-1
 	if f != "" && at > 0 {
 		end = at - 2
 	}
-	k := (&ink{}).add(edge, palette.Accent, bg, false).pad(margin, bg)
+	k := (&ink{}).add(edge, look.Accent, bg, false).pad(margin, bg)
 	lines := []*ink{k}
 	if v.isOutline() {
 		v.branch(k, n, bg, on, end)
@@ -29,7 +29,7 @@ func (v *Term) paint(n *outline.Node, w, at int,
 		}
 	} else {
 		k.add(printable(n.Text), l.Color, bg, on)
-		k.add(l.Mark, palette.Faint, bg, false)
+		k.add(l.Mark, look.Faint, bg, false)
 	}
 	if f != "" && at > 0 {
 		lines[0].clip(end).pad(at, bg).add(f, l.Said, bg, false)

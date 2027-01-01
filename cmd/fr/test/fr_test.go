@@ -1,5 +1,5 @@
-// Package test runs fr as its hosts do: the frame on a tmux server of
-// the test's own.
+// Package test runs fr as its hosts do: a desk on a tmux server of the
+// test's own.
 package test
 
 import (
@@ -14,16 +14,16 @@ import (
 	. "sys/lib/char"
 )
 
-// fr is the program built from this tree once for all the tests, in a
-// tree of their own with sys's frame beside its bin, where fr finds it
-// (`cmd/fr/4-main/01-root.go`).
+// fr is the program built from this tree once for all the tests, in a tree of
+// their own with sys's desk beside its bin, where fr finds it
+// (`lib/desk/1-text/27-tree.go`).
 var fr string
 
-// TestMain builds fr and runs the tests as from a terminal in no
-// frame, wherever they are run: the $FR and $FR_WINDOW that sys's
-// window tells its programs would send fr's verbs to the window, not
-// to the test's tmux server. A shell keeps no history, which it would
-// write as its server ends, while the test removes its home.
+// TestMain builds fr and runs the tests as from a terminal on no desk,
+// wherever they are run: the $FR and $FR_WINDOW that sys's window tells its
+// programs would send fr's words to the window, not to the test's tmux server.
+// A shell keeps no history, which it would write as its server ends, while the
+// test removes its home.
 func TestMain(m *testing.M) {
 	os.Unsetenv("FR")
 	os.Unsetenv("FR_WINDOW")
@@ -40,8 +40,8 @@ func TestMain(m *testing.M) {
 	os.RemoveAll(dir)
 }
 
-// build tangles fr and compiles it into dir's bin, as ./build does,
-// links sys's frame beside it, and returns fr's path.
+// build tangles fr and compiles it into dir's bin, as ./build does, links
+// cmd/fr beside it, for sys's desk, and returns fr's path.
 func build(dir string) (string, error) {
 	tangle := filepath.Join(dir, "tangle")
 	bin := filepath.Join(dir, "bin", "fr")
@@ -57,13 +57,12 @@ func build(dir string) (string, error) {
 				strings.Join(c[1:], " "), err, out)
 		}
 	}
-	frame, err := filepath.Abs(filepath.Join("..", "frame"))
+	own, err := filepath.Abs("..")
 	if err == nil {
-		err = os.MkdirAll(filepath.Join(dir, "cmd", "fr"), 0o755)
+		err = os.Mkdir(filepath.Join(dir, "cmd"), 0o755)
 	}
 	if err == nil {
-		err = os.Symlink(frame,
-			filepath.Join(dir, "cmd", "fr", "frame"))
+		err = os.Symlink(own, filepath.Join(dir, "cmd", "fr"))
 	}
 	return bin, err
 }

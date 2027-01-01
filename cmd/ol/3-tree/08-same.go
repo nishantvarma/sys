@@ -1,5 +1,5 @@
 // same is whether two trees say the same, whatever the cursor and the light.
-func same(a, b *outline.Node) bool {
+func same(a, b *tree.Node) bool {
 	if a.ID != b.ID || a.Kind != b.Kind || a.Text != b.Text ||
 		!slices.Equal(a.Tags, b.Tags) ||
 		len(a.Runs) != len(b.Runs) || len(a.Kids) != len(b.Kids) {

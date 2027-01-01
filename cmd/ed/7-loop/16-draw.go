@@ -4,7 +4,7 @@
 // lines show, are the view's.
 func (e *editor) draw() {
 	e.plain()
-	n := &outline.Node{ID: e.where(), Kind: "text", Text: e.b.path}
+	n := &tree.Node{ID: e.where(), Kind: "text", Text: e.b.path}
 	for i := range e.drew {
 		n.Kids = append(n.Kids, e.lineNode(i))
 	}

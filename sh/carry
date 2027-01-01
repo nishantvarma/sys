@@ -3,14 +3,12 @@
 # carry verb word takes command flag [address...] place
 #
 # x and y are carry: the command, mv or cp, takes the files and folders, or
-# those a pipe brings, into the folder named, or one to a new name, and the
-# last is this from then on.
+# those a pipe brings, into the folder named, or one to a new name.
 #
 # what is there already is left, and the verb says so and carries none, as it
 # does where one of them cannot go (sh/together).
 #
-# word is the verb in full, for it to ask with, and takes is what it can act
-# on (sh/nouns).
+# word is the verb in full, to ask with, and takes what it acts on (sh/nouns).
 
 ifs='
 '
@@ -39,7 +37,7 @@ if (~ $#from 0) exit 1
 # a place is a noun, or else a new name, which no word of ours is
 if (~ $place %*) fail it is no folder: $place
 at=`{c -l $who $place >[2]/dev/null}
-if (~ $#at 0 && ~ $place - ']' '[') exec c -l $who $place
+if (~ $#at 0 && ~ $place - ']' '[' */) exec c -l $who $place
 if (~ $at(1) line url || ! ~ $#from 1 && ! ~ $at(1) folder)
 	fail it is no folder: $place
 if (~ $at(1) file folder program) place=$at(3)
@@ -60,7 +58,4 @@ for (f in $from) {
 why=`{together $go >[2=1]}
 if (! ~ $#why 0) fail $why
 
-for (to in $all) {
-	c $to >/dev/null
-	c -a
-}
+c -s $all

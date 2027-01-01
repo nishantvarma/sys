@@ -7,9 +7,9 @@ func (e *editor) say() {
 	if e.b.path == "" {
 		return
 	}
-	at := outline.At(e.where(), e.head().line+1)
+	at := tree.At(e.where(), e.head().line+1)
 	if e.curf != "" {
-		path, _ := outline.Address(state.Read(e.curf))
+		path, _ := tree.Address(state.Read(e.curf))
 		if state.Same(path, e.where()) {
 			state.Write(e.curf, at)
 		}

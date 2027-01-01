@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"sys/lib/format"
-	"sys/lib/outline"
-	"sys/lib/palette"
+	"sys/lib/lang"
+	"sys/lib/look"
+	"sys/lib/tree"
 	"sys/lib/tty"
 )
 
@@ -84,7 +84,7 @@ func TestLines(t *testing.T) {
 
  hi                                 1/6`)
 	_, y := place(t, v, "design/")
-	if got := v.Lines()[y][0].Ground; got != palette.Bar {
+	if got := v.Lines()[y][0].Ground; got != look.Bar {
 		t.Errorf("the cursor's row on %q, not the bar", got)
 	}
 }
@@ -161,7 +161,7 @@ func TestWordWide(t *testing.T) {
 // on it is where it points, elsewhere on the row nothing.
 func TestLink(t *testing.T) {
 	v := names(drawn(read(t, note, 10), 60, 26))
-	link := Run{Text: "program", Color: palette.Link, Under: true,
+	link := Run{Text: "program", Color: look.Link, Under: true,
 		To: "design/view"}
 	if got := run(t, v, "2) key", "program"); got != link {
 		t.Errorf("the link: %+v, want %+v", got, link)
@@ -178,19 +178,34 @@ func TestLink(t *testing.T) {
 	}
 }
 
-// TestHead: the head names the cursor's part, its label cut to half the line.
+// TestHead: the head says the parts that the cursor is in, each a place, and
+// what does not fit goes from the left; a line of its text it does not say.
 func TestHead(t *testing.T) {
 	for _, c := range []struct {
 		at, w int
 		want  string
 	}{
-		{10, 40, " /n : between"},
-		{3, 36, " /n : A program says wh…"},
+		{10, 40, " /d / n : view / Who holds what"},
+		{8, 40, " /d / n : view / Who holds what"},
+		{10, 31, " … / n : view / Who holds what"},
+		{10, 30, " … : view / Who holds what"},
+		{10, 24, " … / Who holds what"},
+		{10, 12, " … / Who ho…"},
+		{3, 40, " /d / n : view"},
 	} {
-		v := drawn(read(t, note, c.at), c.w, 23)
+		n := read(t, note, c.at)
+		n.ID = "/d/n"
+		n.Kids = []*tree.Node{{ID: "/d/n:2", Kind: "section",
+			Text: "view", Kids: n.Kids}}
+		v := drawn(n, c.w, 23)
 		if got := shown(v)[0]; got != c.want {
 			t.Errorf("at %d: %q, want %q", c.at, got, c.want)
 		}
+	}
+	v := drawn(read(t, note, 10), 40, 23)
+	x, y := place(t, v, "Who holds")
+	if got := clicked(v, tty.MLeft, x, y); got != "c/n:8" {
+		t.Errorf("a click on a part: %q, want c/n:8", got)
 	}
 }
 
@@ -202,8 +217,8 @@ func TestAside(t *testing.T) {
 		w      int
 		want   string
 	}{
-		{"- view:3", 40, " /n : between                  - view:3"},
-		{"- view:3", 20, " … : betw…  - view:…"},
+		{"- view:3", 40, " /n : Who holds what           - view:3"},
+		{"- view:3", 20, " … : Who …  - view:…"},
 	} {
 		n := read(t, note, 10)
 		n.Tags = []string{c.beside}
@@ -213,18 +228,22 @@ func TestAside(t *testing.T) {
 	}
 }
 
-// TestPlace: on a row that names no place, a diff's removed line, the head
-// names the file; on a line kept, that line.
+// TestPlace: in a diff the head says the file, and the hunk that the cursor is
+// in, on a line kept as on one removed, which names no place.
 func TestPlace(t *testing.T) {
 	const file = "/sys/design/view"
-	v := drawn(&outline.Node{ID: file, Text: file, Kids: []*outline.Node{
-		{ID: file + ":1", Kind: "same", Text: " " + note[0]},
-		{ID: "diff#2", Kind: "del", Text: "-cells, not nodes",
-			Cur: true},
-	}}, 40, 12)
+	hunk := &tree.Node{ID: "diff#1", Kind: "hunk", Text: "@@ 1  +0 −1",
+		Kids: []*tree.Node{
+			{ID: file + ":1", Kind: "same", Text: " " + note[0]},
+			{ID: "diff#2", Kind: "del", Text: "-cells, not nodes",
+				Cur: true}}}
+	v := drawn(&tree.Node{ID: "/sys", Kind: "outline", Kids: []*tree.Node{
+		{ID: file, Kind: "file", Text: "M design/view",
+			Kids: []*tree.Node{hunk}}}}, 40, 12)
 	for _, c := range []struct{ key, want string }{
-		{"", " /sys / design / view"},
-		{"↑", " … / view :  view: a program an…"},
+		{"", " /sys / design / view : @@ 1"},
+		{"↑", " /sys / design / view : @@ 1"},
+		{"↑↑", " /sys / design / view"},
 	} {
 		pressed(v, c.key)
 		if got := shown(v)[0]; got != c.want {
@@ -236,7 +255,7 @@ func TestPlace(t *testing.T) {
 // TestFolder: a folder, design in small, of a second note and the canonical
 // one, reads as all its files hold, each whole.
 func TestFolder(t *testing.T) {
-	keys, err := format.Parts(strings.NewReader(text(
+	keys, err := lang.Parts(strings.NewReader(text(
 		"keys: a plain editor's",
 		"",
 		"A key means one thing.",
@@ -247,8 +266,8 @@ func TestFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := drawn(&outline.Node{ID: "/d", Kind: "outline",
-		Kids: []*outline.Node{
+	v := drawn(&tree.Node{ID: "/d", Kind: "outline",
+		Kids: []*tree.Node{
 			{ID: "/k", Kind: "file", Text: "keys", Kids: keys},
 			{ID: "/n", Kind: "file", Text: "view",
 				Kids: read(t, note, 10).Kids},
@@ -263,8 +282,8 @@ func TestFolder(t *testing.T) {
 // TestLine: the lines of a text no reader knows are set as written, their
 // spaces kept and a long one cut at the edge, as a diff's are.
 func TestLine(t *testing.T) {
-	v := drawn(&outline.Node{ID: "/n", Kind: "text",
-		Kids: []*outline.Node{
+	v := drawn(&tree.Node{ID: "/n", Kind: "text",
+		Kids: []*tree.Node{
 			{ID: "/n:1", Kind: "line", Text: "name    size"},
 			{ID: "/n:2", Kind: "line",
 				Text: "view     12   a long line cut here"},

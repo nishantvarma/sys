@@ -7,7 +7,7 @@
 //	            text is read, kept for undo, and changed
 //	2-motion    by how far: a rune, the line, a word, a paragraph, a match
 //	3-mode      normal, insert, the keys both have, then the verbs said
-//	4-view      as outline.View has its methods, and the mouse last
+//	4-view      as tree.View has its methods, and the mouse last
 //	5-editor    the selection read, then set; what ed asks, and follows
 //	6-commands  as normalKeys has them, and then what they share
 //	7-loop      as ed runs: it starts, takes a key, does it, draws, ends
@@ -32,11 +32,11 @@ import (
 	"unicode/utf8"
 
 	. "sys/lib/char"
-	"sys/lib/format"
-	"sys/lib/outline"
-	"sys/lib/palette"
+	"sys/lib/lang"
+	"sys/lib/look"
 	"sys/lib/prompt"
 	"sys/lib/state"
+	"sys/lib/tree"
 	"sys/lib/tty"
 	"sys/lib/watch"
 )
@@ -47,7 +47,7 @@ func main() {
 	// address arrives from outside. -v prints what ed can be asked.
 	args, line, show := os.Args[1:], 0, (*editor).run
 	if len(args) > 0 && args[0] == "-v" {
-		outline.Verbs(os.Stdout, verbs())
+		tree.Verbs(os.Stdout, verbs())
 		return
 	}
 	if len(args) > 0 && args[0] == "-s" {

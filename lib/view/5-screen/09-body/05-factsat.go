@@ -3,11 +3,11 @@
 // least, so facts line up; left enough for them to fit, the names then cut. An
 // outline's stand at its right. It is 0 when the view is too narrow for a name
 // and its facts, and shows the names alone.
-func (v *Term) factsAt(rows []*outline.Node, w int) int {
+func (v *Term) factsAt(rows []*tree.Node, w int) int {
 	wide, said := 0, 0
 	for _, n := range rows {
 		if s := v.facts(n); s != "" {
-			shown := printable(n.Text) + lookOf(n.Kind).Mark
+			shown := printable(n.Text) + look.Of(n.Kind).Mark
 			wide = max(wide, tty.Width(shown))
 			said = max(said, min(tty.Width(s), saidW))
 		}

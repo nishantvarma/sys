@@ -1,6 +1,7 @@
 // newFM is fm on the path given, or with none on cur's row (pointed), which it
 // then follows. A file is a row, not a place: fm stands in its folder and
-// lands on its name.
+// lands on its name, or, where that is gone, in the nearest folder that is
+// there.
 func newFM(args []string) (*fm, error) {
 	path, row, follows := "", false, len(args) == 0
 	if follows {
@@ -13,8 +14,9 @@ func newFM(args []string) (*fm, error) {
 		return nil, err
 	}
 	name := ""
-	if row || !isDir(cwd) {
+	for row || !isDir(cwd) {
 		cwd, name = filepath.Dir(cwd), filepath.Base(cwd)
+		row = false
 	}
 	win, on := state.Pane()
 	m := &fm{
@@ -25,12 +27,10 @@ func newFM(args []string) (*fm, error) {
 		win:     win,
 		on:      on,
 		follows: follows,
+		desk:    state.Name() != "",
 	}
 	m.land(name)
 	// pointed went to cur already, so as it stands it is no news (follow)
 	m.heard = state.Read(m.path("cur"))
-	if state.Slot() != "" {
-		m.unsaved = m.path("unsaved")
-	}
 	return m, os.Chdir(cwd)
 }

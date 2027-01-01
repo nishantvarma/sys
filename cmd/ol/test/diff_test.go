@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
 	"sys/lib/state"
+	"sys/lib/tree"
 	"sys/lib/tty"
 	sysview "sys/lib/view"
 )
 
 // The diff: what it shows, and what of it is lit; its keys, s and u, E and X;
-// what runs in the panel, and R; and last its folds, which are lib/view's.
+// what runs in a terminal, and R; and last its folds, which are lib/view's.
 
 // The diff is what git holds changed in the repository, whichever file cur
 // is, in sections, each file, hunk and line a part. A part that names a
@@ -83,9 +83,8 @@ func TestStates(t *testing.T) {
 	}
 }
 
-// Unpushed is the commits P would push, as the history names them; s takes
-// none of them, nor u any but the newest, where it is no merge, and each says
-// why.
+// Unpushed is the commits P would push, as hist names them; s takes none of
+// them, nor u any but the newest, where it is no merge, and each says why.
 func TestUnpushed(t *testing.T) {
 	l := open(t, merged(t), ".", "diff")
 	walk(t, all(l.lit, l.rows), []step{
@@ -280,10 +279,10 @@ func TestFirst(t *testing.T) {
 			"untracked ◂",
 			"  ? note")},
 	})
-	same(t, "history", open(t, top, ".", "history").tree(), text(
+	same(t, "hist", open(t, top, ".", "hist").tree(), text(
 		"sys",
-		"  waits no commit touched it   history#1",
-		"history: the repository's commits, as git says them"))
+		"  waits no commit touched it   hist#1",
+		"hist: the repository's commits, as git says them"))
 }
 
 // A hunk's head is the declaration it is in, less its parameters.
@@ -297,7 +296,7 @@ func TestHunk(t *testing.T) {
 			"' ' a node' ' a key' ' a word' ' an ask' >program"+
 			"; git commit -qam program; echo ' a size' >>program")
 		got := ""
-		open(t, top, ".", "diff").each(func(n *outline.Node, _ int) {
+		open(t, top, ".", "diff").each(func(n *tree.Node, _ int) {
 			if n.Kind == "hunk" {
 				got = n.Text
 			}
@@ -410,9 +409,9 @@ func TestDiscard(t *testing.T) {
 	same(t, "gone after a folder", gone("vie*/draft"), text("a draft"))
 }
 
-// C, P and A run git's own steps in the panel, at the top of the
-// repository, though ol runs beside it, and the diff hears what each did. u
-// undoes C, till P pushes it.
+// C, P and A run git's own steps in a terminal, at the top of the repository,
+// though ol runs beside it, and the diff hears what each did. u undoes C, till
+// P pushes it.
 func TestDiffSteps(t *testing.T) {
 	stubs(t, "spawn", "editor", "choice", "pause")
 	l := open(t, filepath.Dir(dirty(t)), "sys/note", "diff")
@@ -463,9 +462,9 @@ func TestDiffSteps(t *testing.T) {
 	})
 }
 
-// With no spawn to open the panel, C and E say so, and E keeps no hunk, for
+// With no spawn to open a terminal, C and E say so, and E keeps no hunk, for
 // no one edited it.
-func TestNoPanel(t *testing.T) {
+func TestNoSpawn(t *testing.T) {
 	top, bin := dirty(t), t.TempDir()
 	sh(t, bin, "ln -s $(which git) git")
 	t.Setenv("TMPDIR", t.TempDir())
@@ -501,9 +500,9 @@ func TestReload(t *testing.T) {
 	})
 }
 
-// The diff folds as the render does, h showing less of the cursor's part,
-// then of the one it is in, which says at its right how much it holds; and
-// l shows it again, a level at a time.
+// The diff folds as read does, left showing less of the cursor's part, which
+// says at its right how much it holds, then going to the one it is in; and l
+// shows it again, a level at a time.
 func TestFold(t *testing.T) {
 	top := sys(t)
 	sh(t, top, `sed -i "s/a line/a JSON line/" note`)
@@ -525,6 +524,9 @@ func TestFold(t *testing.T) {
 			"  ▾ unstaged  +1 −1",
 			"    ▾ M note  +1 −1",
 			"▌     ▸ line 1  +1 −1                 6 lines")},
+		{"←←", text(
+			"  ▾ unstaged  +1 −1",
+			"▌   ▸ M note  +1 −1                    1 hunk")},
 		{"←←", text(
 			"▌ ▸ unstaged  +1 −1                    1 file")},
 		{"l", text(

@@ -2,7 +2,7 @@
 // repository at top as n has it: X takes only what it asked of, and a hunk is
 // found by the line it starts at alone (patch), so a change saved since, to
 // its lines or its file, would go with it unseen.
-func still(top string, n *outline.Node) bool {
+func still(top string, n *tree.Node) bool {
 	now, _ := sections(top)
 	way := trail(now, n.ID)
 	return len(way) > 0 && same(way[len(way)-1], n)

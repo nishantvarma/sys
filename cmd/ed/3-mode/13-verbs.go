@@ -1,4 +1,4 @@
-// verbs is what ed can be asked, for -v (outline.Verbs), each with what its
+// verbs is what ed can be asked, for -v (tree.Verbs), each with what its
 // key's help says.
 func verbs() [][3]string {
 	says := map[string]string{}

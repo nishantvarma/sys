@@ -12,8 +12,8 @@ import (
 	"time"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
-	"sys/lib/palette"
+	"sys/lib/look"
+	"sys/lib/tree"
 	"sys/lib/tty"
 )
 
@@ -72,7 +72,7 @@ func TestTerminal(t *testing.T) {
 		t.Fatalf("fm drew no folder: %q", s)
 	}
 	// the cursor's row starts with its margin lit, as view paints it
-	lit := tty.Paint(" ", palette.Accent, palette.Bar, false)
+	lit := tty.Paint(" ", look.Accent, look.Bar, false)
 	for _, c := range []struct{ typed, foot string }{
 		{"jjj", "6/7"},
 		{"jw", "wipe?"},
@@ -177,36 +177,37 @@ func TestPromptResize(t *testing.T) {
 	}
 }
 
-// q ends fm. In a frame where ed holds a file unsaved it asks first, by name,
-// and y ends fm; any other key is no.
+// q ends fm. On a desk where files are held unsaved, each by an ed, it asks
+// first, by their names, and y gives them all to take, at once, and ends fm;
+// any other key is no.
 func TestQuit(t *testing.T) {
-	dir := made(t, "readings")
-	asks := "discard unsaved readings? "
+	dir := made(t, "notes/syllabus", "readings")
+	path := stand(t, map[string]string{"take": `mv "$1" "$2" "$HOME"`})
+	asks := "discard unsaved syllabus readings? "
 	for _, c := range []struct {
-		slot       string
-		unsaved    bool // ed holds readings unsaved
+		name       string   // the one that fm runs as
+		unsaved    []string // what eds hold
 		keys, feet []string
-		left       string // the window's unsaved folder after
+		left       int // how many are unsaved after
 	}{
-		{"fm", true, []string{"q", "n", "q", "y"},
-			[]string{asks, "", asks, ended}, ""},
-		{"", true, []string{"q"}, []string{ended}, "none"},
-		{"fm", false, []string{"q"}, []string{ended}, ""},
+		{"fm", []string{"notes/syllabus", "readings"},
+			[]string{"q", "n", "q", "y"},
+			[]string{asks, "", asks, ended}, 0},
+		{"", []string{"notes/syllabus", "readings"}, []string{"q"},
+			[]string{ended}, 2},
+		{"fm", nil, []string{"q"}, []string{ended}, 0},
 	} {
 		home := t.TempDir()
-		unsaved := kept(home, "unsaved")
-		if c.unsaved {
-			put(unsaved, text(filepath.Join(dir, "readings")))
-		}
-		press := fm(t, dir, "HOME="+home, "FR="+c.slot)
+		hold(home, dir, c.unsaved...)
+		press := fm(t, dir, "HOME="+home, "FR="+c.name, path)
 		var feet []string
 		for _, k := range c.keys {
 			_, foot := press(k, "")
 			feet = append(feet, foot)
 		}
-		left := holds(filepath.Dir(unsaved))
+		left := len(strings.Fields(holds(kept(home, "unsaved"))))
 		if !slices.Equal(feet, c.feet) || left != c.left {
-			t.Errorf("%q %t: %q, %q left; want %q, %q", c.slot,
+			t.Errorf("%q %q: %q, %d left; want %q, %d", c.name,
 				c.unsaved, feet, left, c.feet, c.left)
 		}
 	}
@@ -215,14 +216,15 @@ func TestQuit(t *testing.T) {
 // q asks of what ed holds unsaved as y answers, not as q was pressed.
 func TestQuitAnew(t *testing.T) {
 	dir, home := made(t, "readings"), t.TempDir()
-	press := fm(t, dir, "HOME="+home, "FR=fm")
+	path := stand(t, map[string]string{"take": `mv "$1" "$2" "$HOME"`})
+	press := fm(t, dir, "HOME="+home, "FR=fm", path)
 	for _, c := range []struct{ edited, key, foot string }{
 		{"readings", "q", "discard unsaved readings? "},
-		{"syllabus", "y", "discard unsaved syllabus? "},
+		{"syllabus", "y", "discard unsaved readings syllabus? "},
 		{"", "y", ended},
 	} {
 		if c.edited != "" {
-			put(kept(home, "unsaved"), text(c.edited))
+			hold(home, dir, c.edited)
 		}
 		if _, foot := press(c.key, ""); foot != c.foot {
 			t.Errorf("%s, ed at %s: %q, want %q", c.key, c.edited,
@@ -231,10 +233,38 @@ func TestQuitAnew(t *testing.T) {
 	}
 }
 
+// Left lands on the folder that fm came out of, though the cursor was last on
+// another row above it.
+func TestOut(t *testing.T) {
+	dir, home := made(t, "notes/syllabus", "readings"), t.TempDir()
+	say := func(row string) {
+		put(kept(home, "cur"), text(filepath.Join(dir, row)))
+	}
+	say("readings")
+	press, _ := started(t, []string{"-s"}, dir, false, "HOME="+home,
+		words(t, nil))
+	say("notes/syllabus")
+	walk(t, press, []step{
+		{"WAKE", "", ". .. >syllabus", ""},
+		{"LEFT", "", ". .. >notes readings", ""},
+	})
+}
+
+// Where cur's folder is gone fm opens the nearest one that is there.
+func TestGone(t *testing.T) {
+	dir, home := made(t, canon...), t.TempDir()
+	put(kept(home, "cur"), text(filepath.Join(dir, "tmp/in/f")))
+	press, _ := started(t, []string{"-s"}, dir, false, "HOME="+home,
+		words(t, nil))
+	walk(t, press, []step{
+		{"", "", ". .. >01-lecture 02-lab 03-exam" + tail, ""},
+	})
+}
+
 // With no path fm goes to the row cur names, standing in the folder that holds
 // it, or to the first there when a dot hides that one, and says its row unless
 // cur names it. ' pins a row, and Tab goes to it, or, on it or with none
-// pinned, to the row before. Given a folder, fm stays there.
+// pinned, to the row before. Given a folder, fm stays there, and says nothing.
 func TestFollow(t *testing.T) {
 	dir, home := made(t, "notes/.key", "notes/readings", "notes/syllabus",
 		"readings"), t.TempDir()
@@ -282,9 +312,13 @@ func TestFollow(t *testing.T) {
 		}
 	}
 	say("notes/readings")
-	rows, foot := fm(t, dir, "HOME="+home)("", "")
-	if want := ". .. >link notes readings"; rows != want || foot != "" {
-		t.Errorf("given a folder: %q %q, want %q", rows, foot, want)
+	press = fm(t, dir, "HOME="+home)
+	rows, foot := press("FOCUS", "")
+	now, was := read(cur), text(filepath.Join(dir, "notes/readings"))
+	if want := ". .. >link notes readings"; rows != want || foot != "" ||
+		now != was {
+		t.Errorf("given a folder: %q %q, cur %q; want %q, %q", rows,
+			foot, now, want, was)
 	}
 }
 
@@ -452,7 +486,7 @@ func TestStill(t *testing.T) {
 	}
 	t.Cleanup(func() { in.Close(); c.Wait() })
 	drew := make(chan bool)
-	go outline.Hear(out, func(m outline.Msg) { drew <- m.Draw != nil })
+	go tree.Hear(out, func(m tree.Msg) { drew <- m.Draw != nil })
 	draws := func() int { // the draws fm makes till it is quiet
 		for n := 0; ; n++ {
 			select {
@@ -464,8 +498,8 @@ func TestStill(t *testing.T) {
 	}
 	draws()
 	keys := json.NewEncoder(in)
-	key := func(k outline.Key) func() {
-		return func() { keys.Encode(outline.Msg{Key: &k}) }
+	key := func(k tree.Key) func() {
+		return func() { keys.Encode(tree.Msg{Key: &k}) }
 	}
 	readings := filepath.Join(dir, "readings")
 	said := func(prev, cur string) func() {
@@ -479,8 +513,8 @@ func TestStill(t *testing.T) {
 		do   func()
 		want int
 	}{
-		{"the eye", key(outline.Key{Name: "FOCUS"}), 1},
-		{"a move", key(outline.Key{Node: readings}), 1},
+		{"the eye", key(tree.Key{Name: "FOCUS"}), 1},
+		{"a move", key(tree.Key{Node: readings}), 1},
 		{"cur said again", said("", readings), 0},
 		{"where you were", said(readings+":3", readings), 1},
 		{"cur said again", said(readings+":3", readings), 0},

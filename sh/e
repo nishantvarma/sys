@@ -2,42 +2,47 @@
 
 # e [thing]
 #
-# edit: this, or the thing given, in ed, at its line. what names nothing is a
-# new file's name.
+# edit: this, or the thing given, in ed, at its line, or a new file's name.
 #
-# what runs, %10 say, is a text too: all it has said, as it is now, at its last
+# what runs, %1 say, is a text too: all it has said, as it is now, at its last
 # line. the text is a file by its name, which you alone can read, for a screen
 # may hold a secret (doc/design/state.md).
+#
+# where a name of the desk is e itself, e $card say, ed is there. from anywhere
+# else it is the name edit, for ed follows cur, or where there is none a new
+# terminal (doc/design/mouse.md).
 
 ifs='
 '
 if (~ $#EDITOR 0) EDITOR=ed
+new=(spawn -t)
+if (! ~ $"FR '' && /usr/bin/test -t 0) new=()
 
 at=`{c -n e $* >[2]/dev/null}
 if (~ $#at 0) {
 	# a new file, but no word of ours is the name of one
 	if (~ $1 - ']' '[' %*) exec c -n e $1
-	exec spawn -t $EDITOR $*
+	exec $new $EDITOR $*
 }
 if (~ $#* 0) *=$at(2)
-if (~ $at(1) tab) {
+if (~ $at(1) name) {
 	said=`{c -w said}
 	mkdir -pm 700 $said
-	fr read $at(3) >$said/$at(3) || exit 1
-	last=`{awk 'END { print NR }' $said/$at(3)}
-	exec e $said/$at(3)^:^$last
+	text=$said/^`{echo $at(2) | tr / .}
+	letter=e fr read $at(3) >$text || exit 1
+	last=`{awk 'END { print NR }' $text}
+	exec e $text:$last
 }
 if (~ $at(1) commit folder url) {
 	echo e: ed edits no $at(1): $"* >[1=2]
 	exit 1
 }
-c $at(2) >/dev/null
-
-# in a frame the lens view's edit tab edits cur, for ed follows cur, so fr
-# shows that tab and nothing opens beside. out of a frame fr fails, and ed
-# opens below (doc/design/mouse.md).
-if (fr tab edit >[2]/dev/null) exit
+# what a name of the desk runs leaves this as it is
+if (! ~ $#new 0) {
+	c $at(2) >/dev/null
+	if (fr go edit >[2]/dev/null) exit
+}
 
 line=()
 if (~ $at(1) line) line='+'^`{echo $at(4) | sed 's|,.*||'}
-exec spawn -t $EDITOR $line $at(3)
+exec $new $EDITOR $line $at(3)

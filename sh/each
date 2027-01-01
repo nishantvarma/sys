@@ -11,8 +11,7 @@
 # these is said as the addresses in it, but to p, which takes one text, the
 # list. a file of that name where you are comes first.
 #
-# where there is none, or an empty one, it says so for the verb, and prints
-# none.
+# where there is none, or an empty one, it says so for the verb.
 
 ifs='
 '

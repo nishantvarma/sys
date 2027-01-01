@@ -2,9 +2,8 @@
 
 # lint [-f] [name]
 #
-# lint checks the python of cur, or of the name given, with ruff: the diff
-# its format would make, and what its check finds. -f makes the fixes
-# instead, as fm's F asks.
+# lint checks the python of cur, or of the name given, with ruff: the diff its
+# format would make, and what its check finds. -f, fm's F, makes the fixes.
 #
 # a note, name.md, it checks with ed, which has the form of one: % = s, typed
 # to an ed with no screen, make each of its paragraphs one line.

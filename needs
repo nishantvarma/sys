@@ -20,20 +20,24 @@ fd                apt:fd-find                         f and w
 fontconfig.pc     apt:libfontconfig-dev               the window
 freetype2.pc      apt:libfreetype-dev                 the window
 fzy               apt:fzy                             fm's pick
-git               apt:git                             diff and history
+git               apt:git                             diff and hist
 gitk              apt:gitk                            fm's V
 go                apt:golang-go                       the build
 pkg-config        apt:pkg-config                      the .pc rows here
 python3           apt:python3                         ol on a .py, and fmt
+rc                src:github.com/9fans/plan9port      what a name runs
 rg                apt:ripgrep                         b and s
 rsync             apt:rsync                           w
 ruff              pipx:ruff                           lint
-st                src:git.suckless.org/st             spawn outside a frame
+st                src:git.suckless.org/st             spawn without a desk
 tmux              src:github.com/tmux/tmux            fr in a terminal
 wmctrl            apt:wmctrl                          spawn, and the window
 x11.pc            apt:libx11-dev                      the window
 xclip             apt:xclip                           copy and paste
 xdotool           apt:xdotool                         warp
+xext.pc           apt:libxext-dev                     the window
+xrandr.pc         apt:libxrandr-dev                   the window
+xres.pc           apt:libxres-dev                     the window
 Xvfb              apt:xvfb                            lib/x11's test
 zoxide            apt:zoxide                          fm's jump
 EOF

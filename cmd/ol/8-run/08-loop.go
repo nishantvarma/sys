@@ -1,11 +1,10 @@
-// loop draws the lens, takes a key and does it, until q quits it, outside a
-// frame, or its view is gone. A key that names a node is a move to it (reach),
-// unless the node stands above the tree (above); every other key, or verb, is
-// an act of the lens's (bound), a right click coming as enter with the word it
-// fell on. A wake comes as a resize. An untyped lens reads git again at one
-// only where what it follows is newer than its tree (stale), so that a wake
-// from the state folder alone, every window's cur, costs no more than a move
-// does.
+// loop draws the lens, takes a key and does it, until q ends it (quit), or its
+// view is gone. A key that names a node is a move to it (reach), unless the
+// node stands above the tree (above); every other key, or verb, is an act of
+// the lens's (bound), a right click coming as enter with the word it fell on.
+// A wake comes as a resize. An untyped lens reads git again at one only where
+// what it follows is newer than its tree (stale), so that a wake from the
+// state folder alone, every window's cur, costs no more than a move does.
 func (l *lensing) loop() error {
 	if err := l.watch(); err != nil {
 		return err

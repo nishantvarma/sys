@@ -1,5 +1,5 @@
 // more shows part n one step more, and reports whether it could.
-func (v *Term) more(n *outline.Node) bool {
+func (v *Term) more(n *tree.Node) bool {
 	switch {
 	case v.isFolded(n):
 		v.folded[n.ID] = false

@@ -1,0 +1,21 @@
+side    = _:25 | _
+work    = _ | (_*2 / (_>80+))*4
+grid    = _ | _ / _ | _
+
+desk
+  term  o `{t %}
+  fm
+  keys  39,6 88x31  wm -k
+  desk  39,6 88x27  e desk
+/*      = read
+  edit  e $card
+  read  ol read $card
+  diff  ol diff $card
+  hist  ol hist $card
+  info  ol info $card
+$SHELL  = _>80+
+  +     o `{t %}
+*
+  –     fr away
+  ⛶     fr full
+  ×     fr close

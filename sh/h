@@ -2,6 +2,6 @@
 
 # h [thing]
 #
-# history: the commits that made this, or the thing given (sh/lens).
+# hist: the commits that made this, or the thing given (sh/lens).
 
-exec lens h history $*
+exec lens h hist $*

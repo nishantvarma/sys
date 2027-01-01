@@ -1,9 +1,9 @@
 // paintLine is line ln drawn w wide, from the window's first visual
 // column, tabs run to their stops, the selection on a ground of its own.
-func (v *term) paintLine(ln *outline.Node, w int) string {
+func (v *term) paintLine(ln *tree.Node, w int) string {
 	runs := ln.Runs
 	if len(runs) == 0 {
-		runs = []*outline.Node{ln}
+		runs = []*tree.Node{ln}
 	}
 	// what is in sight, in pieces by ground and not by run, so that a row
 	// is the same wherever the cursor is in it, and is not written again
@@ -40,11 +40,11 @@ func (v *term) paintLine(ln *outline.Node, w int) string {
 	}
 	line, used := blank(gutter), gutter
 	for _, p := range seen {
-		bg := palette.Ground
+		bg := look.Ground
 		if p.sel {
-			bg = palette.Selection
+			bg = look.Selection
 		}
-		line += tty.Paint(p.s, palette.Fore, bg, false)
+		line += tty.Paint(p.s, look.Fore, bg, false)
 		used += tty.Width(p.s)
 	}
 	return line + blank(w-used)

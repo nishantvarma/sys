@@ -10,6 +10,9 @@ func (t *Term) put(r rune) {
 	// a string takes every rune up to its end, which only these make
 	if t.esc&escstr != 0 {
 		if r != '\a' && r != 030 && r != 032 && r != 033 && !c1(r) {
+			if len(t.str) < 32 {
+				t.str = append(t.str, r)
+			}
 			return
 		}
 		t.esc &^= escstart | escstr

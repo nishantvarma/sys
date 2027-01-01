@@ -2,7 +2,7 @@
 // an address and the text around it are one word. What its writer stresses is
 // bold, and a declared name is bold with the rest not, as a man page sets a
 // declaration.
-func words(n *outline.Node, fg string, bold bool) []*ink {
+func words(n *tree.Node, fg string, bold bool) []*ink {
 	if declares(n) {
 		bold = false
 	}

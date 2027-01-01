@@ -1,6 +1,6 @@
 type editor struct {
 	t     *tty.Term
-	ui    outline.View
+	ui    tree.View
 	b     *buffer
 	caret sel
 	ext   bool
@@ -36,18 +36,18 @@ type editor struct {
 	seen      int       // b.edits when normal mode was last idle
 	drew      []drawn   // the lines as drawn last (plain)
 
+	win      string // the window whose state this is
 	curf     string // the cur file, or empty when ed follows none
 	followed string // cur as ed last followed it
 	picked   sel    // the selection as mean last saw it
 	meant    bool   // cur is what is selected (mean)
 	held     bool   // cur names another file, and an unsaved buffer waits
 
-	slot string // the frame's slot ed runs in (fr), or empty for none
-	// in a slot: the window's unsaved file, which names ed's file while
-	// unsaved (mark), and its text file, which holds the text for the lens
-	// (share)
-	unsaved string
-	marked  bool
-	text    string
-	shared  [32]byte // the sum of what the text file holds
+	name string // the desk's name that ed runs as, empty for none
+	// on a desk, while unsaved: where the text is, for the lens to read,
+	// and others to know by that ed holds it (mark), and the sum of what
+	// is there (share)
+	text   string
+	shared [32]byte
+	losing sync.Mutex // a hang-up ends the loop too, and each loses it
 }

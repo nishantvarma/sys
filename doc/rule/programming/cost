@@ -1,0 +1,11 @@
+what a program costs is time and memory, and you look at both: a check
+of speed alone passes one that keeps 140 MB for nothing.
+
+look at the real size and after real use, not at the start: what is kept
+shows only later.
+
+the test: say what it should take before you look, the things it holds
+times their size. far above that is a bug, or a thing you forgot.
+
+`general/measurefirst` says when to look, `programming/algorithms` what
+one algorithm costs.

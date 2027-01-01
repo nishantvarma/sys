@@ -53,12 +53,14 @@ type Term struct {
 	charset    int        // the one shown, shifted to by SO and SI
 	icharset   int        // the one ESC ( and its kin set
 	tabs       []bool
-	lastc      rune   // the last rune printed, for REP; 0 after a control
-	cut        []byte // a rune the end of a Write cut, for the next
-	shape      int    // the cursor's, DECSCUSR's
-	rang       bool   // a bell came since Rang was asked
-	buttons    int    // the mouse's held, a bit each from button 1
-	ox, oy     int    // where the mouse was last said to be
+	lastc      rune     // the last printed, for REP; 0 after a control
+	cut        []byte   // a rune the end of a Write cut, for the next
+	shape      int      // the cursor's, DECSCUSR's
+	rang       bool     // a bell came since Rang was asked
+	str        []rune   // a string's runes, the first of them, as it comes
+	told       []string // what a shell said since Told was asked
+	buttons    int      // the mouse's held, a bit each from button 1
+	ox, oy     int      // where the mouse was last said to be
 }
 
 // mode is what the program set: st's term.mode and win.mode in one, as
@@ -289,6 +291,9 @@ func (t *Term) put(r rune) {
 	// a string takes every rune up to its end, which only these make
 	if t.esc&escstr != 0 {
 		if r != '\a' && r != 030 && r != 032 && r != 033 && !c1(r) {
+			if len(t.str) < 32 {
+				t.str = append(t.str, r)
+			}
 			return
 		}
 		t.esc &^= escstart | escstr
@@ -910,16 +915,21 @@ func defcolor(args []int, i *int) (c Color, ok bool) {
 
 // strsequence starts a string, st's tstrsequence: a DCS, an APC, a PM or
 // an OSC, by its letter or its C1 code, or a k, the old title. Its runes
-// are taken up to its end (put), and what it says is ignored (strhandle).
+// are taken up to its end (put), and then heard (strhandle).
 func (t *Term) strsequence() {
 	t.esc |= escstr
+	t.str = nil
 }
 
 // strhandle ends a string, st's strhandle, and ignores what it says: the
 // title, the colours and the clipboard an OSC sets belong to the host's
-// window, which no host here reads; st ignores a DCS, an APC and a PM too.
+// window, which no host here reads; st ignores a DCS, an APC and a PM too. But
+// what a shell says of its commands, by OSC 133, is kept (Told).
 func (t *Term) strhandle() {
 	t.esc &^= escstrend | escstr
+	if said, ok := strings.CutPrefix(string(t.str), "133;"); ok {
+		t.told = append(t.told, said)
+	}
 }
 
 // limit is v kept from lo to hi, st's LIMIT.
@@ -1191,14 +1201,16 @@ func (t *Term) reset() {
 }
 
 // Resize makes the terminal cols by rows, st's tresize: lines the cursor
-// would fall off the bottom of slide up, the main screen's kept (keep);
-// lines are cut or grown at their ends, the new room blank; tab stops go
-// on past the old end; and the whole screen is the scroll region. A size
-// short of 1 by 1 is ignored, as st ignores it.
+// would fall off the bottom of slide up, the main screen's kept (keep), and
+// come back where there is room again (recall); lines are cut or grown at
+// their ends, the new room blank; tab stops go on past the old end; and the
+// whole screen is the scroll region. A size short of 1 by 1 is ignored, as st
+// ignores it.
 func (t *Term) Resize(cols, rows int) {
 	if cols < 1 || rows < 1 {
 		return
 	}
+	more := rows - t.rows
 	minrow, mincol := min(rows, t.rows), min(cols, t.cols)
 	if n := t.c.y - rows + 1; n > 0 {
 		main := t.lines
@@ -1238,6 +1250,7 @@ func (t *Term) Resize(cols, rows int) {
 		t.loadcursor()
 	}
 	t.c = c
+	t.recall(min(more, t.Above()))
 }
 
 // fit is lines cut or grown to rows lines of cols cells each, the new
@@ -1251,6 +1264,18 @@ func fit(lines [][]Cell, cols, rows int) [][]Cell {
 		}
 	}
 	return out
+}
+
+// recall brings the last n rows of hist back to the main screen's top, as
+// tmux does where a pane grows, and what was there goes down with the cursor.
+// A view scrolled back holds still.
+func (t *Term) recall(n int) {
+	for ; n > 0; n-- {
+		t.scrolldown(0, 1)
+		t.lines[0] = t.Line(-1)
+		t.hist = t.hist[:len(t.hist)-1]
+		t.gone, t.c.y, t.back = t.gone-1, t.c.y+1, max(0, t.back-1)
+	}
 }
 
 // Size is the terminal's columns and rows.
@@ -1287,7 +1312,7 @@ func (t *Term) Gone() int {
 // Above is how many rows the view can go back: hist's, or none on the other
 // screen, which keeps none.
 func (t *Term) Above() int {
-	if t.mode&modealtscreen != 0 {
+	if t.Other() {
 		return 0
 	}
 	return len(t.hist)
@@ -1343,11 +1368,25 @@ func (t *Term) Mousing(mods Mod) bool {
 	return t.mode&modemouse != 0 && mods&Shift == 0
 }
 
+// Other is whether the program draws on the other screen, as one that fills it
+// does, vi say.
+func (t *Term) Other() bool {
+	return t.mode&modealtscreen != 0
+}
+
 // Rang is whether the program rang the bell since it was last asked.
 func (t *Term) Rang() bool {
 	r := t.rang
 	t.rang = false
 	return r
+}
+
+// Told is what a shell said of its commands since it was last asked: C as one
+// began, and D;1 as it ended, with its exit.
+func (t *Term) Told() []string {
+	told := t.told
+	t.told = nil
+	return told
 }
 
 // Key is a key that types no text of its own, by its name.

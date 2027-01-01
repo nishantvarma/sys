@@ -3,12 +3,13 @@
 # b [l | n | d | x | f] [argument...]
 #
 # b starts claude, as a starts copilot, and keeps claude's sessions at
-# hand by number, their place in b l's list.
+# hand by number, their place in b l's list, or by title, the first there.
 #
 #	b [model] [effort]	a new session, named scratch and its terminal,
 #				scratch %6, so that another can find it there
 #	b l			each session: its number, title and folder
-#	b n			resume the nth, in the folder it ran in
+#	b n			resume the nth, in the folder it ran in;
+#				n is a title too, here and below: b sys
 #	b d n			delete the nth
 #	b x n			delete the nth, and start anew under its title
 #	b f n [dir] [model] [effort]
@@ -25,11 +26,24 @@ told() {
 		tail -1)
 }
 
-# nth sets f to the nth session, and what is told of it
+# nth sets f to the nth session, or the first of a title, and what is told of
+# it, if there is one
 nth() {
-	[[ $1 == [1-9]* && -n ${sessions[$1 - 1]} ]] || exit 1
-	f=${sessions[$1 - 1]}
-	told "$f"
+	if [[ $1 == [0-9]* ]]; then
+		[[ $1 == [1-9]* ]] && f=${sessions[$1 - 1]} && [[ $f ]] &&
+			told "$f"
+		return
+	fi
+	for f in "${sessions[@]}"; do
+		told "$f"
+		[[ $1 && $title == "$1" ]] && return
+	done
+	return 1
+}
+
+# resume resumes the session that nth set, in the folder it ran in
+resume() {
+	cd "$cwd" && claude --resume "$(basename "$f" .jsonl)"
 }
 
 # start starts claude at a model and an effort, or its own, and then as said
@@ -50,20 +64,20 @@ l)
 		echo "$((i + 1)) $title $(basename "$cwd")"
 	done ;;
 [0-9]*)
-	nth "$1"
-	cd "$cwd" && claude --resume "$(basename "$f" .jsonl)" ;;
+	nth "$1" && resume ;;
 d)
-	nth "$2"
+	nth "$2" || exit 1
 	delete "$f" ;;
 x)
-	nth "$2"
+	nth "$2" || exit 1
 	delete "$f"
 	cd "$cwd" && claude --name "$title" ;;
 f)
-	nth "$2"
+	nth "$2" || exit 1
 	cd "${3:-$cwd}" && start "$4" "$5" --resume "$(basename "$f" .jsonl)" \
 		--fork-session --name "$title" ;;
 *)
-	tab=${FR_TAB:-$TMUX_PANE}
-	start "$1" "$2" --name "scratch${tab:+ $tab}" ;;
+	nth "$1" && { resume; exit; }
+	at=${card:-$TMUX_PANE}
+	start "$1" "$2" --name "scratch${at:+ $at}" ;;
 esac

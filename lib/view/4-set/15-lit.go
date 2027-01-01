@@ -2,9 +2,9 @@
 // ground, a selected one the rule's, as paint does. A ground already set, a
 // code's panel, stays.
 func lit(l line, on bool) line {
-	bg := palette.Rule
+	bg := look.Rule
 	if on {
-		bg = palette.Bar
+		bg = look.Bar
 	}
 	k := &ink{w: l.ink.w}
 	for i, r := range l.ink.runs {

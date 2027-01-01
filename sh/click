@@ -1,22 +1,21 @@
 #!/usr/bin/env -S 9 rc
 
-# click [%pane] [-a | -c] [- | text]
+# click [-t pane] [-a | -c] [- | text]
 #
-# click does what a mouse button says of a word on the screen, in every pane
-# (doc/design/mouse.md). it is no verb: it asks c what the word names, and
-# hands it to the verb that the button stands for.
+# click does what a mouse button says of a word on the screen, the same on
+# every tab (doc/design/mouse.md). it is no verb: it asks c what the word
+# names, and hands it to the verb that the button stands for.
 #
-# tmux passes the word in a pane option, never in the command, so screen text
-# is never parsed as a shell command. a word that arrives any other way is
-# written back to that option, so what was last said is where a click left it.
+# tmux says the pane, and passes the word in an option of that, never in the
+# command, so screen text is never parsed as a shell command. with no pane
+# click is said at a prompt, or by a name of the desk, and answers there.
 #
 #	click		the right one: open what the text names
 #	click -c	the left one: the text is this, and stop there
-#	click -a	the middle one: put it in the terminal below
+#	click -a	the middle one: put it in the terminal
 
 pane=()
-if (~ $1 %*) { pane=(-t $1); TMUX_PANE=$1; shift }
-if not if (! ~ $"TMUX_PANE '') pane=(-t $TMUX_PANE)
+if (~ $1 -t) { pane=(-t $2); TMUX_PANE=$2; shift 2 }
 
 mode=()
 if (~ $1 -a -c) { mode=$1; shift }
@@ -28,8 +27,6 @@ nl=$ifs
 if (~ $1 - && ~ $mode -a) ifs=() { *=`{cat} }
 if not if (~ $1 -) *=`{cat}
 if not if (~ $#* 0) *=`{tmux show $pane -pqv @p >[2]/dev/null}
-
-if (! ~ $#pane 0) if (! ~ $#* 0) tmux set-option -p $pane @p $"*
 
 # tmux runs click from where the server started: run-shell -c is not
 # format-expanded and copy-pipe inherits the server. the pane's own cwd
@@ -45,9 +42,11 @@ if (! ~ $#pane 0) {
 text=$"*
 if (~ $text '') exit 0
 
+# what click runs is no name of the desk, so e opens a text where ed is (sh/e)
+FR=()
+
 # on the screen this, marks, these and gone are most often only words, and - ]
-# and [ only marks of the text, so c is told not to take them for its own
-# (sh/c:/prose/)
+# and [ only marks of the text, so c takes none for its own (sh/c:/prose/)
 prose=1
 
 # a phrase for the shell is a command and no name, so it goes as it came, and
@@ -56,14 +55,14 @@ at=()
 if (! ~ $mode -a || ! ~ $text *' '* *$nl^*)
 	at=`{c -n click $text >[2]/dev/null}
 
-# the terminal takes it, p %panel, by fr hand, which outside a frame picks one:
-# the marked pane, else a frame's panel, else the pane beside, or this one.
+# the terminal takes it, by fr hand: the one that had your keys last. in tmux
+# it is the marked pane, else the desk's, else the pane beside, or this.
 #
 # a shell must wait at its prompt, and Return is yours, for it goes as a paste.
 # a program that t % started runs it.
 if (~ $mode -a) {
 	if (! ~ $#at 0) text=$at(3)
-	exec fr hand $text
+	exec fr hand $pane $text
 }
 
 # a left click stops here, once the word is this. tmux can mark no cell of

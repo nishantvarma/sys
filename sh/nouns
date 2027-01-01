@@ -3,8 +3,7 @@
 # nouns verb takes [address...]
 #
 # the gate a verb goes through before it changes anything. it works out every
-# address (each), and if one is wrong it says why, for the verb, and prints
-# none.
+# address (each), and if one is wrong it only says why, for the verb.
 #
 # takes is the kinds the verb can act on (sh/c), with commas between, a program
 # being a file; and unsaved, for a verb that loses nothing of a file that ed
@@ -29,7 +28,9 @@ if (! ~ unsaved $takes) held=`{unsaved}
 
 all=()
 for (i) {
-	if (~ $i %* && ! ~ tab $takes) fail it runs, and is no file: $i
+	if (~ $i %* && ! ~ name $takes) fail it runs, and is no file: $i
+	if (! ~ $i %* && ~ $takes name && ~ $#takes 1)
+		fail it is a file, and does not run: $i
 
 	at=`{c -l $who $i}
 	if (~ $#at 0) exit 1
@@ -42,10 +43,9 @@ for (i) {
 	}
 
 	if (~ $kind line) {
-		if (! test -f $at(5)) fail ed holds it unsaved: $at(3)
 		last=`{awk 'END { print NR }' $at(5)}
 		if (test `{echo $at(4) | sed 's|.*,||'} -gt $last)
-			fail it ends at line $last: $at(3)
+			fail it ends at line $last: $i
 	}
 	# a link goes, and what it leads to stays
 	if (~ $kind file folder && ! /usr/bin/test -L $at(3))

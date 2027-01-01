@@ -17,10 +17,12 @@ type Term struct {
 	charset    int        // the one shown, shifted to by SO and SI
 	icharset   int        // the one ESC ( and its kin set
 	tabs       []bool
-	lastc      rune   // the last rune printed, for REP; 0 after a control
-	cut        []byte // a rune the end of a Write cut, for the next
-	shape      int    // the cursor's, DECSCUSR's
-	rang       bool   // a bell came since Rang was asked
-	buttons    int    // the mouse's held, a bit each from button 1
-	ox, oy     int    // where the mouse was last said to be
+	lastc      rune     // the last printed, for REP; 0 after a control
+	cut        []byte   // a rune the end of a Write cut, for the next
+	shape      int      // the cursor's, DECSCUSR's
+	rang       bool     // a bell came since Rang was asked
+	str        []rune   // a string's runes, the first of them, as it comes
+	told       []string // what a shell said since Told was asked
+	buttons    int      // the mouse's held, a bit each from button 1
+	ox, oy     int      // where the mouse was last said to be
 }

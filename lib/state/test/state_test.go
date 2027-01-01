@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,8 @@ func text(rows ...string) string { return strings.Join(rows, NL) + NL }
 func TestPath(t *testing.T) {
 	t.Setenv("HOME", "/home/you")
 	for _, c := range [][2]string{
-		{state.Path("cur", "@3"), "/home/you/.local/state/sys/cur/@3"},
+		{state.Path("cur", "@3"),
+			"/home/you/.local/state/sys/cur/@3"},
 		{state.Socket(), "/home/you/.local/state/sys/socket/none"},
 	} {
 		if c[0] != c[1] {
@@ -60,20 +62,69 @@ func TestFiles(t *testing.T) {
 	}
 }
 
-// A slot's program reads its slot once, and what it starts reads none.
-func TestSlot(t *testing.T) {
-	t.Setenv("FR", "view")
-	got := state.Slot()
+// The files that eds hold unsaved in a window are those whose texts are there,
+// each called by its path. A mark of old, a file with the path and another
+// with the text, is made such a text, and is not lost.
+func TestUnsaved(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	keys, mouse := "/home/you/doc/keys", "/home/you/doc/mouse"
+	state.Write(state.Path("unsaved", "@3"), mouse)
+	state.Write(state.Path("text", "@3"), "a click opens")
+	if got := state.Unsaved("@3"); !slices.Equal(got, []string{mouse}) {
+		t.Errorf("of old: %q", got)
+	}
+	state.Write(state.Text("@3", keys), "a rune")
+	for _, c := range []struct {
+		window, want string
+	}{
+		{"@3", "a rune, a click opens"},
+		{"@4", ""},
+	} {
+		var texts []string
+		for _, f := range state.Unsaved(c.window) {
+			texts = append(texts, state.Read(state.Text(c.window,
+				f)))
+		}
+		if got := strings.Join(texts, ", "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.window, got, c.want)
+		}
+	}
+	if _, err := os.Stat(state.Path("text", "@3")); err == nil {
+		t.Error("the text of old is still there")
+	}
+}
+
+// A program of a desk reads its name once, and what it starts reads none, but
+// for a run of fr from that name.
+func TestName(t *testing.T) {
+	t.Setenv("FR", "view/edit")
+	got := state.Name()
 	_, left := os.LookupEnv("FR")
-	if got != "view" || left {
-		t.Errorf("slot %q, FR left %v; want view, not left", got,
-			left)
+	told := slices.Contains(state.Fr(got, "go", "fm").Env, "FR=view/edit")
+	if got != "view/edit" || left || !told {
+		t.Errorf("name %q, FR left %v, fr told %v; want view/edit,"+
+			" false, true", got, left, told)
+	}
+}
+
+// A program on the window's desk is told of no desk, tmux or terminal that the
+// window was started in.
+func TestOutside(t *testing.T) {
+	for _, name := range []string{"TMUX", "TMUX_PANE", "FR", "FR_WINDOW",
+		"WINDOWID"} {
+		t.Setenv(name, "@3")
+	}
+	told := slices.DeleteFunc(state.Outside(), func(v string) bool {
+		return !strings.HasSuffix(v, "=@3") && v != "FR_WINDOW=none"
+	})
+	if want := []string{"FR_WINDOW=none"}; !slices.Equal(told, want) {
+		t.Errorf("told %q, want %q", told, want)
 	}
 }
 
 // The window is c's to say (`sh/c:/the file that cur is in/`), and Pane asks
-// it: none outside tmux, the frame's in tmux when a program is told it, and
-// FR_WINDOW stays, for what the program starts to ask its frame by.
+// it: none outside tmux, the desk's in tmux when a program is told it, and
+// FR_WINDOW stays, for what the program starts to ask its desk by.
 func TestPane(t *testing.T) {
 	if _, err := exec.LookPath("9"); err != nil {
 		t.Skip("no 9")
@@ -87,28 +138,28 @@ func TestPane(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("PATH", sh+":"+bin+":"+os.Getenv("PATH"))
 	for _, c := range []struct {
-		pane, frame string // TMUX_PANE, FR_WINDOW
-		window      string
-		eye         bool
+		pane, desk string // TMUX_PANE, FR_WINDOW
+		window     string
+		eye        bool
 	}{
 		{"", "", "none", true},
 		{"", "none", "none", true}, // sys's window
 		{"", "@3", "none", true},
 		{"%1", "", "@1", true},
-		{"%1", "@1", "@1", true},  // a frame's tab
-		{"%1", "@3", "@3", false}, // a frame's tab, out of sight
+		{"%1", "@1", "@1", true},  // a program on a desk
+		{"%1", "@3", "@3", false}, // and one out of sight
 	} {
 		t.Setenv("TMUX_PANE", c.pane)
-		t.Setenv("FR_WINDOW", c.frame)
+		t.Setenv("FR_WINDOW", c.desk)
 		out, _ := exec.Command("c", "-w").Output()
 		said := strings.TrimSpace(string(out))
 		w, eye := state.Pane()
 		left := os.Getenv("FR_WINDOW")
 		want := state.Path("cur", c.window)
 		if said != want || w != c.window || eye != c.eye ||
-			left != c.frame {
+			left != c.desk {
 			t.Errorf("%q %q: c -w %s, window %s, eye %v, left %q;"+
-				" want %s, %v", c.pane, c.frame, said, w, eye,
+				" want %s, %v", c.pane, c.desk, said, w, eye,
 				left, want, c.eye)
 		}
 	}

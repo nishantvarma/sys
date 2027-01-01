@@ -76,9 +76,9 @@ func normalKeys() []binding {
 		{verbKey, "", (*editor).verb},
 		{"s", "save", (*editor).save},
 		{"R", "reload", (*editor).reload},
-		{"q", "quit, or to fm", (*editor).quit},
+		{"q", "to fm, or quit", (*editor).quit},
 		{tty.KEnter, "send to the terminal", (*editor).send},
-		{tty.KTab, "tab before, in a frame", (*editor).tab},
+		{tty.KTab, "what was here before", (*editor).turn},
 		{"?", "help", (*editor).help},
 	}, plainKeys()...)
 }

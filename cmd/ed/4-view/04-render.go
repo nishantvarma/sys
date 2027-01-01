@@ -1,7 +1,7 @@
 // render is ed's screen, w by h: a string per row, the lines and then the
 // status, and the escapes that put the cursor and shape it.
 func (v *term) render(
-	n *outline.Node,
+	n *tree.Node,
 	status string,
 	state []string,
 	w, h int,

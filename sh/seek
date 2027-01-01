@@ -1,0 +1,41 @@
+#!/usr/bin/env -S 9 rc
+
+# seek verb command... -- [flag]... pattern [path]...
+#
+# seek searches for s and f, whose path may be any noun, desk or this, and says
+# a hit in a text of ours by its word. it reads no pipe, or in an agent's shell
+# rg would wait on one for good.
+
+ifs='
+'
+
+who=$1
+do=()
+while (! ~ $2 --) { do=($do $2); shift }
+shift 2
+
+pattern=() was=() ours=()
+for (i) {
+	at=()
+	if (~ $#pattern 1 && ! ~ $i -?* && ! test -e $i) {
+		if (~ $i %*) {
+			echo $who: it runs, and is no file: $i >[1=2]
+			exit 1
+		}
+		at=`{c -l $who $i >[2]/dev/null}
+	}
+	# -g and such take a word, which is no pattern
+	if (! ~ $i -* && ! ~ $"was -[ABCETdegmt]) pattern=$i
+	was=$i
+	if (~ $at(1) file folder program) {
+		if (~ $at(3) */state/sys/*)
+			ours=($ours -e 's|^'^$at(3)^'|'^$i^'|')
+		i=$at(3)
+	}
+	do=($do $i)
+}
+
+# what the command cannot do is said by the verb's letter
+fn run { $do </dev/null |[2] sed 's/^(rg|\[fd error\]):/'^$who^':/' >[1=2] }
+if (~ $#ours 0) run
+if not run | sed $ours

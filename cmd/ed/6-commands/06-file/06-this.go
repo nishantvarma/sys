@@ -4,12 +4,12 @@ func (e *editor) this(from, to int) {
 	if e.curf == "" || e.b.path == "" {
 		return
 	}
-	at := outline.At(e.where(), from+1)
+	at := tree.At(e.where(), from+1)
 	if to > from {
 		at += "," + strconv.Itoa(to+1)
 	}
 	was := state.Read(e.curf)
-	if path, _ := outline.Address(was); !state.Same(path, e.where()) {
+	if path, _ := tree.Address(was); !state.Same(path, e.where()) {
 		return
 	}
 	if at != was && state.Write(e.curf, at) == nil {

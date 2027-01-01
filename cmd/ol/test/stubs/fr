@@ -1,0 +1,5 @@
+#!/bin/sh
+# writes down the name it is run from and what it is asked; nofm's desk has no
+# fm
+echo "$FR" "${0##*/}" "$@" >>"$ASKED"
+test "$FR" != nofm

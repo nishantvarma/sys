@@ -1,6 +1,6 @@
 // press does the act of a key, or of a verb (told). A key fm does not know it
 // passes by, and a verb it has not it says.
-func (m *fm) press(ev outline.Key) {
+func (m *fm) press(ev tree.Key) {
 	m.msg, m.from = "", m.curName()
 	b, ok := bound(ev)
 	if ok {

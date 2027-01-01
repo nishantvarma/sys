@@ -1,4 +1,4 @@
-// lens is one way to see the thing at cur (`doc/design/lens.md`). makes builds
+// lens is one way to see the thing at cur (`cmd/ol/README.md`). makes builds
 // the tree a view draws, the word saying how it saw the thing, and the folders
 // where a change to what it read shows (watch); or why it has none, with the
 // root it would have had, where it knows it, as a git lens knows the top of a
@@ -8,8 +8,8 @@
 // ed holds it unsaved, and the others the file as saved, as git does.
 type lens struct {
 	name  string
-	makes func(t thing) (*outline.Node, string, []string, error)
+	makes func(t thing) (*tree.Node, string, []string, error)
 	keys  []binding
-	scope func(t *outline.Node, id string) *outline.Node
+	scope func(t *tree.Node, id string) *tree.Node
 	typed bool
 }

@@ -2,7 +2,7 @@
 // at its top, with an outline's parts unfolded and whole. A draw behind the
 // view's own moves keeps the cursor where they went, and the folds made since
 // (behind).
-func (v *Term) Draw(n *outline.Node, status string, state []string) {
+func (v *Term) Draw(n *tree.Node, status string, state []string) {
 	if v.last == nil || n.ID != v.last.ID {
 		v.moved = nil
 		v.folded, v.whole = map[string]bool{}, map[string]bool{}

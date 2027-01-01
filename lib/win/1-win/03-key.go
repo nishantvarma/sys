@@ -5,4 +5,6 @@ type Key struct {
 	Held
 	Name string // UP, ENTER, F11
 	Text string // é, a paste's, or the letter ctrl or alt is held with
+
+	Time time.Duration // as a Mouse has it, and 0 for one no hand pressed
 }

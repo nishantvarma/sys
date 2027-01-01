@@ -15,94 +15,119 @@
 # of a text, this is then the line that came up, so X this again takes the
 # next, as x d . does in ed; else this stays as it was.
 #
-# lines of a text that ed holds unsaved go in ed, whose u brings them back, and
-# gone keeps none (sh/p).
+# lines of a text that ed holds unsaved go in ed, whose u undoes that (sh/p).
 #
-# what runs, %10 or % for the one your keys go to, is closed, and is nowhere
-# then. nothing brings that back, so where a program runs, and no shell waits,
-# X names it, and asks a script too.
+# what runs, %1 or % for the one your keys go to, is closed, and %shell, a
+# group, with all its tabs. the desk as it was is in gone, but nothing brings
+# back a program, so where one runs, and no shell waits, X names it, and asks a
+# script too; and so it does of a line of the desk, desk:10, which goes as any.
 
 ifs='
 '
-fn fail { echo X: $* >[1=2]; exit 1 }
+new=`{mktemp}
+fn fail {
+	rm -f $new $new.sed
+	if (! ~ $#* 0) echo X: $* >[1=2]
+	exit 1
+}
 
-all=`{nouns X file,folder,line,tab $*}
-if (~ $#all 0) exit 1
+# ends notes what ends with a name, $2 the programs there, a blank between two.
+fn ends {
+	run=()
+	for (p in `{echo $2 | tr ' ' '\012'}) {
+		if (~ $p ed) for (u in `{unsaved})
+			fail ed holds it unsaved: $u
+		if (! ~ $p - `{basename $SHELL}) run=($run $p)
+	}
+	if (! ~ $#run 0) busy=($busy $"run^' runs in '^$1)
+}
 
+# quits notes what ends as the text that comes in is the desk.
+fn quits {
+	for (n in `{lay -e $desk}) {
+		at=`{c -l X $n >[2]/dev/null}
+		if (! ~ $#at 0) ends $at(2) $at(5)
+	}
+}
+
+all=`{nouns X file,folder,line,name $*}
+if (~ $#all 0) fail
+
+desk=`{readlink -m -- `{c -w desk}}
 things=()
 lines=() # each its path, a tab and a range
 paths=()
-tabs=()
+names=()
 busy=()
 
 while (! ~ $#all 0) {
 	switch ($all(1)) {
 	case file folder program
 		things=($things $all(3))
+		# sys begins one anew
+		if (~ $all(3) $desk) quits <`{dirname $0}^/../cmd/fr/desk
 	case line
 		# a link's lines are the text's, by whichever name
 		f=`{readlink -m -- $all(3)}
 		lines=($lines $f^'	'^$all(4))
 		if (! ~ $f $paths) paths=($paths $f)
-	case tab
-		if (~ $all(5) ed) for (u in `{unsaved})
-			fail ed holds it unsaved: $u
-		tabs=($tabs $all(3))
-		if (! ~ $all(5) `{basename $SHELL})
-			busy=($busy $all(5)^' runs in '^$all(2))
+	case name
+		names=($names $all(2))
+		ends $all(2) $all(5)
 	}
 	all=$all(6-)
 }
 
+for (f in $paths) if (! /usr/bin/test -w $f) fail it is not written: $f
+
+# left puts what is left of $f in $new, in one pass, so no line has moved.
+fn left {
+	text=`{c -l X $f | sed -n 5p}
+	{ for (l in $lines) if (~ $l $f^'	'*) echo $l } |
+		sed 's|.*	||' | awk -F, '{
+			for (i = $1; i <= $NF; i++) print i "d"
+		}' > $new.sed
+	/usr/bin/sed -f $new.sed $text > $new
+}
+
+for (f in $paths) {
+	left && written X -n $f $new || fail
+	if (~ $f $desk) quits <$new
+}
+
 if (! ~ $#busy 0 && ! ~ `{choice $"busy^': close it?'} y)
 	fail nothing is removed
-
-for (f in $paths) if (! /usr/bin/test -w $f) fail it is not written: $f
 
 held=`{unsaved}
 lose=()
 for (f in $paths) if (! ~ $f $held) lose=($lose -c $f)
 lose=($lose $things)
 
-new=`{mktemp}
 if (! ~ $#lose 0) {
 	why=`{take $lose >[2=1] >$new}
-	if (! ~ $"status '' 0) { rm -f $new; fail $why }
+	if (! ~ $"status '' 0) fail $why
 	went=`{cat $new}
-	for (f in $paths) if (! ~ $f $held) {
-		for (l in $lines) if (~ $l $f^'	'* && ! ~ $went(1) -)
-			echo $went(1)^:^`{echo $l | sed 's|.*	||'}
-		went=$went(2-)
+	c -s `{
+		for (f in $paths) if (! ~ $f $held) {
+			for (l in $lines) if (~ $l $f^'	'* && ! ~ $went(1) -)
+				echo $went(1)^:^`{echo $l | sed 's|.*	||'}
+			went=$went(2-)
+		}
+		for (f in $went) if (! ~ $f -) echo $f
 	}
-	for (f in $went) if (! ~ $f -) echo $f
 }
 
-# written puts what is left in the place of the text, as sh/p does.
-fn written {
-	if (~ $text $f) cat $new > $f
-	if not { cp $new $text.new && /usr/bin/mv $text.new $text }
-}
-
-# a text loses all its lines in one pass, so none has moved.
 for (f in $paths) if (test -f $f) {
-	text=$f
-	if (~ $f $held) text=`{c -w text}
-	{ for (l in $lines) if (~ $l $f^'	'*) echo $l } |
-		sed 's|.*	||' | awk -F, '{
-			for (i = $1; i <= $NF; i++) print i "d"
-		}' > $new.sed
-	{ /usr/bin/sed -f $new.sed $text > $new && written } || {
-		rm -f $new $new.sed
-		fail it is not written: $f
-	}
+	left && written X $text $new || fail it is not written: $f
 	# the first line gone, or the last there is, or none in an empty text
 	at=`{awk 'NR == FNR { if (!n || $1 + 0 < n) n = $1 + 0; next }
 		{ last = FNR }
 		END { if (last) print ":" (n < last ? n : last)
 		}' $new.sed $text}
-	c $f^$"at >/dev/null
+	c -s $f^$"at >/dev/null
 }
 rm -f $new $new.sed
 
-for (t in $tabs) fr tab close $t || exit 1
+if (! ~ $#names 0 && ! ~ $desk $paths) take -c $desk >/dev/null
+for (n in $names) letter=X fr close $n || exit 1
 status=()

@@ -1,4 +1,4 @@
-func declares(n *outline.Node) bool {
+func declares(n *tree.Node) bool {
 	return slices.ContainsFunc(n.Runs,
-		func(r *outline.Node) bool { return r.Kind == "name" })
+		func(r *tree.Node) bool { return r.Kind == "name" })
 }

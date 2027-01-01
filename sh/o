@@ -3,15 +3,13 @@
 # o [thing]
 #
 # open: this, or the thing given, by its kind: a folder in fm, a text in ed, a
-# markdown note in the render, and the rest in a viewer of its own. of what
-# runs, %10 or %diff, o goes to its tab.
+# markdown note in read, and the rest in a viewer of its own. to what
+# runs, %1 or %diff, o goes.
 #
-# o unpacks an archive, and runs a file that runs, in a terminal below that
-# holds what it printed until Return (pause); a line of one is a place in its
-# text, and ed's.
+# a program is a text as any other, so o opens it and runs nothing. an archive
+# is unpacked, in a new terminal.
 #
-# o is handed a name someone chose, fm's row, a mark or a word clicked
-# (doc/design/mouse.md).
+# o is handed a name someone chose: fm's row, a mark or a word clicked.
 
 ifs='
 '
@@ -20,9 +18,9 @@ at=`{c -n o $*}
 if (~ $#at 0) exit 1
 it=$at(3)
 
-# what a frame shows is said, and its tab there, which follows cur, comes to
-# you. out of a frame fr fails, and it opens below. a file with a viewer of
-# its own is not said, and leaves the frame where it was.
+# what a name of the desk shows is said, and the name, which follows cur, comes
+# to you. where there is none fr fails, and it opens in a new terminal. a file
+# with a viewer of its own is not said, and leaves the desk as it was.
 fn say { c $at(2) >/dev/null }
 
 switch ($at(1)) {
@@ -31,12 +29,12 @@ case commit url
 	exec c -x $"* # the first verb of its kind
 case folder
 	say
-	fr tab fm >[2]/dev/null || exec spawn -t fm $it
+	fr go fm >[2]/dev/null || exec spawn -t fm $it
 	exit
 case line
 	exec e $at(2)
-case tab
-	exec fr tab $it
+case name
+	letter=o exec fr go $it
 }
 
 switch ($it) {
@@ -56,7 +54,7 @@ case *.m4a *.mkv *.mp4 *.webm
 	exec spawn mpv $it
 case *.md
 	say
-	fr tab render >[2]/dev/null || exec lens -s o render $it
+	fr go read >[2]/dev/null || exec lens -s o read $it
 	exit
 case *.mp3
 	mocp -S >[2]/dev/null
@@ -66,10 +64,6 @@ case *.url
 }
 
 # any other is known by what is in it
-if (~ $at(1) program) {
-	say
-	exec spawn -t pause $it
-}
 if (~ `{file -m $it >[2]/dev/null} *text*) exec e $at(2)
 echo o: nothing here opens it: $it >[1=2]
 exit 1

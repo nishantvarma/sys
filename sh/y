@@ -3,7 +3,6 @@
 # y address... place
 # ... | y place
 #
-# copy: files and folders to a place (sh/carry). what ed holds unsaved is
-# copied as it was saved.
+# copy: files and folders to a place (sh/carry), without what ed holds unsaved.
 
 exec carry y copy file,folder,unsaved cp -aT $*

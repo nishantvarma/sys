@@ -2,7 +2,7 @@
 // spaces from the next, as column -t does (`doc/rule/layout/padding`); the
 // head is bold, with a quiet rule under. Where the view is too narrow a line's
 // last cell is filled and hung at its column; what is wider is cut.
-func (t *setter) table(n *outline.Node, in int) {
+func (t *setter) table(n *tree.Node, in int) {
 	var cols []int
 	for _, l := range n.Kids {
 		for j, c := range l.Kids {
@@ -13,7 +13,7 @@ func (t *setter) table(n *outline.Node, in int) {
 		}
 	}
 	for i, l := range n.Kids {
-		head, hang, last := i == 0, in, &outline.Node{ID: l.ID}
+		head, hang, last := i == 0, in, &tree.Node{ID: l.ID}
 		mark := &ink{} // the cells but the last, in their columns
 		for j, c := range l.Kids {
 			if j == len(l.Kids)-1 {
@@ -23,7 +23,7 @@ func (t *setter) table(n *outline.Node, in int) {
 			hang += cols[j] + 2
 			mark.put(phrase(c, head).runs...).pad(hang-in, "")
 		}
-		t.fill(last, in, hang, mark.runs, palette.Fore, head)
+		t.fill(last, in, hang, mark.runs, look.Fore, head)
 		if head {
 			t.ruled(cols, in, l.ID)
 		}

@@ -2,28 +2,46 @@
 
 # x address... place
 # ... | x place
-# x %name...
 #
-# move: files and folders to a place (sh/carry).
+# move: files and folders to a place (sh/carry), and what runs to a group,
+# %sys, or out of its own, to desk, where one that is there already stays; or
+# one alone to a name that nothing has, which is its own then, as a file's.
 #
-# of what runs, its slot shows these tabs, side by side, and no others. your
-# keys stay where they are, unless you leave their tab out. x says the address
-# it moved, of tabs the first.
+# your keys go with what runs, and x says the new address of the first.
 
 ifs='
 '
+fn fail { echo x: $* >[1=2]; exit 1 }
 
-if (~ $1 %*) {
-	said=()
-	names=()
-	for (i) {
-		at=`{c -l x $i}
-		if (~ $#at 0) exit 1
-		said=($said $at(2))
-		names=($names $at(3))
+if (! ~ $1 %*) exec carry x move file,folder mv -nT $*
+
+place=$*($#*)
+if (! ~ $place %* desk) fail it is no group: $place
+what=()
+while (! ~ $#* 1) { what=($what $1); shift }
+
+if (~ $#what 0 && ! /usr/bin/test -p /dev/stdin)
+	fail move $place to which group'?'
+
+all=`{nouns x name $what}
+if (~ $#all 0) exit 1
+
+at=`{running x $place >[2]/dev/null}
+if (! ~ $#at 0) place=$at(1)
+if not if (! ~ $place desk && { ! ~ $#all 5 || ~ $place %- '%]' '%[' })
+	fail it is no group: $place
+
+letter=x
+said=()
+while (! ~ $#all 0) {
+	i=$all(2)
+	if (! ~ $place desk) i=`{fr move $i $place}
+	if not if (! ~ $i %$all(4) || ~ $i */*) {
+		i=`{fr loose $i}
+		if (! ~ $#i 0) fr go $i
 	}
-	fr tab only $names && echo $said(1)
-	exit
+	if (~ $#i 0) exit 1
+	said=($said $i)
+	all=$all(6-)
 }
-
-exec carry x move file,folder mv -nT $*
+echo $said(1)

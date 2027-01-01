@@ -2,28 +2,23 @@
 
 # i [thing]
 #
-# inspect: what this, or the thing given, is and what it can do (sh/lens).
+# info: what this, or the thing given, is and what it can do (sh/lens).
 #
-# of what runs, %10 or %fm, it is printed always, for no lens shows it: the
-# words it takes, and then, of a tool of ours, what the tool can be asked, by
-# key and by verb. m, d and h are not among the words: what runs is gone when
-# it ends, and nobody keeps what it was.
+# of what runs, %1 or %fm, it is printed always, for no lens shows it: what its
+# window says of itself, its verbs, and then what a tool of ours can be asked,
+# by key and by verb.
 
 ifs='
 '
 
-if (! ~ $1 %*) exec lens i inspect $*
+if (! ~ $1 %*) exec lens i info $*
 
 at=`{c -n i $1}
 if (~ $#at 0) exit 1
-echo $at(5) runs in $at(2)
-echo '
-e  edit    all it has said, in ed
-o  open    go to it
-p  put     type in it
-r  read    show it, or into a pipe print what it said
-x  move    alone in its slot, or with others you name
-X  remove  close it'
+fr what $at(2) >[2]/dev/null
+echo `{echo $at(5) | sed 's/^-$/nothing/'} runs in $at(2)
+echo
+c -v $1 | awk '{ print $2 "  " $4 }'
 
 switch ($at(5)) {
 case ed fm

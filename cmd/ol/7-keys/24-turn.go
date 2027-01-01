@@ -1,15 +1,15 @@
-// turn is Tab: to the lens before, else the next. A fixed lens turns the
-// frame's tabs instead (tab), and outside a frame has none.
-func (l *lensing) turn(outline.Key) string {
+// turn is Tab: to the lens before, else the next. A fixed lens shows what its
+// group showed before instead, and off a desk nothing was.
+func (l *lensing) turn(tree.Key) string {
 	switch {
 	case !l.fixed && l.last < 0:
 		l.turnTo((l.lens + 1) % len(lenses))
 	case !l.fixed:
 		l.turnTo(l.last)
-	case !l.framed:
-		return "no tabs outside a frame"
+	case l.name == "":
+		return "only on a desk"
 	default:
-		l.tab("last")
+		tree.Start(state.Fr(l.name, "show", "-"))
 	}
 	return ""
 }

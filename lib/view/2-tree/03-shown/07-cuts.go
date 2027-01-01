@@ -1,4 +1,5 @@
-// cuts is whether part n is shown whole, and less would cut it short.
-func (v *Term) cuts(n *outline.Node) bool {
-	return v.isWhole(n) && v.hides(n)
+// cuts is whether part n holds others, is shown whole, and less would cut it
+// short.
+func (v *Term) cuts(n *tree.Node) bool {
+	return len(holds(n)) > 0 && v.isWhole(n) && v.hides(n)
 }

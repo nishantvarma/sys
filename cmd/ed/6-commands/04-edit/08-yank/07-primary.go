@@ -1,5 +1,5 @@
 // primary makes what the mouse selected X's primary selection, through the
-// view, as in any pane (`doc/design/mouse.md:/## Selected, and copied/`). The
+// view, as in any tab (`doc/design/mouse.md:/## Selected, and copied/`). The
 // error is dropped: off X there is none to set.
 func (e *editor) primary() {
 	if !e.caret.bare() {

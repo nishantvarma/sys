@@ -1,138 +1,151 @@
 # sys: user interfaces for programming
 
-sys is a file manager, an editor, viewers and terminals in one frame, built on a few standard primitives for interaction and interoperability. Its aim is that you, your scripts and an AI agent work on one screen, by the same means.
+sys is a file manager (fm), an editor (ed), viewers (ol) and terminals on one desk. `fr` opens it, and says what runs there. You, your scripts and an AI agent work there by the same means: **what you can see, you can say.**
 
-**What you can see, you can say.** What your hand does, a program can do. What you are on, it can see and change:
-
-```mermaid
-flowchart LR
-  you -->|point| this
-  this -->|you see it| you
-  this -->|r this| agent[a script, an agent]
-  agent -->|p this| this
+```
+╭─────╮                                           ╭─────────────────────╮
+│ you ├──────── a click, a key ──╮  ╭────────╮ ╭─▶│ this: what you mean ├─╮  ╭───────────╮
+╰─────╯                          ╰─▶│        ├─╯  ╰─────────────────────╯ ╰─▶│  fm, ed,  │
+                                    │ a verb │                               │   ol and  │
+╭────────────────────╮           ╭─▶│        ├─╮  ╭────────────────────╮  ╭─▶│ terminals │
+│ a script, an agent ├── a word ─╯  ╰────────╯ ╰─▶│ desk: what you see ├──╯  ╰───────────╯
+╰────────────────────╯                            ╰────────────────────╯
 ```
 
-Point at a line, and it becomes `this`, the one thing that every tool shares. So you can tell an agent to fix this: `r this` reads what you mean, `p this` puts the answer in its place, and you see it there. In one line:
+What you see there, `r` reads back. So you can point at a paragraph and have an agent improve it in place:
 
 ```
 r this | claude -p 'improve this' | p this
 ```
 
-## The interfaces: a frame, laid out like an IDE
+## Language-oriented programming
 
-One case runs through this page: grep printed an address, `doc/design/mouse.md:3`, and you clicked it.
-
-```
-┌──────────────┬───────────────────────────────────────────────────┐
-│ doc / design │ edit  render  diff  history  inspect              │
-│   lens.md    │ # mouse: acme's three buttons, said in sys's ver… │
-│ ❯ mouse.md   │                                                   │
-│   speed.md   │ ❯ **A button means one thing in every pane**: th… │
-├──────────────┴───────────────────────────────────────────────────┤
-│ $ grep -rn 'one thing in every pane' doc/design                  │
-│ doc/design/mouse.md:3:**A button means one thing in every pane*… │
-└──────────────────────────────────────────────────────────────────┘
-```
-
-- **fm**, at the left, is the file manager: it went to the file.
-- **ed**, in the edit tab, is the editor: it went to the line. It is the one tool you write in.
-- **ol**, in the other tabs, is the viewer: what the file says, what changed in it, its commits, and what can be done to it.
-- **fr** is the frame around them and your terminals, in tmux or in a window of its own.
-
-## The primitives: a noun, a verb, and the shell
-
-**A noun is an address**, plain text that says where and then what. A few words stand for one:
+**Each part of sys is a small language, and a program only reads and writes that.** So the mouse, a script and an agent need no interfaces of their own: they say the same sentences.
 
 ```
-doc/design/mouse.md:3    a line; without the :3, the file
+an address    doc/design/mouse.md:3     which thing
+a sentence    c doc/design/mouse.md:3   what to do with it
+a desk        view  = edit | read       how it is shown
+```
+
+One case shows all three: grep printed that address, you clicked it, and every tool went there.
+
+```
+┌──────────────┐ ┌─────────────────────────────────────────────────────┐
+│ fm           │ │ view  edit  read  diff  hist  info                  │
+│ doc / design │ │ # mouse: acme's three buttons, said in sys's verbs  │
+│ ❯ mouse.md   │ │ ❯ **A button means one thing in every tab**: the s… │
+│              │ └─────────────────────────────────────────────────────┘
+│              │ ┌─────────────────────────────────────────────────────┐
+│              │ │ shell  1  +                                         │
+│              │ │ $ grep -rn 'one thing in every tab' doc/design      │
+│              │ │ doc/design/mouse.md:3:**A button means one thing i… │
+└──────────────┘ └─────────────────────────────────────────────────────┘
+  fm  view  shell                                 term  fm  keys  desk
+```
+
+### An address
+
+It is plain text, where and then what, as most tools print it. A few words stand for one:
+
+```
+doc/design/mouse.md:3    a line, or without :3 the file
 HEAD                     a commit
-%10                      a terminal; a view has a name too, %render
+%2                       a terminal, or a view, %read
 
 this                     what you pointed at last
 these                    the rows you chose in fm
 -                        where you were before
 gone                     what you last removed or replaced, as it was
+desk                     the text that the screen is drawn from
 ```
 
-**A verb is one letter**, and it means the same for every noun: `X` takes out a line, removes a file and closes a terminal.
+### A sentence
+
+It is a verb and an address. **A verb is one letter**, which means the same for every address: `X` takes out a line, removes a file and closes a terminal.
 
 ```
 point    c select, m mark
-read     r read, d diff, h history, i inspect, o open
+read     r read, d diff, h hist, i info, o open,
+         f files by name, s files by what is in them
 put      p put, e edit, t create, y copy, x move, X remove
-find     f files by name, s files by what is in them
 ```
 
-**The shell joins them.** A verb takes an address and prints one, so one sentence fits into the next, by a pipe or by `$( )`:
+A left click says `c`, a right one `o`, and in fm and every view the letters are keys. Only ed has its own, because there letters type.
+
+### Programmability: a script or an agent can do it too
+
+**The shell joins the verbs**, for a verb takes an address and prints one:
 
 ```
-d                             what changed in this
 e $(f review.md)              the file that f finds, in ed
 s TODO | p these              all that s finds, to walk through with ]
 s TODO plan.md | X            every line that s finds there, removed
-r gone/plan.md | p plan.md    and put back, as it was
 ```
 
-## Interaction: a click, a key and a word say the same
+**What a verb shows you, it prints into a pipe**, so an agent needs no more than this:
 
 ```
-by hand         typed       what comes of it
-left click      c           it becomes this, and every tool goes there
-right click     o           it opens, and your keys go there
-middle click    p %panel    its name goes to the terminal below
-the key d       d           you see what changed in it
-```
-
-Typed, the noun follows: `c doc/design/mouse.md:3` is the click of the case. The buttons mean this in every pane, and the letters are keys in fm and in every view. Only ed has keys of its own, because there letters type.
-
-## Interoperability: a script or an agent can do it too
-
-**What a verb shows you, it prints into a pipe.** So a program reads what you see, and what it pipes into `p` lands where you see it. An agent has to know no more than this:
-
-```
-c                    what you are on; c -a, with its lines
+c                    what you are on
 r this               its text, or what you have selected
-fr tab               every tab: its name, and what runs in it
-r %render            what that view shows you
-r %10                what terminal 10 has said
+r desk               what each group shows, and how they stand
+fr names             all that runs, and how you see it
+r %2                 what terminal 2 has said
 p this               what is piped in takes its place
-echo make | p %10    make runs in terminal 10
+echo make | p %2     make runs in terminal 2
 ```
 
-No other tool has to know sys: what prints `file:line` can be clicked, and what takes a name can be given `$(c)`, as in `git add $(c)`.
+Other tools needn't know sys: what prints `file:line` can be clicked, and what takes a name takes `$(c)`, as in `git add $(c)`.
 
-## Change it: edit the source, there are no settings
+### A desk
 
-Keys, colours and the programs it starts are plain Go values and short scripts. You edit a few lines, run `./build` and start the program again (`doc/usage.md:/## Change it/`). A new command is a new script in `sh/`.
-
-It is kept small enough for that. The yardsticks are Plan 9, for its mouse, its addresses and its plain text, and Oberon, for a whole system that one person can understand.
+It is a text, a line a group and under it a line a tab. What your hand does is written there, and what you write there is seen: `= edit | read` on the line of view shows the two side by side.
 
 ## Start
 
 sys runs on Linux, under X11.
 
-1. `./install` gets what apt has, builds into `bin/`, and names what you get by hand. The one you cannot do without is plan9port, whose shell runs the verbs.
-2. Put `bin/` on your PATH, because the tools find each other by name.
-3. For the mouse in tmux, add the lines in `doc/usage.md:/## tmux: outside/` to your tmux.conf.
-4. `fr` opens the frame: in tmux around your shell, else in a window of its own.
-5. In its terminal, which f12 shows, run the grep above and click the address it prints.
+1. `./install` gets what apt has, builds into `bin/`, and names what you get by hand, above all plan9port, whose shell runs the verbs. Under GNOME, `misc/gnome` gives the window its icon.
+2. Put `bin/` on your PATH, where the tools find each other.
+3. For the mouse in tmux, add the lines in `doc/usage.md:/## tmux: without/` to your tmux.conf.
+4. `fr` opens a desk: in tmux in a new window there, else in a window of its own.
+5. In its terminal, run the grep above, and click what it prints.
 
-In any program, `?` lists its keys.
+In any program, `?` lists the keys.
 
-## Read on
+## Change it: edit the source, there are no settings
 
-```
-doc/usage.md    how to use it: its first four parts now, the rest when you
-                look something up
-doc/arch.md     how it is made: the click of the case, through the whole
-                system, and the folders
-doc/design/     why it is as it is, a note a subject; direction.md is first
-doc/rule/       how the work is done, a rule a file
-```
+Keys, colours and the programs it starts are Go values and short scripts. Edit a few lines, run `./build`, start the program again. A new command is a new script in `sh/`.
+
+**The source is written to be read, after literate programming.** A program is a tree of small files, one declaration each, in the order that you would read them, and tangle makes one file of them, for the compiler. So you read sys in sys: fm walks it by folders, and ed opens one declaration. The other half, prose that opens its code, is only beginning.
+
+## The parts
+
+- [usage](doc/usage.md): how to use sys. Read its first four parts now.
+
+Why each part of the chart is so, from your hand to the screen:
+
+- [mouse](doc/design/mouse.md): three buttons, each a verb, and which word a click takes.
+- [keys](doc/design/keys.md): one set to edit by, and one to read by.
+- [language](doc/design/language.md): the whole of it on one page: addresses, verbs, the desk, and what always holds.
+- [words](doc/design/words.md): why each word of the language is so.
+- [state](doc/design/state.md): what the tools share, a file each.
+- [desk](lib/desk/README.md): the text that the screen is drawn from, and how it is poured.
+- [wm](cmd/wm/README.md): sys's own window: how it shows a desk, the eye and the hand.
+- [fm](cmd/fm): the file manager; the row you are on is this.
+- [ed](cmd/ed/README.md): the editor, whose commands all act on one selection.
+- [ol](cmd/ol/README.md): the viewer: a thing's parts, its diff, its history, and what can be done to it.
+- [view](doc/design/view.md): how a program says what to show, and a view how it looks.
+
+What holds for the whole:
+
+- [direction](doc/design/direction.md): what a change is checked against, and the note of each layer.
+- [architecture](doc/arch.md): the click of the case, followed through the code, and the folders.
+- [rules](doc/rule): how the work is done, a rule a file.
 
 ## Thanks
 
-- **Freenode**, **Stack Overflow**: help, freely given.
-- **Plan 9**, **Oberon**: the inspiration.
-- **suckless** community: modular tools, yours to change; the window's terminal is st, ported to Go.
-- **archive.org**: a library, free and open to all.
+- **Freenode**, **Stack Overflow**: people who helped and taught.
+- **Forth**, **Oberon**, **Plan 9**: the inspiration.
+- **suckless** community: tools that do one thing and do it well; vt is a port of st.
+- **archive.org**: the open library.

@@ -4,10 +4,10 @@
 // name at each level, and where that is gone the one in its place, or the
 // last. So s on a hunk leaves the cursor on the next, not on the hunk gone to
 // staged.
-func took(old, now *outline.Node, id string) string {
+func took(old, now *tree.Node, id string) string {
 	was, at := old, now
 	for _, n := range trail(old.Kids, id) {
-		i := slices.IndexFunc(at.Kids, func(k *outline.Node) bool {
+		i := slices.IndexFunc(at.Kids, func(k *tree.Node) bool {
 			return k.ID == n.ID
 		})
 		if i < 0 {

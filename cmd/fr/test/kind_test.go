@@ -61,6 +61,10 @@ func TestNoun(t *testing.T) {
 		{"note", lines("file", "note", "note", "-", "note")},
 		{"note:4", lines("line", "note:4", "note", "4", "note")},
 		{"note:/draw/", lines("line", "note:5", "note", "5", "note")},
+		{"note:/Mess/,/draw/", lines("line", "note:3,5", "note", "3,5",
+			"note")},
+		{"note:/view/,/view/", lines("line", "note:1,5", "note", "1,5",
+			"note")},
 		{"build", lines("program", "build", "build", "-", "build")},
 		{"dirlink", lines("folder", "view", "dirlink", "-", "-")},
 		{"HEAD", lines("commit", head, "HEAD", m.work, "-")},
@@ -140,16 +144,16 @@ func TestBare(t *testing.T) {
 
 // TestVerbs: c -v says a word's verbs, a row each: its kind, its key, * where
 // it asks first, its name, and the lens a look turns to. A program has a
-// file's.
+// file's, and runs.
 func TestVerbs(t *testing.T) {
 	m := kinds(t)
 	for _, c := range []struct{ word, want string }{
 		{"note:4", lines(
 			"line o - open -",
 			"line e - edit -",
-			"line r - read render",
+			"line r - read read",
 			"line d - diff diff",
-			"line h - history history",
+			"line h - hist hist",
 			"line m - mark -",
 			"line p - put -",
 			"line y - copy -",
@@ -158,9 +162,10 @@ func TestVerbs(t *testing.T) {
 		{"build", lines(
 			"program o - open -",
 			"program e - edit -",
-			"program r - read render",
+			"program ! - run -",
+			"program r - read read",
 			"program d - diff diff",
-			"program h - history history",
+			"program h - hist hist",
 			"program m - mark -",
 			"program p - put -",
 			"program y - copy -",
@@ -168,9 +173,9 @@ func TestVerbs(t *testing.T) {
 			"program X * remove -")},
 		{"view", lines(
 			"folder o - open -",
-			"folder r - read render",
+			"folder r - read read",
 			"folder d - diff diff",
-			"folder h - history history",
+			"folder h - hist hist",
 			"folder m - mark -",
 			"folder p - put -",
 			"folder y - copy -",
@@ -184,7 +189,7 @@ func TestVerbs(t *testing.T) {
 		{"HEAD", lines(
 			"commit o - open -",
 			"commit d - diff diff",
-			"commit h - history history",
+			"commit h - hist hist",
 			"commit m - mark -",
 			"commit p - put -",
 			"commit y - copy -",
@@ -208,6 +213,7 @@ func TestDo(t *testing.T) {
 		{"note", "p", "click -a note"},
 		{"HEAD", "k", githeld + "checkout HEAD"},
 		{"HEAD", "g", githeld + "cherry-pick HEAD"},
+		{"build", "!", "spawn -t pause " + m.work + "/build"},
 		{"my note", "x", `fr hand x ` + m.work + `/my\ note`},
 	} {
 		os.Remove(asked)
@@ -222,7 +228,8 @@ func TestDo(t *testing.T) {
 // or none, and leaves cur at the folder it was in.
 func TestRemove(t *testing.T) {
 	m := kinds(t)
-	scripts(t, m.bin, "X", "each", "nouns", "take", "together", "unsaved")
+	scripts(t, m.bin, "X", "each", "nouns", "take", "together", "unsaved",
+		"written")
 	link := filepath.Join(m.work, "dirlink")
 	for _, run := range []string{"c -x dirlink X", "X dirlink/"} {
 		m.run(t, strings.Fields(run)...)
@@ -261,12 +268,12 @@ func TestLook(t *testing.T) {
 // shell on stderr, failing, and in tmux on its message line, last, ending
 // well.
 func TestLookNone(t *testing.T) {
-	m := lookbed(t)
+	m := lookbed(t).inTmux()
 	asked := stubs(t, m.bin, "tmux=record")
 	for _, c := range []struct{ args, want string }{
 		{"nothing", lines(failed("no object"), "tmux: ")},
 		{"these", lines(failed("no object"), "tmux: ")},
-		{"%1 nothing", lines("out: ", "err: ", "status: 0",
+		{"-t %1 nothing", lines("out: ", "err: ", "status: 0",
 			"tmux: tmux display -t %1 no object")},
 	} {
 		os.Remove(asked)
@@ -283,10 +290,10 @@ func TestLookNone(t *testing.T) {
 // nothing, though c takes the empty word in git for the folder of its root.
 // Nor does c -x, which is what c hears of a click on the word -x.
 func TestLookBlank(t *testing.T) {
-	m := lookbed(t)
+	m := lookbed(t).inTmux()
 	stubs(t, m.bin, "tmux=record")
 	for _, args := range [][]string{{"click", ""},
-		{"click", "%1"}, {"c", "-x"}} {
+		{"click", "-t", "%1"}, {"c", "-x"}} {
 		same(t, fmt.Sprintf("%q", args), m.ended(t, args...),
 			lines("out: ", "err: ", "status: 0"))
 	}
@@ -296,7 +303,7 @@ func TestLookBlank(t *testing.T) {
 // kind, and of a word that names nothing it tells nothing, nor of a lone dash,
 // a list's mark in prose.
 func TestTook(t *testing.T) {
-	m := lookbed(t)
+	m := lookbed(t).inTmux()
 	asked := stubs(t, m.bin, "tmux=record")
 	for _, c := range []struct{ word, want string }{
 		{"note:4", "tmux display -C -t %1 #{@cur}  line"},
@@ -305,7 +312,7 @@ func TestTook(t *testing.T) {
 		{"nothing", ""},
 	} {
 		os.Remove(asked)
-		m.run(t, "sh", "-c", "echo '"+c.word+"' | click %1 -c -")
+		m.run(t, "sh", "-c", "echo '"+c.word+"' | click -t %1 -c -")
 		told := m.said(t, "sed", "-n", "/display -C/p", asked)
 		same(t, "click -c "+c.word, told, c.want)
 	}
@@ -335,33 +342,39 @@ func TestNoTmux(t *testing.T) {
 	}
 }
 
-// TestShow: o opens a url and a commit, a markdown note in the render, and a
-// line of a program in ed, for it is a place in its text.
+// TestShow: o opens a url and a commit, a markdown note in read, and a
+// program in ed, or a line of it, and runs none; one that is no text it
+// refuses.
 func TestShow(t *testing.T) {
 	m := verbbed(t)
 	plant(t, m.work, map[string]string{"note.md": text("# note")})
+	m.run(t, "sh", "-c", "cp $(command -v cat) built")
 	for _, c := range []struct{ run, want string }{
+		{"o build", "spawn -t ed build"},
 		{"o https://example.org",
 			"spawn microsoft-edge https://example.org"},
 		{"o HEAD", githeld + "show HEAD"},
 		{"o build:1", "spawn -t ed +1 build"},
-		{"o note.md", "spawn -t ol render note.md"},
+		{"o note.md", "spawn -t ol read note.md"},
 	} {
 		same(t, c.run, m.said(t, strings.Fields(c.run)...), c.want)
 	}
+	same(t, "o built", m.ended(t, "o", "built"),
+		failed("o: nothing here opens it: "+m.work+"/built"))
 }
 
-// TestShowThere: in a frame o goes to the tab that shows the thing, and ends
+// TestShowThere: on a desk o goes to the name that shows the thing, and ends
 // well.
 func TestShowThere(t *testing.T) {
 	m := verbbed(t)
 	asked := stubs(t, m.bin, "fr=record")
 	plant(t, m.work, map[string]string{"note.md": text("# note")})
 	for _, c := range []struct{ run, want string }{
-		{"o view", "fr tab fm"},
-		{"o note.md", "fr tab render"},
-		{"o note", "fr tab edit"},
-		{"o note:4", "fr tab edit"},
+		{"o view", "fr go fm"},
+		{"o note.md", "fr go read"},
+		{"o note", "fr go edit"},
+		{"o build", "fr go edit"},
+		{"o note:4", "fr go edit"},
 	} {
 		os.Remove(asked)
 		m.run(t, strings.Fields(c.run)...)
@@ -385,12 +398,12 @@ func TestLens(t *testing.T) {
 	m := verbbed(t)
 	head := m.said(t, "git", "rev-parse", "HEAD")
 	for _, c := range []struct{ run, want, cur string }{
-		{"r", "spawn -t ol render", "note"},
-		{"r view", "spawn -t ol render view", "view"},
+		{"r", "spawn -t ol read", "note"},
+		{"r view", "spawn -t ol read view", "view"},
 		{"d note:4", "spawn -t ol diff note:4", "note:4"},
-		{"h note", "spawn -t ol history note", "note"},
-		{"i", "spawn -t ol inspect", "note"},
-		{"c -x note:4 r", "spawn -t ol render note:4", "note:4"},
+		{"h note", "spawn -t ol hist note", "note"},
+		{"i", "spawn -t ol info", "note"},
+		{"c -x note:4 r", "spawn -t ol read note:4", "note:4"},
 		{"d HEAD", "spawn -t ol diff " + m.work + ":" + head,
 			m.work + ":" + head},
 	} {
@@ -405,10 +418,10 @@ func TestLens(t *testing.T) {
 func TestPrinted(t *testing.T) {
 	m := verbbed(t)
 	for _, c := range []struct{ run, want string }{
-		{"r view", "ol -p render view"},
+		{"r view", "ol -p read view"},
 		{"d note:4", "ol -p diff note:4"},
-		{"h", "ol -p history"},
-		{"i view", "ol -p inspect view"},
+		{"h", "ol -p hist"},
+		{"i view", "ol -p info view"},
 		{"r note:4", "  plain data, a line each"},
 	} {
 		m.run(t, "c", "note")
@@ -417,13 +430,35 @@ func TestPrinted(t *testing.T) {
 	}
 }
 
+// TestPart: d of a thing prints what changed in that alone, by its rows.
+func TestPart(t *testing.T) {
+	m := verbbed(t)
+	os.Remove(filepath.Join(m.bin, "ol"))
+	ol, _ := filepath.Abs("../../../bin/ol")
+	os.Symlink(ol, filepath.Join(m.bin, "ol"))
+	plant(t, m.work, map[string]string{"build": text("#!/bin/rc"),
+		"view/README": text("a view")})
+	for _, c := range []struct{ run, want string }{
+		{"d", "unstaged build view/README"},
+		{"d build", "build"},
+		{"d build:1", "build"},
+		{"d view", "view/README"},
+		{"cd view; d README", "README"},
+		{"d note", ""},
+	} {
+		got := m.run(t, "bash", "-c", c.run+
+			` | sed -n 's/^\([^#: ]*\): .*[+].*/\1/p' | xargs`)
+		same(t, c.run, strings.TrimSpace(got), c.want)
+	}
+}
+
 // TestNoLens: a word that cannot show a thing says why, and fails.
 func TestNoLens(t *testing.T) {
 	m := verbbed(t)
 	for _, c := range []struct{ run, why string }{
 		{"d nothing", "d: it names nothing: nothing"},
-		{"r HEAD", "r: a commit has no render: d shows its change"},
-		{"h https://example.org", "h: a url has no history"},
+		{"r HEAD", "r: read shows no commit: d shows its change"},
+		{"h https://example.org", "h: hist shows no url"},
 		{"e https://example.org",
 			"e: ed edits no url: https://example.org"},
 		{"e view", "e: ed edits no folder: view"},
@@ -436,22 +471,35 @@ func TestNoLens(t *testing.T) {
 }
 
 // TestSearch: s starts each hit with its address, though it is not on a
-// screen.
+// screen, and takes any noun with a text, as f does a folder.
 func TestSearch(t *testing.T) {
-	needs(t, "rg")
+	needs(t, "fd", "rg")
 	m := kinds(t)
 	plant(t, m.work, map[string]string{
 		"plan": text("buy pear", "TODO call bob")})
-	scripts(t, m.bin, "s")
-	same(t, "s", m.said(t, "s", "TODO", "plan"), "plan:2:TODO call bob")
+	scripts(t, m.bin, "f", "s", "seek")
+	m.run(t, "bash", "-c",
+		"c plan >$(c -a these); c -a plan >$(c -a marks)")
+	for _, c := range []struct{ run, want string }{
+		{"s TODO plan", "plan:2:TODO call bob"},
+		{"s TODO this", "plan:2:TODO call bob"},
+		{"s -g plan TODO this", "plan:2:TODO call bob"},
+		{"s plan marks", "marks:1:plan"},
+	} {
+		same(t, c.run, m.said(t, strings.Fields(c.run)...), c.want)
+	}
+	m.run(t, "c", "view")
+	same(t, "f this", m.said(t, "f", ".", "this"), "view/README")
+	same(t, "s TODO %1", m.ended(t, "s", "TODO", "%1"),
+		failed("s: it runs, and is no file: %1"))
 }
 
 // TestYourTools: a script works by Plan 9's tools, and what it starts for you
-// by yours, those of u: a program that o opens, a verb typed for a thing, and
-// one that spawn starts in a window of its own or in tmux.
+// by yours, those of u: a verb typed for a thing, and a program that spawn
+// starts in a window of its own or in tmux.
 func TestYourTools(t *testing.T) {
 	m := newMemory(t)
-	scripts(t, m.bin, "o", "on", "pause", "spawn")
+	scripts(t, m.bin, "on", "pause", "spawn")
 	plant(t, m.bin, map[string]string{
 		"bracket": text("#!/bin/sh"),
 		"fr":      text("#!/bin/sh", "exit 1"),
@@ -465,7 +513,7 @@ func TestYourTools(t *testing.T) {
 		return strings.TrimSuffix(string(b), NL)
 	}
 	yours := m.said(t, "u", "sh", "-c", "command -v grep")
-	for _, run := range []string{"o build", "on note ./build",
+	for _, run := range []string{"on note ./build",
 		"spawn ./build", "TMUX=on spawn -t ./build"} {
 		os.Remove(filepath.Join(m.work, "grep"))
 		m.run(t, append([]string{"env", "DISPLAY="},

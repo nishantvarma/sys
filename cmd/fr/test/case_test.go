@@ -22,45 +22,50 @@ Messages
   to the view  draw, ask
 `
 
-// frame is fr's own (`cmd/fr/frame`), each program a stand-in that
-// says its slot and waits: the lens view, its edit and its render; fm,
-// the face; and the shell, the panel.
-const frame = `fr: the lens view, fm, and the terminals
-view
-  edit   sh -c 'echo in $FR edit; exec cat'
-  render   sh -c 'echo in $FR render; exec cat'
-fm         fm
+// work is a desk as fr's own (`cmd/fr/desk`) but for some names of the view,
+// and its terminal is a name of the group shell: fm, ed and ol are stand-ins
+// here, that say their name and wait (`hosted`).
+const work = `= work
+fm
+view    = edit
+  edit  ed
+  read  ol read
 shell
+  1     $SHELL
 `
 
-// What held says of a slot of the frame: the view with a tab shown, and the
-// panel with its one shell.
+// What held says of a group of the desk once laid, but for its mark.
 const (
-	edit   = `*edit render [edit render] top "in view edit"`
-	render = `edit *render [edit render] top "in view render"`
-	shell  = "*%2 [2 +] bottom"
+	fmCard = `fm [fm – ⛶ ×] "in fm"`
+	shell  = `shell/1 [shell 1 + – ⛶ ×]`
 )
 
-// laid is frame as held says it once laid out.
-var laid = slots("fm", shell, edit)
-
-// slots is what held says of the frame: the slot with the eye, fm as laid, and
-// what the shell's and the view's show.
-func slots(eye, shell, view string) string {
-	return text("eye: "+eye, `fm: *fm top "in fm"`, "shell: "+shell,
-		"view: "+view)
+// view is what held says of the view as it shows a name.
+func view(name string) string {
+	return "view/" + name + ` [view edit read – ⛶ ×] "in view/` + name +
+		`"`
 }
 
+// laid is what held says of work once laid.
+var laid = text("> "+fmCard, "* "+view("edit"), "* "+shell)
+
 // memory runs c and m from bin in work, a folder of the canonical note, with
-// no tmux, so that cur is the window none's.
-type memory struct{ home, bin, work string }
+// no tmux, so that cur is the window none's, or with what tmux says where it
+// is (inTmux).
+type memory struct{ home, bin, work, tmux string }
 
 func newMemory(t *testing.T) memory {
 	needs(t, "9")
-	m := memory{t.TempDir(), t.TempDir(), t.TempDir()}
+	m := memory{t.TempDir(), t.TempDir(), t.TempDir(), ""}
 	scripts(t, m.bin, "c", "m")
 	plant(t, m.work, map[string]string{"note": note,
 		"build": text("#!/bin/sh")})
+	return m
+}
+
+// inTmux is the memory as a binding of tmux's runs it, in no pane.
+func (m memory) inTmux() memory {
+	m.tmux = "stub,1,0"
 	return m
 }
 
@@ -75,7 +80,8 @@ func (m memory) command(run ...string) *exec.Cmd {
 	c.Env = append(slices.DeleteFunc(os.Environ(), func(v string) bool {
 		return strings.HasPrefix(v, "TMUX") ||
 			strings.HasPrefix(v, "FR")
-	}), "HOME="+m.home, "PATH="+m.bin+":"+os.Getenv("PATH"))
+	}), "HOME="+m.home, "TMUX="+m.tmux,
+		"PATH="+m.bin+":"+os.Getenv("PATH"))
 	return c
 }
 

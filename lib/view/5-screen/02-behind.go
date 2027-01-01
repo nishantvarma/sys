@@ -2,7 +2,7 @@
 // pipe draws each move as it hears it, so a draw on a row the moves went
 // through, but not the last, was made before it heard the rest: the cursor
 // stays where they went. Any other draw is the program's, c's row.
-func (v *Term) behind(c *outline.Node) {
+func (v *Term) behind(c *tree.Node) {
 	at := ""
 	if c != nil {
 		at = v.rowOf(c).ID

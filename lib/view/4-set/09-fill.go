@@ -1,7 +1,7 @@
 // fill sets n's words filled to the view's width. The first line starts at
 // column in; a mark, a row's name or an item's sign, comes first and the text
 // follows from column hang, as do the later lines.
-func (t *setter) fill(n *outline.Node, in, hang int, mark []Run, fg string,
+func (t *setter) fill(n *tree.Node, in, hang int, mark []Run, fg string,
 	bold bool) {
 	k := t.start(in).put(mark...)
 	if len(mark) > 0 {

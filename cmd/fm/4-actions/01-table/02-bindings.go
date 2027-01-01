@@ -7,7 +7,7 @@ func bindings() []binding {
 	later := func(m *fm) { m.reorder(1) }
 	return []binding{
 		{"a", "agent", "ai session", func(m *fm) { m.detach("a") }},
-		{"b", "marks", "open a mark", (*fm).marks},
+		{"b", "marks", "your marks, in read", (*fm).marks},
 		{"c", "select", "make the row this", (*fm).selectRow},
 		{"d", "diff", "diff", look("diff", "d")},
 		{"e", "edit", "edit", (*fm).edit},
@@ -15,15 +15,14 @@ func bindings() []binding {
 		{"F", "format", "format", func(m *fm) {
 			m.spawn(true, "lint", "-f", m.cur())
 		}},
-		{"h", "history", "history", look("history", "h")},
-		{"i", "inspect", "what it is, and can do",
-			look("inspect", "i")},
+		{"h", "hist", "history", look("hist", "h")},
+		{"i", "info", "what it is, and can do", look("info", "i")},
 		{"m", "mark", "mark", (*fm).mark},
-		{"o", "open", "open, or run a program", (*fm).open},
+		{"o", "open", "open", (*fm).open},
 		{"p", "put", "put what is held here", (*fm).paste},
 		{"q", "quit", "quit", (*fm).quit},
 		{tty.KInt, "quit", "", (*fm).quit},
-		{"r", "read", "read", look("render", "r")},
+		{"r", "read", "read", look("read", "r")},
 		{"s", "search", "search by what is in them", (*fm).search},
 		{"t", "create", "create a file, or a folder: a/",
 			(*fm).create},
@@ -41,6 +40,7 @@ func bindings() []binding {
 		{"Y", "yank", "yank content", (*fm).yank},
 		{"z", "jump", "zoxide", (*fm).jump},
 		{" ", "choose", "choose, for these", (*fm).choose},
+		{"!", "run", "run, if it is a program", (*fm).launch},
 		{"'", "pin", "pin the row, for Tab", (*fm).pin},
 		{"*", "chmod", "chmod +x", (*fm).chmod},
 		{"+", "clone-folder", "clone folder", func(m *fm) {

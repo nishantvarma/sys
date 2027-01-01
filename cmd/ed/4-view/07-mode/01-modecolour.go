@@ -1,9 +1,9 @@
 func modeColour(name string) string {
 	switch name {
 	case "insert":
-		return palette.Plus
+		return look.Plus
 	case "extend":
-		return palette.Link
+		return look.Link
 	}
-	return palette.Accent
+	return look.Accent
 }

@@ -2,12 +2,11 @@
 
 # lens [-s] verb name [thing]
 #
-# lens shows this, or the thing given, one way: render, diff, history or
-# inspect (doc/design/lens.md). r, d, h and i are it by name.
+# lens shows this, or the thing given, one way: read, diff, hist or info
+# (cmd/ol/README.md). r, d, h and i are it by name.
 #
 # into a pipe, a file or $( ) it prints a row a line, and leaves what a person
-# sees as it is. -s shows it whatever reads its output, for a click has no
-# terminal.
+# sees as it is. -s shows it all the same, for a click has no terminal.
 
 ifs='
 '
@@ -24,22 +23,36 @@ fn fail { echo $who: $* >[1=2]; exit 1 }
 # what it cannot show it says, before c makes it cur
 at=`{c -n $who $*}
 if (~ $#at 0) exit 1
-if (~ $at(1) tab url && ! ~ $way inspect) fail a $at(1) has no $way
-if (~ $at(1) commit && ~ $way render)
-	fail a commit has no render: d shows its change
+if (~ $at(1) name && ! ~ $way info) fail it runs, and is no file: $1
+if (~ $at(1) url && ! ~ $way info) fail $way shows no url
+if (~ $at(1) commit && ~ $way read)
+	fail read shows no commit: d shows its change
 
 # with nothing given ol is told nothing, and follows cur
 what=()
 if (! ~ $#* 0) what=$at(2)
 
+# part is the rows of a diff that are of the thing given alone, by the address
+# each starts with, plan.md:3 or unstaged#plan.md@1
+fn part {
+	if (! ~ $way diff || ~ $#what 0 || ~ $at(1) commit) exec cat
+	awk -v 'at='^`{readlink -m -- $at(3)} -v 'dir='^`{pwd}^/ '{
+		of = $0
+		sub(/^[a-z0-9]+#/, "", of)
+		if (of !~ /^\//) of = dir of
+		if (index(of, at) == 1 &&
+			substr(of, length(at) + 1) ~ /^[:@\/]/) print
+	}'
+}
+
 # what ol cannot do is said by the verb's letter, not by ol's name
 if (~ $#show 0) {
-	ol -p $way $what |[2] sed 's|^ol:|'^$who^':|' >[1=2]
+	{ ol -p $way $what |[2] sed 's|^ol:|'^$who^':|
+		s|fatal: not a git .*|it is in no repository|' >[1=2] } | part
 	exit
 }
 
-# in a frame the lens view has a tab a lens, which follows cur, and the eye
-# stays, for only o and e move you. out of a frame fr fails, and the lens
-# opens below, q leaving it.
+# a desk has a name for each lens, which follows cur, and the eye stays, for
+# only o and e move you. where there is none it opens in a new terminal.
 if (! ~ $#* 0) c $at(2) >/dev/null
-fr tab show $way >[2]/dev/null || exec spawn -t ol $way $what
+fr show $way >[2]/dev/null || exec spawn -t ol $way $what

@@ -3,7 +3,7 @@
 // `doc/design/state.md` lists them, and in it a file for each window, written
 // whole. A file that points holds one line (Read, Write); a text, or a list,
 // is put there as it is (Put). sys's window, with no tmux to ask, has a socket
-// too, where fr's verbs ask of the frame and are answered (Socket).
+// too, where fr's words ask of the desk and are answered (Socket).
 package state
 
 import (

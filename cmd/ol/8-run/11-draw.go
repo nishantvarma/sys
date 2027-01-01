@@ -8,9 +8,9 @@ func (l *lensing) draw(th thing) {
 	switch {
 	case l.msg != "":
 		word = l.msg
-	case th.held && ln.typed:
+	case len(th.held) > 0 && ln.typed:
 		word += ", as ed holds it unsaved"
-	case th.held:
+	case len(th.held) > 0:
 		word += ", of the file as saved"
 	}
 	state := []string{ln.name}

@@ -5,7 +5,7 @@
 // `doc/design/state.md` lists them, and in it a file for each window, written
 // whole. A file that points holds one line (Read, Write); a text, or a list,
 // is put there as it is (Put). sys's window, with no tmux to ask, has a socket
-// too, where fr's verbs ask of the frame and are answered (Socket).
+// too, where fr's words ask of the desk and are answered (Socket).
 package state
 
 import (
@@ -24,12 +24,12 @@ import (
 // and whether it is the pane being looked at, the eye. A program asks
 // once, at start, and after that keeps the eye by focus keys.
 // The window is c's to say, as the file it keeps cur in
-// (`sh/c:/the file that cur is in/`): none outside tmux, else the frame's,
+// (`sh/c:/the file that cur is in/`): none outside tmux, else the desk's,
 // $FR_WINDOW, else the pane's. That name stays in the environment, so
-// that a verb run by what the program starts asks the frame
-// (`cmd/fr/3-verbs/02-ask/01-ask.go`). Outside tmux the eye is here;
-// in tmux it is the active pane of its own window, so a frame's tab out
-// of sight, in a window not its frame's, is no eye until shown.
+// that a verb run by what the program starts asks the desk
+// (`cmd/fr/2-verbs/02-says.go`). Outside tmux the eye is here; in tmux
+// it is the active pane of its own window, so a program of a desk's
+// that is out of sight, in another window, is no eye until it shows.
 func Pane() (window string, eye bool) {
 	out, err := exec.Command("c", "-w").Output()
 	window = filepath.Base(strings.TrimSpace(string(out)))
@@ -49,13 +49,20 @@ func Pane() (window string, eye bool) {
 	return window, f[0] == window && f[1] == "1"
 }
 
-// Slot is the frame's slot a program runs in, as $FR names it, empty
-// outside a frame. It is taken out of the environment, so that what the
-// program starts is in no slot.
-func Slot() string {
+// Name is the name of the desk that a program runs as, "view/read", as $FR
+// says it, empty off a desk. It is taken out of the environment, so that what
+// the program starts has no name.
+func Name() string {
 	s := os.Getenv("FR")
 	os.Unsetenv("FR")
 	return s
+}
+
+// Fr is a run of fr on words, from the name that the program runs as (Name).
+func Fr(name string, words ...string) *exec.Cmd {
+	c := exec.Command("fr", words...)
+	c.Env = append(os.Environ(), "FR="+name)
+	return c
 }
 
 // Walk makes this the address after it in these, for way ], the one before,
@@ -71,12 +78,13 @@ func Walk(way string) error {
 	return nil
 }
 
-// Outside is the environment of a program in the window's frame, none, from
-// whatever frame or tmux this one runs in.
+// Outside is the environment of a program on the window's desk, none, from
+// whatever desk, tmux or terminal this one runs in.
 func Outside() []string {
 	env := slices.DeleteFunc(os.Environ(), func(v string) bool {
 		return strings.HasPrefix(v, "TMUX") ||
-			strings.HasPrefix(v, "FR")
+			strings.HasPrefix(v, "FR") ||
+			strings.HasPrefix(v, "WINDOWID")
 	})
 	return append(env, "FR_WINDOW=none")
 }
@@ -135,19 +143,46 @@ func Same(a, b string) bool {
 	return err == nil && os.SameFile(fa, fb)
 }
 
+// Text is where a window keeps the text of a file that ed holds unsaved, which
+// is the mark that ed does: it is there from an edit till a save, or till ed
+// ends. It is called by the file's path, with \ for each /. Where a file named
+// the one that was held, and another had its text, they are made this.
+func Text(win, file string) string {
+	in := Path("unsaved", win)
+	if was := Read(in); was != "" {
+		os.Remove(in)
+		os.Mkdir(in, 0o755)
+		os.Rename(Path("text", win), Text(win, was))
+	}
+	return filepath.Join(in, strings.ReplaceAll(file, "/", `\`))
+}
+
+// Unsaved are the files that eds hold unsaved in a window, each by its path
+// (Text).
+func Unsaved(win string) (files []string) {
+	texts, _ := os.ReadDir(Text(win, ""))
+	for _, t := range texts {
+		files = append(files, strings.ReplaceAll(t.Name(), `\`, "/"))
+	}
+	return files
+}
+
 // Socket is where sys's window, the window outside tmux (Pane), listens
 // for what fr asks of it: the state of kind socket of window none.
 func Socket() string {
 	return Path("socket", "none")
 }
 
-// Asked is what fr asks of sys's window, a line of JSON on its socket:
-// the verb (force, hand, panel, read, tab or type), the slot asked of, "." for
-// the one with the eye, and the verb's words.
+// Asked is what fr asks of sys's window, a line of JSON on its socket: a word
+// of fr, and what stands after it; and who asks, by what it was told of its
+// name and its card, $FR and $card (`lib/desk/5-run/03-from.go`), and by its
+// session, which is a terminal's own.
 type Asked struct {
-	Verb  string   `json:"verb"`
-	Slot  string   `json:"slot,omitempty"`
-	Words []string `json:"words,omitempty"`
+	Word    string   `json:"word"`
+	Args    []string `json:"args,omitempty"`
+	From    string   `json:"from,omitempty"`
+	Card    string   `json:"card,omitempty"`
+	Session int      `json:"session,omitempty"`
 }
 
 // Reply is what the window answers an ask, a line of JSON on the same

@@ -4,7 +4,7 @@
 type made struct {
 	lens    int
 	of      thing
-	tree    *outline.Node
+	tree    *tree.Node
 	word    string
 	follows []string
 	at      time.Time

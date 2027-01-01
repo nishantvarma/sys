@@ -1,7 +1,7 @@
 // tally is what a hidden part holds, said at its row's right (facts): a code's
 // or a table's lines, a list's steps done, or its row count, named by kind
 // when alike.
-func tally(n *outline.Node) string {
+func tally(n *tree.Node) string {
 	switch n.Kind {
 	case "code":
 		return count(strings.Count(n.Text, NL)+1, "line")
@@ -12,7 +12,7 @@ func tally(n *outline.Node) string {
 	if len(rows) == 0 {
 		return ""
 	}
-	kindOf := func(r *outline.Node) string {
+	kindOf := func(r *tree.Node) string {
 		if written(r.Kind) {
 			return "line"
 		}

@@ -412,6 +412,7 @@ func TestModes(t *testing.T) {
 	}
 	shape := func() any { return tm.Shape() }
 	rang := func() any { return tm.Rang() }
+	told := func() any { return strings.Join(tm.Told(), " ") }
 	for _, c := range []struct {
 		set  string
 		got  func() any
@@ -436,6 +437,11 @@ func TestModes(t *testing.T) {
 		{bell, rang, true},
 		{"", rang, false},
 		{title("make"), rang, false},
+
+		// a command begun and ended, told once, and no other string is
+		{osc + "133;C" + bell + osc + "133;D;1" + strEnd, told,
+			"C D;1"},
+		{title("133;C"), told, ""},
 	} {
 		tm.Write([]byte(c.set))
 		if got := c.got(); got != c.want {
@@ -444,8 +450,8 @@ func TestModes(t *testing.T) {
 	}
 }
 
-// A screen cut short loses lines above the cursor; one widened has tab
-// stops past its old end.
+// A screen cut short loses lines above the cursor, and has them back as it
+// grows; one widened has tab stops past its old end.
 func TestResize(t *testing.T) {
 	type size struct{ cols, rows int }
 	for _, c := range []struct {
@@ -459,6 +465,37 @@ func TestResize(t *testing.T) {
 			screen{
 				"sh/o:24",
 				"sh/o:25▮",
+			}},
+
+		// three that had gone off the top, and room to spare
+		{size{8, 2}, size{8, 6}, printed("22", "23", "24", "25", "26"),
+			printed("", "27"),
+			screen{
+				"22",
+				"23",
+				"24",
+				"25",
+				"26",
+				"27▮",
+			}},
+
+		// the last two of them
+		{size{8, 2}, size{8, 4}, printed("22", "23", "24", "25", "26"),
+			"",
+			screen{
+				"23",
+				"24",
+				"25",
+				"26▮",
+			}},
+
+		// none on the other screen
+		{size{8, 2}, size{8, 3}, printed("23", "24", "25") +
+			on(altScreen) + atRow(2) + "sh/o", "",
+			screen{
+				"",
+				"sh/o▮",
+				"",
 			}},
 
 		// a tab stop past the old end
@@ -616,6 +653,9 @@ func TestView(t *testing.T) {
 			func() { tm.Resize(8, 1) }, 0, "27"},
 		{"the wheel up goes back",
 			func() { tm.Wheel(true, 0, 0, 0) }, 3, "24"},
+		{"a taller one holds still, two rows nearer",
+			func() { tm.Resize(8, 3) }, 1, "24"},
+		{"and shorter again", func() { tm.Resize(8, 1) }, 3, "24"},
 		{"the other screen has no hist", write(on(altScreen)), 0, ""},
 		{"nor a way back", func() { tm.Scroll(5) }, 0, ""},
 		{"and the main one is as it was", write(off(altScreen)),

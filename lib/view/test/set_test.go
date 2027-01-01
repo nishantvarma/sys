@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"sys/lib/outline"
-	"sys/lib/palette"
+	"sys/lib/look"
+	"sys/lib/tree"
 )
 
 // TestRight: set lines run to the view's last column but one, however wide
@@ -20,12 +20,12 @@ func TestRight(t *testing.T) {
 	}
 }
 
-// TestWhole: the outline as it starts, every part whole, as the render sets
+// TestWhole: the outline as it starts, every part whole, as read sets
 // it: text filled from its column, a row's value hung past its name, code
 // every line, a table in columns.
 func TestWhole(t *testing.T) {
 	same(t, drawn(read(t, note, 12), 36, 42), `
- /n : a node says what …
+ /n : Kinds, never looks
 ────────────────────────────────────
 
     view: a program and its view
@@ -70,9 +70,9 @@ func TestWhole(t *testing.T) {
 }
 
 // TestLooks: in the outline as it starts, an address is underlined, in the
-// link's colour, in a table's cell too, a link's text pointing where it does;
-// a word stressed is bold, and so is a table's head, ruled off quiet; the
-// cursor's text is soft, on the bar.
+// link's colour, in a table's cell too, pointing to itself, and a link's text
+// where that does; a word stressed is bold, and so is a table's head, ruled
+// off quiet; the cursor's text is soft, on the bar.
 func TestLooks(t *testing.T) {
 	v := drawn(read(t, note, 12), 36, 42)
 	for _, c := range []struct {
@@ -80,18 +80,18 @@ func TestLooks(t *testing.T) {
 		want Run
 	}{
 		{"as lib/view does.", Run{Text: "lib/view",
-			Color: palette.Link, Under: true}},
+			Color: look.Link, Under: true, To: "lib/view"}},
 		{"a node says what it is", Run{Text: "node",
-			Color:  palette.Soft,
-			Ground: palette.Bar}},
-		{"2) key", Run{Text: "key", Color: palette.Fore, Bold: true}},
-		{"draws a kind", Run{Text: "view", Color: palette.Fore,
+			Color:  look.Soft,
+			Ground: look.Bar}},
+		{"2) key", Run{Text: "key", Color: look.Fore, Bold: true}},
+		{"draws a kind", Run{Text: "view", Color: look.Fore,
 			Bold: true}},
 		{"────  ────", Run{Text: "────────────",
-			Color: palette.Quiet}},
-		{"in runes", Run{Text: "lib/view", Color: palette.Link,
-			Under: true}},
-		{"in html", Run{Text: "html", Color: palette.Link,
+			Color: look.Quiet}},
+		{"in runes", Run{Text: "lib/view", Color: look.Link,
+			Under: true, To: "lib/view"}},
+		{"in html", Run{Text: "html", Color: look.Link,
 			Under: true, To: "whatwg.org"}},
 	} {
 		if got := run(t, v, c.line, c.want.Text); got != c.want {
@@ -113,9 +113,9 @@ func TestUnder(t *testing.T) {
 // holding items stands apart.
 func TestMarked(t *testing.T) {
 	same(t, drawn(read(t, note[18:21], 0), 30, 7), `
- /n : 1. draw, the t…
-    1. draw, the tree, to
-       the view
+ /n
+▌   1. draw, the tree, to
+▌      the view
 
   ▾ 2) key, to the program
       • a click, too
@@ -127,7 +127,7 @@ func TestMarked(t *testing.T) {
 // past its sign, a table's head; a code is cut, as set code is.
 func TestWrap(t *testing.T) {
 	same(t, names(drawn(read(t, note, 20), 26, 34)), `
- /n : 2) key, to t…
+ … : 2) key, to the progr…
 ──────────────────────────
 
     view: a program and
@@ -163,9 +163,9 @@ func TestWrap(t *testing.T) {
  hi                 10/12`)
 }
 
-// TestLeaf: a code starts set whole, on its own lines; ← shows its row, which
-// cuts it short, and → sets it again. A second → has no more to show, and a
-// second ← is the program's.
+// TestLeaf: a code starts set whole, on its own lines, and ← leaves it so; H
+// shows its row, which cuts it short, and → sets it again. A second → has no
+// more to show.
 func TestLeaf(t *testing.T) {
 	row := []string{"▌    type View interface …  3 lines"}
 	set := []string{"▌    type View interface {",
@@ -175,10 +175,11 @@ func TestLeaf(t *testing.T) {
 		want []string // the lines the cursor's row is set on
 	}{
 		{"", set},
-		{"←", row},
-		{"←→", set},
-		{"←→→", set},
-		{"←←", row},
+		{"←", set},
+		{"H", row},
+		{"H→", set},
+		{"H→→", set},
+		{"H←", row},
 	} {
 		v := drawn(read(t, note, 14), 36, 30)
 		pressed(v, c.keys)
@@ -199,8 +200,8 @@ func TestLeaf(t *testing.T) {
 // leaf is lit on the bar; a part not selected keeps none.
 func TestLit(t *testing.T) {
 	n := read(t, note, 10)
-	var sel func(ns []*outline.Node, in bool)
-	sel = func(ns []*outline.Node, in bool) {
+	var sel func(ns []*tree.Node, in bool)
+	sel = func(ns []*tree.Node, in bool) {
 		for _, k := range ns {
 			k.Sel = in || k.ID == "/n:8"
 			sel(k.Kids, k.Sel)
@@ -210,11 +211,12 @@ func TestLit(t *testing.T) {
 	v := drawn(n, 36, 42)
 	for _, c := range []struct{ text, ground string }{
 		{"Messages", ""},
-		{"Who holds what", palette.Rule},
-		{"program  the data", palette.Rule},
-		{"between  ideas", palette.Bar},
+		{"▾ Who holds what", look.Rule},
+		{"program  the data", look.Rule},
+		{"between  ideas", look.Bar},
 	} {
-		name, _, _ := strings.Cut(c.text, "  ")
+		name, _, _ := strings.Cut(strings.TrimPrefix(c.text, "▾ "),
+			"  ")
 		if got := run(t, v, c.text, name); got.Ground != c.ground {
 			t.Errorf("%s: %+v, want it on %q", name, got, c.ground)
 		}

@@ -1,7 +1,7 @@
 func (v *Term) index() {
-	v.up = map[*outline.Node]*outline.Node{}
-	var walk func(p *outline.Node)
-	walk = func(p *outline.Node) {
+	v.up = map[*tree.Node]*tree.Node{}
+	var walk func(p *tree.Node)
+	walk = func(p *tree.Node) {
 		for _, k := range p.Kids {
 			v.up[k] = p
 			walk(k)

@@ -2,54 +2,86 @@
 
 # running verb %name
 #
-# running says which tab of the frame an address means, four words, a line
-# each: its whole address, the name fr has for it, its slot, and the program
+# running says which name of the desk an address means, four words, a line
+# each: its whole address, the name as fr has it, its group, and the program
 # there; or why there is none, for the verb. c asks it.
 #
-# % alone is the one your keys go to, %next and %previous the tabs after and
-# before it in its slot, round, and %- the one there before it.
+# % alone is the one your keys go to, %] and %[ the names after and before it
+# in its group, round, and %- the one that its group showed before.
 #
-# a name is a tab's, %10 or %diff, or else a slot's, which says the tab it
-# shows, %panel the terminal below, or else the program's that runs in just
-# one, %ed, or the label of just one.
-#
+# it is a name that runs, %1 or %diff, or %view/diff where more groups have
+# one; or else a group's, which means what it shows, %view, but to X and x the
+# group, and to X with all the programs in it, a blank between two; or else the
+# program's that runs in just one, %ed; or else a name that has not run yet,
+# with - for its program, for to show it starts it.
+
 ifs='
 '
 
-tabs=`{fr tab}
-if (~ $#tabs 0) exit 1
-at=`{/usr/bin/printf '%s\n' $tabs | awk -v 'a='$2 '
-	{ name = substr(a, 2); row[NR] = $0; says = index($0, " # ") }
-	$1 == ">" { eye = NR; slot = $2 }
-	$3 == a || $3 == name { tab = NR }
-	$2 == name && $1 ~ /[>*_]/ { shown = NR }
-	$4 == name || says && substr($0, says + 3) == name { runs = NR; n++ }
-	END {
-		if (name == "") tab = eye
-		if (name ~ /^(next|previous|-)$/) tab = beside(name)
-		if (tab == 0) tab = shown
-		if (tab == 0 && n == 1) tab = runs
-		if (tab == 0) exit
-		split(row[tab], f, " ")
-		print (f[3] ~ /^%/ ? "" : "%") f[3]
-		print f[3]; print f[2]; print f[4]
+names=`{letter=$1 fr names}
+if (~ $#names 0) exit 1
+at=`{/usr/bin/printf '%s\n' $names | awk -v 'a='$2 -v 'who='$1 '
+	BEGIN { a = substr(a, 2) }
+	{
+		sub(/ (ended [0-9]+|rings|unsaved)$/, "")
+		if (match($0, / (keys|shown|before)$/)) {
+			seen[NR] = substr($0, RSTART + 1)
+			$0 = substr($0, 1, RSTART - 1)
+		}
+		match($0, /: [^ ]+ /)
+		name[NR] = substr($0, 2, RSTART - 2)
+		runs[NR] = substr($0, RSTART + 2, RLENGTH - 3)
+		group[NR] = substr($0, RSTART + RLENGTH)
 	}
-	function beside(way,	i, f, first, last, before, after, was) {
+	seen[NR] == "keys" { eye = NR }
+	!is && (name[NR] == a || (group[NR] "/" name[NR]) == a) { is = NR }
+	# a group shows with those in it, and has its path or its last name
+	seen[NR] && (k = index("/" group[NR] "/", "/" a "/")) {
+		g = substr(group[NR], 1, k + length(a) - 1)
+		if (!(g in shows)) groups++
+		if (!(g in shows) || seen[shows[g]] == "before") shows[g] = NR
+	}
+	runs[NR] == a { one = NR; n++ }
+	END {
+		if (a == "") is = eye
+		if (a ~ /^[\]\[\-]$/) is = beside(a)
+		if (a in shows) { g = a; groups = 1 }
+		if (!is && groups == 1) { is = shows[g]; path = g }
+		if (!is && n == 1) is = one
+		if (!is) exit
+		if (group[is] == name[is] && a != name[is] "/" name[is])
+			path = group[is]
+		for (i = 1; path && who == "X" && i <= NR; i++)
+			if (i != is && index(group[i] "/", path "/") == 1)
+				runs[is] = runs[is] " " runs[i]
+		print "%" (path && who ~ /x|X/ ? path : name[is])
+		print name[is]
+		print group[is]
+		print runs[is]
+	}
+	function beside(way,	i, first, last, before, after, was) {
 		for (i = 1; i <= NR; i++) {
-			split(row[i], f, " ")
-			if (f[2] != slot) continue
+			if (group[i] != group[eye]) continue
 			if (!first) first = i
 			if (i < eye) before = i
 			if (i > eye && !after) after = i
-			if (f[1] == "<") was = i
+			if (seen[i] == "before") was = i
 			last = i
 		}
-		if (way == "next") return after ? after : first
-		if (way == "previous") return before ? before : last
+		if (way == "]") return after ? after : first
+		if (way == "[") return before ? before : last
 		return was
 	}'}
 if (~ $#at 0) {
-	echo $1: no one thing runs as $2 >[1=2]
-	exit 1
+	# fr lists what runs, and says of any other whether it is there
+	on=`{fr read $2 >[2=1] >/dev/null |
+		sed -n 's,^fr: (.*) has not run yet$,\1,p'}
+	if (~ $#on 0) {
+		why='no one thing runs as '$2
+		if (~ $2 %-) why='nothing was shown before'
+		echo $1: $why >[1=2]
+		exit 1
+	}
+	at=($2 `{echo $2 | sed 's,^%,,'} `{echo $on | sed 's,/[^/]*$,,'} -)
 }
 /usr/bin/printf '%s\n' $at

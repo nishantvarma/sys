@@ -5,5 +5,5 @@ func plumb(text string, mode ...string) {
 	}
 	c := exec.Command("click", append(mode, "-")...)
 	c.Stdin = strings.NewReader(text)
-	outline.Start(c)
+	tree.Start(c)
 }

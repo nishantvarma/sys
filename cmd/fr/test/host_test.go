@@ -7,32 +7,33 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
 	. "sys/lib/char"
 )
 
-// host is a tmux server of the test's own, and the frame on it.
+// host is a tmux server of the test's own, and the desk on it.
 type host struct {
 	t              *testing.T
-	home, bin, dir string // bin is first on the path; dir is the frame's
+	home, bin, dir string // bin is first on the path; dir is the desk's
 	env            []string
 	server         string // as $TMUX names it
-	window         string // the frame's
+	window         string // the desk's
 	asked          string // where a stub writes, as stubs has it
 }
 
-// hosted starts a tmux server, with no frame yet, its session main 200 by 50,
+// hosted starts a tmux server, with no desk yet, its session main 200 by 50,
 // and kills it when the test ends. It is on tmux's own socket, but in the
-// test's home, so it is also the one that tmux finds with $TMUX unset. fm is a
-// stand-in, and env is what the test adds to the environment.
+// test's home, so it is also the one that tmux finds with $TMUX unset. fr is
+// this tree's, for the panes tell it of themselves; fm, ed and ol are
+// stand-ins, and env is what the test adds to the environment.
 func hosted(t *testing.T, env ...string) *host {
 	t.Helper()
 	needs(t, "tmux")
 	h := &host{t: t, home: t.TempDir(), bin: t.TempDir(), dir: t.TempDir()}
-	h.asked = stubs(t, h.bin, "fm=stand")
+	os.Symlink(fr, filepath.Join(h.bin, "fr"))
+	h.asked = stubs(t, h.bin, "fm=stand", "ed=stand", "ol=stand")
 	h.env = append(os.Environ(), "TMUX_PANE=", "HOME="+h.home,
 		"TMUX_TMPDIR="+h.home, "DISPLAY=", "TERM=dumb",
 		"PROMPT_COMMAND=", "PS1=$ ",
@@ -65,23 +66,32 @@ func (h *host) tm(args ...string) string {
 	return out
 }
 
-// open lays the frame out, as fr run in the folder does.
-func (h *host) open() {
+// open opens a desk with a text, as fr run in the folder does.
+func (h *host) open(desk string) {
 	h.t.Helper()
-	file := filepath.Join(h.t.TempDir(), "frame")
-	os.WriteFile(file, []byte(frame), 0o644)
-	if out := h.fr("", file); out != "" {
-		h.t.Fatalf("fr: %s", out)
+	file := filepath.Join(h.t.TempDir(), "desk")
+	os.WriteFile(file, []byte(desk), 0o644)
+	h.window = strings.TrimSpace(h.fr("", file))
+	if !strings.HasPrefix(h.window, "@") {
+		h.t.Fatalf("fr: %s", h.window)
 	}
-	h.window = h.tm("show", "-gv", "@fr")
 }
 
 // fr is what fr's words say, run as a program in pane runs them, or from no
 // pane for none: its output, then its error.
 func (h *host) fr(pane string, words ...string) string {
+	return h.told([]string{"TMUX=" + h.server, "TMUX_PANE=" + pane}, words)
+}
+
+// outside is what fr's words say where no tmux is.
+func (h *host) outside(words ...string) string {
+	return h.told([]string{"TMUX="}, words)
+}
+
+func (h *host) told(env, words []string) string {
 	c := exec.Command(fr, words...)
-	c.Dir, c.Env = h.dir, append(h.env, "TMUX="+h.server,
-		"TMUX_PANE="+pane, "FR=", "FR_WINDOW=")
+	c.Dir, c.Env = h.dir, append(append(h.env, "FR=", "FR_WINDOW="),
+		env...)
 	out, err := c.CombinedOutput()
 	if err != nil {
 		return string(out) + err.Error() + NL
@@ -89,12 +99,20 @@ func (h *host) fr(pane string, words ...string) string {
 	return string(out)
 }
 
-// say is what a sentence says, run as a program in fm's pane runs one, or,
-// where it says nothing, the last line of why not.
+// from is what fr's words say as a key or a press says them in the pane of a
+// name.
+func (h *host) from(name string, words ...string) string {
+	return h.fr("", append([]string{words[0], "-t", h.pane(name)},
+		words[1:]...)...)
+}
+
+// say is what a sentence says, run as fm runs one, or, where it says nothing,
+// the last line of why not.
 func (h *host) say(sentence string) string {
 	c := exec.Command("bash", "-c", sentence)
 	c.Dir, c.Env = h.dir, append(h.env, "TMUX="+h.server,
-		"TMUX_PANE="+h.shown("fm"), "FR=fm")
+		"TMUX_PANE="+h.pane("fm"), "FR=fm", "card=%fm",
+		"FR_WINDOW="+h.window)
 	var errs strings.Builder
 	c.Stderr = &errs
 	out, _ := c.Output()
@@ -105,17 +123,41 @@ func (h *host) say(sentence string) string {
 	return why[len(why)-1] + NL
 }
 
-// shown is the pane a slot shows.
-func (h *host) shown(slot string) string {
-	return h.tm("list-panes", "-t", h.window, "-f",
-		"#{==:#{@slot},"+slot+"}", "-F", "#{pane_id}")
+// writes has a part of the desk's text be another.
+func (h *host) writes(was, is string) {
+	h.t.Helper()
+	at := filepath.Join(h.home, ".local/state/sys/desk", h.window)
+	b, _ := os.ReadFile(at)
+	if !strings.Contains(string(b), was) {
+		h.t.Fatalf("no %q in\n%s", was, b)
+	}
+	os.WriteFile(at, []byte(strings.Replace(string(b), was, is, 1)), 0o644)
 }
 
-// tab is the pane of a slot's tab, wherever it waits.
-func (h *host) tab(slot, tab string) string {
-	return h.tm("list-panes", "-a", "-f", "#{&&:#{==:#{@frame},"+h.window+
-		"},#{&&:#{==:#{@slot},"+slot+"},#{==:#{@tab},"+tab+"}}}",
-		"-F", "#{pane_id}")
+// written is what fr names says once a part of the text is another.
+func (h *host) written(was, is string) string {
+	h.t.Helper()
+	h.writes(was, is)
+	return h.from("fm", "names")
+}
+
+// panes is what a format says of each pane of the desk, those in sight first,
+// or why tmux says nothing of them.
+func (h *host) panes(format string) ([]string, error) {
+	out, err := h.ask("list-panes", "-s", "-t",
+		"=fr-"+strings.Trim(h.window, "@")+":", "-F", format)
+	return strings.Split(out, NL), err
+}
+
+// pane is that of a name of the desk, by its path, wherever it waits.
+func (h *host) pane(path string) string {
+	all, _ := h.panes("#{@name} #{pane_id}")
+	for _, l := range all {
+		if id, ok := strings.CutPrefix(l, path+" "); ok {
+			return id
+		}
+	}
+	return ""
 }
 
 // keys types keys in a pane.
@@ -123,9 +165,10 @@ func (h *host) keys(pane string, keys ...string) {
 	h.tm(append([]string{"send-keys", "-t", pane}, keys...)...)
 }
 
-// screen is what a pane shows.
+// screen is what a pane shows, or why tmux says nothing of it.
 func (h *host) screen(pane string) string {
-	return h.tm("capture-pane", "-pJ", "-t", pane)
+	out, _ := h.ask("capture-pane", "-pJ", "-t", pane)
+	return out
 }
 
 // prompt waits until the shell of a pane shows its prompt.
@@ -138,126 +181,52 @@ func (h *host) prompt(pane string) {
 	}
 }
 
-// styles are tmux's #[...], which a tab line is drawn in.
+// styles are tmux's #[...], which a tag is drawn in.
 var styles = regexp.MustCompile(`#\[[^\]]*\]`)
 
-// held is the window as tmux holds it: plain, once it is no frame's, and the
-// slot with the eye, zoomed where its pane fills the window; then a line a
-// slot, by name, and "-" for a pane in none, with its tabs in the order made,
-// * on each the window shows. For the last of those it adds the names on the
-// border over it; the sides of the window it touches, left and right only
-// where the slot shows more than one pane, for the layout across is TestEnd's;
-// its folder, when it is not the frame's; and in quotes what a program said
-// last, or for a shell the command it runs. A window gone holds nothing, and
-// one that changes as it is read gives what tmux says, for the caller to read
-// again.
+// held is the desk as tmux holds it, a line a pane: a mark, and its name.
+// Those in sight come first, as they stand: > has the eye, and * is any other.
+// Each has more: its tag, off the border over it; its folder, when it is not
+// the desk's; and in quotes what a program said last, or for a shell the
+// command that it runs. Those out of sight have -. A desk that is gone holds
+// nothing.
 func (h *host) held() string {
-	w := h.window
-	failed := ""
-	tm := func(args ...string) string {
-		out, err := h.ask(args...)
-		if err != nil && failed == "" {
-			failed = out + NL
-		}
-		return out
-	}
-	type pane struct {
-		n                                    int
-		id, win, tab, sides, cwd, cmd, start string
-		eye                                  bool
-	}
-	slots, none := map[string][]pane{}, []pane{}
-	eye := "-"
-	for _, l := range strings.Split(tm("list-panes", "-a", "-F",
-		"#{pane_id}\t#{window_id}\t#{@frame}\t#{@slot}\t#{@tab}\t"+
-			"#{?pane_at_top,top ,}#{?pane_at_bottom,bottom ,}"+
-			"#{?pane_at_left,left ,}#{?pane_at_right,right ,}\t"+
-			"#{pane_current_path}\t#{pane_current_command}\t"+
-			"#{pane_start_command}\t"+
-			"#{?window_zoomed_flag, zoomed,}\t"+
-			"#{pane_active}"), NL) {
-		f := strings.Split(l, TAB)
-		if len(f) < 11 || f[1] != w && f[2] != w {
-			continue
-		}
-		n, _ := strconv.Atoi(strings.TrimPrefix(f[0], "%"))
-		p := pane{n, f[0], f[1], f[4], strings.TrimSpace(f[5]), f[6],
-			f[7], f[8], f[1] == w && f[10] == "1"}
-		slot := f[3]
-		if slot == "" {
-			slot, none = "-", append(none, p)
-		} else {
-			slots[slot] = append(slots[slot], p)
-		}
-		if p.eye {
-			eye = slot + f[9]
-		}
-	}
-	if len(slots)+len(none) == 0 {
+	shell := filepath.Base(h.tm("show", "-gv", "default-shell"))
+	all, err := h.panes(strings.Join([]string{"#{pane_id}", "#{@name}",
+		"#{==:#{window_id}," + h.window + "}#{pane_active}",
+		"#{window_zoomed_flag}", "#{@tag}", "#{pane_current_path}",
+		"#{pane_current_command}", "#{pane_start_command}",
+		"#{pane_dead}"}, TAB))
+	if err != nil {
 		return ""
 	}
-	out := ""
-	if tm("show", "-wqv", "-t", w, "@fr-frame") == "" {
-		out = "plain" + NL
-	}
-	out += "eye: " + eye + NL
-	sh := filepath.Base(tm("show", "-gv", "default-shell"))
-	line := func(name string, ps []pane) string {
-		slices.SortFunc(ps, func(a, b pane) int { return a.n - b.n })
-		s, shown, n := name+":", pane{}, 0
-		for _, p := range ps {
-			mark := " "
-			if p.win == w {
-				mark, shown, n = " *", p, n+1
-			}
-			if p.tab != "" {
-				s += mark + p.tab
-			}
+	held, out := "", []string{}
+	for _, l := range all {
+		f := strings.Split(l, TAB)
+		if f[2] == "00" || f[2] == "01" {
+			out = append(out, "- "+f[1]+NL)
+			continue
 		}
-		if shown.id == "" {
-			return s + NL
+		mark := map[string]string{"10": "* ", "11": "> "}[f[2]]
+		held += mark + f[1] + " [" + strings.Join(strings.Fields(
+			styles.ReplaceAllString(f[4], "")), " ") + "]"
+		if f[2] == "11" && f[3] == "1" {
+			held += " zoomed"
 		}
-		bar := strings.Fields(styles.ReplaceAllString(tm("display",
-			"-p", "-t", shown.id, "#{?#{==:#{pane-border-status},"+
-				"top},#{E:pane-border-format},}"), ""))
-		if len(bar) > 0 {
-			s += " [" + strings.Join(bar, " ") + "]"
+		if f[5] != h.dir && f[5] != "" { // as where a program ended
+			held += " in " + strings.TrimPrefix(f[5], h.dir+"/")
 		}
-		sides := strings.Fields(shown.sides)
-		if n == 1 {
-			sides = slices.DeleteFunc(sides, func(x string) bool {
-				return x == "left" || x == "right"
-			})
+		switch said := strings.Split(h.screen(f[0]), NL); {
+		case !strings.HasSuffix(f[7], `$SHELL"`):
+			held += fmt.Sprintf(" %q", said[len(said)-1])
+		case f[6] != shell:
+			held += " runs " + f[6]
 		}
-		s += " " + strings.Join(sides, " ")
-		if shown.cwd != h.dir {
-			s += " in " + strings.TrimPrefix(shown.cwd, h.dir+"/")
+		if f[8] == "1" {
+			held += " ended"
 		}
-		switch {
-		case shown.start != "":
-			screen := strings.TrimSpace(tm("capture-pane", "-p",
-				"-t", shown.id))
-			s += fmt.Sprintf(" %q",
-				screen[strings.LastIndex(screen, NL)+1:])
-		case shown.cmd != sh:
-			s += " runs " + shown.cmd
-		}
-		return strings.TrimSpace(s) + NL
+		held += NL
 	}
-	names := make([]string, 0, len(slots))
-	for name := range slots {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
-		out += line(name, slots[name])
-	}
-	slices.SortFunc(none, func(a, b pane) int { return a.n - b.n })
-	for _, p := range none {
-		out += line("-", []pane{p})
-	}
-	if failed != "" {
-		return failed
-	}
-	return out
+	slices.Sort(out)
+	return held + strings.Join(out, "")
 }

@@ -2,13 +2,12 @@
 
 # unsaved
 #
-# unsaved prints the file that ed holds unsaved in this window, or nothing, the
-# file itself where ed opened a link. p and X ask it, for to write under ed
-# would lose one text or the other.
+# unsaved prints the files that eds hold unsaved in this window, a line each,
+# the file itself where ed opened a link. p and X ask it, for to write under
+# ed would lose one text or the other.
+#
+# ed keeps each text there, by its path with \ for each / (lib/state).
 
-f=`{c -w unsaved}
-u=()
-if (test -s $f) u=`{cat $f}
-if (~ $"u /*) u=`{readlink -m -- $"u}
-if (! ~ $#u 0) echo $u
+/usr/bin/ls `{c -w unsaved} >[2]/dev/null | tr '\\' / |
+	/usr/bin/xargs -rd '\n' readlink -m --
 status=()

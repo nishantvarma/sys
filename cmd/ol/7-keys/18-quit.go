@@ -1,10 +1,6 @@
-// quit is q: done here. In a frame fm takes the eye, for the lens is a tab
-// that stays; outside one the lens ends.
-func (l *lensing) quit(outline.Key) string {
-	if l.framed {
-		l.tab("fm")
-		return ""
-	}
-	l.done = true
+// quit is q: done here. It goes back to fm, where the lens is on a desk that
+// has one, for there it stays, and else the lens ends.
+func (l *lensing) quit(tree.Key) string {
+	l.done = l.name == "" || state.Fr(l.name, "go", "fm").Run() != nil
 	return ""
 }

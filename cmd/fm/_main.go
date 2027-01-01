@@ -22,8 +22,8 @@ import (
 	"golang.org/x/term"
 
 	. "sys/lib/char"
-	"sys/lib/outline"
 	"sys/lib/state"
+	"sys/lib/tree"
 	"sys/lib/tty"
 	"sys/lib/view"
 	"sys/lib/watch"
@@ -34,7 +34,7 @@ func main() {
 	// what it can be asked.
 	args, show := os.Args[1:], (*fm).run
 	if len(args) > 0 && args[0] == "-v" {
-		outline.Verbs(os.Stdout, verbs())
+		tree.Verbs(os.Stdout, verbs())
 		return
 	}
 	if len(args) > 0 && args[0] == "-s" {

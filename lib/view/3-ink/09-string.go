@@ -5,10 +5,10 @@ func (k *ink) String() string {
 	for _, r := range k.runs {
 		fg, bg := r.Color, r.Ground
 		if fg == "" {
-			fg = palette.Fore
+			fg = look.Fore
 		}
 		if bg == "" {
-			bg = palette.Ground
+			bg = look.Ground
 		}
 		if r.Under {
 			b.WriteString(tty.Underline(r.Text, fg, bg, r.Bold))

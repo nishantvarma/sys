@@ -15,8 +15,8 @@ import (
 	"sys/lib/watch"
 )
 
-// TestMain runs the tests as from a terminal in no frame, whatever the one
-// they are run from.
+// TestMain runs the tests as from a terminal on no desk, whatever the one they
+// are run from.
 func TestMain(m *testing.M) {
 	os.Unsetenv("FR_WINDOW")
 	m.Run()
@@ -107,8 +107,8 @@ func TestHeard(t *testing.T) {
 	}
 }
 
-// A frame's program hears nothing while its tab is out of sight, and hears
-// the tab come into sight.
+// A program of a desk hears nothing while it is out of sight, and hears itself
+// come into sight.
 func TestUnseen(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("FR_WINDOW", "@3")
@@ -119,10 +119,10 @@ func TestUnseen(t *testing.T) {
 		t.Fatal(err)
 	}
 	sid, _ := unix.Getsid(0)
-	own := strconv.Itoa(sid) // the tab this test runs in
+	own := strconv.Itoa(sid) // what this test runs in
 	other := own + "0"
 	for _, c := range []struct {
-		unseen     string // the tabs out of sight, then
+		unseen     string // what is out of sight, then
 		kind, line string // what is written
 		heard      bool
 	}{

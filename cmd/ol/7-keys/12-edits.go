@@ -2,7 +2,7 @@
 // none, a removed line or a hunk's head, its hunk's first line in its file
 // (part); "" for a row in no one file, a section or a commit.
 func (l *lensing) edits() string {
-	if l.row == "" || outline.Placed(l.row) {
+	if l.row == "" || tree.Placed(l.row) {
 		return l.here()
 	}
 	way, paths, at := part(l.made.tree, l.row)
@@ -10,7 +10,7 @@ func (l *lensing) edits() string {
 	case len(way) < 2:
 		return ""
 	case at > 0:
-		return outline.At(paths[0], at)
+		return tree.At(paths[0], at)
 	}
 	return paths[0]
 }

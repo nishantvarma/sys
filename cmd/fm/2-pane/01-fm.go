@@ -1,5 +1,5 @@
 type fm struct {
-	ui   outline.View
+	ui   tree.View
 	t    *tty.Term // the terminal, nil down a pipe
 	cons *os.File  // a host's terminal for what fm runs
 
@@ -25,7 +25,7 @@ type fm struct {
 	heard   string // cur as fm last read it, following, or said it
 	kept    string // the file that holds sel, as fm last read or left it
 	chose   string // sel as fm last said it there
-	unsaved string // in a frame's slot, where ed names its unsaved work
+	desk    bool   // it runs on a desk
 
 	msg     string
 	text    string // what the verb under way was said with (told)
